@@ -105,6 +105,11 @@ CREATE TABLE IF NOT EXISTS earthworks_calculations (
 CREATE TABLE IF NOT EXISTS materials_ethiopian_standards (
   id SERIAL PRIMARY KEY,
   material_type VARCHAR(255) NOT NULL,
+  -- Optional local-language names. English stays the record's identity; these are how the
+  -- same material is searched and shown in Amharic and Afaan Oromo. NULL means "not
+  -- translated yet", which the interface treats as English-only.
+  name_am VARCHAR(255),
+  name_om VARCHAR(255),
   category VARCHAR(100),
   unit VARCHAR(50),
   standard_quantity DECIMAL(10,2),
@@ -118,12 +123,161 @@ CREATE TABLE IF NOT EXISTS materials_custom (
   id SERIAL PRIMARY KEY,
   project_id INTEGER NOT NULL REFERENCES projects(id),
   material_type VARCHAR(255),
+  name_am VARCHAR(255),
+  name_om VARCHAR(255),
   category VARCHAR(100),
   unit VARCHAR(50),
   quantity DECIMAL(10,2),
   cost DECIMAL(10,2),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- ==================== MARKET PRICES (KOBO + CONMART) ====================
+-- Every price observation, exactly as submitted, plus the VAT-normalized figure everything else
+-- compares. KOBO rows come from a supplier's KoboToolbox form (name, phone, GPS, VAT status);
+-- WEB_SCRAPE rows are the daily Conmart warehouse listing used as a baseline index.
+CREATE TABLE IF NOT EXISTS supplier_daily_prices (
+  id SERIAL PRIMARY KEY,
+  kobo_submission_id VARCHAR(100) UNIQUE,
+  source_type VARCHAR(20) NOT NULL DEFAULT 'KOBO',
+  supplier_name VARCHAR(255) NOT NULL,
+  supplier_phone VARCHAR(50) NOT NULL,
+  region_zone VARCHAR(50) NOT NULL,
+  latitude DECIMAL(10,7),
+  longitude DECIMAL(10,7),
+  material_code VARCHAR(50) NOT NULL,
+  raw_price_etb DECIMAL(12,2) NOT NULL,
+  vat_status VARCHAR(20) NOT NULL,
+  normalized_price_excl_vat DECIMAL(12,2) NOT NULL,
+  stock_status VARCHAR(30) DEFAULT 'IN_STOCK',
+  submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT supplier_daily_prices_source_type_check CHECK (source_type IN ('KOBO', 'WEB_SCRAPE'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_supplier_prices_zone_material ON supplier_daily_prices(region_zone, material_code, submitted_at DESC);
+CREATE INDEX IF NOT EXISTS idx_supplier_prices_submitted ON supplier_daily_prices(submitted_at DESC);
+
+-- The weighted regional benchmark. KOBO observations are doubled through generate_series so
+-- percentile_cont sees each verified quote twice (PostgreSQL percentiles take no weight argument);
+-- scraped listings appear once. MAD is measured around the weighted median on that same doubled
+-- sample and floored at 2% of the median, so a very consistent market still has a usable band.
+CREATE OR REPLACE VIEW v_regional_price_stats AS
+WITH recent AS (
+  SELECT id, region_zone, material_code, source_type, normalized_price_excl_vat AS price, submitted_at
+    FROM supplier_daily_prices
+   WHERE stock_status IN ('IN_STOCK', 'LOW_STOCK')
+     AND normalized_price_excl_vat > 0
+     AND submitted_at >= now() - interval '14 days'
+),
+weighted AS (
+  SELECT r.region_zone, r.material_code, r.price, r.source_type
+    FROM recent r
+    CROSS JOIN LATERAL generate_series(
+      1,
+      CASE WHEN r.source_type = 'KOBO' THEN 2 ELSE 1 END
+    ) AS w
+),
+medians AS (
+  SELECT region_zone, material_code,
+         percentile_cont(0.5) WITHIN GROUP (ORDER BY price) AS median_price,
+         min(price) AS min_price,
+         max(price) AS max_price,
+         count(*) FILTER (WHERE source_type = 'KOBO') AS kobo_weighted_samples,
+         count(*) FILTER (WHERE source_type = 'WEB_SCRAPE') AS web_samples,
+         count(*) AS weighted_sample_size
+    FROM weighted
+   GROUP BY region_zone, material_code
+),
+deviations AS (
+  SELECT w.region_zone, w.material_code,
+         percentile_cont(0.5) WITHIN GROUP (ORDER BY abs(w.price - m.median_price)) AS mad_price
+    FROM weighted w
+    JOIN medians m ON m.region_zone = w.region_zone AND m.material_code = w.material_code
+   GROUP BY w.region_zone, w.material_code
+)
+SELECT m.region_zone,
+       m.material_code,
+       round(m.median_price::numeric, 2) AS median_price,
+       round(d.mad_price::numeric, 2) AS mad_price,
+       round(GREATEST(d.mad_price, m.median_price * 0.02)::numeric, 2) AS safe_mad,
+       m.min_price,
+       m.max_price,
+       (m.kobo_weighted_samples / 2)::int AS kobo_samples,
+       m.web_samples,
+       m.weighted_sample_size,
+       (SELECT max(submitted_at) FROM recent r
+         WHERE r.region_zone = m.region_zone AND r.material_code = m.material_code) AS last_submitted_at
+  FROM medians m
+  JOIN deviations d ON d.region_zone = m.region_zone AND d.material_code = m.material_code;
+
+-- One row per scrape run, so a stale or refused index is visible instead of silently missing.
+CREATE TABLE IF NOT EXISTS market_sync_runs (
+  id SERIAL PRIMARY KEY,
+  source VARCHAR(40) NOT NULL DEFAULT 'CONMART',
+  started_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  finished_at TIMESTAMP,
+  status VARCHAR(20) NOT NULL DEFAULT 'RUNNING',
+  -- 'trigger' is a reserved word in PostgreSQL, hence the suffix.
+  trigger_source VARCHAR(20) NOT NULL DEFAULT 'SCHEDULE',
+  rows_fetched INTEGER NOT NULL DEFAULT 0,
+  rows_inserted INTEGER NOT NULL DEFAULT 0,
+  rows_rejected INTEGER NOT NULL DEFAULT 0,
+  error TEXT,
+  detail JSONB NOT NULL DEFAULT '{}'::jsonb
+);
+
+CREATE INDEX IF NOT EXISTS idx_market_sync_runs_started ON market_sync_runs(started_at DESC);
+
+-- ==================== MACHINERY & FLEET ====================
+
+-- Reference catalog: the 18 core machines with benchmark ETB rental rates and fuel burn.
+-- Seeded from backend/machinery.js (machine_code is the key, so a rate change updates a row).
+CREATE TABLE IF NOT EXISTS machinery_catalog (
+  id SERIAL PRIMARY KEY,
+  machine_code VARCHAR(60) UNIQUE NOT NULL,
+  category VARCHAR(60) NOT NULL,
+  name_en VARCHAR(160) NOT NULL,
+  name_am VARCHAR(160),
+  name_om VARCHAR(160),
+  spec VARCHAR(200),
+  unit VARCHAR(20) NOT NULL DEFAULT 'hour',
+  hourly_rate_etb DECIMAL(12,2),
+  daily_rate_etb DECIMAL(12,2),
+  fuel_litres_per_hour DECIMAL(8,2) NOT NULL DEFAULT 0,
+  max_trips_per_day INTEGER,
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- One row per machine per working day. fraud_flags holds the server's findings at the time of
+-- entry (engine hour inflation, impossible trips, diesel siphoning) so the reason a claim was
+-- stopped survives later threshold changes. Only verified rows count against the equipment budget.
+CREATE TABLE IF NOT EXISTS project_machinery_logs (
+  id SERIAL PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  machine_code VARCHAR(60) NOT NULL,
+  plate_or_serial VARCHAR(80),
+  operator_name VARCHAR(160),
+  work_date DATE NOT NULL,
+  hours_worked DECIMAL(6,2) NOT NULL DEFAULT 0,
+  trips_completed INTEGER NOT NULL DEFAULT 0,
+  fuel_litres_issued DECIMAL(10,2) NOT NULL DEFAULT 0,
+  rental_rate_etb DECIMAL(12,2) NOT NULL DEFAULT 0,
+  total_cost_etb DECIMAL(14,2) NOT NULL DEFAULT 0,
+  fuel_cost_etb DECIMAL(14,2) DEFAULT 0,
+  double_shift_signed_off BOOLEAN NOT NULL DEFAULT FALSE,
+  meter_photo_url TEXT,
+  gps_lat DECIMAL(10,7),
+  gps_lon DECIMAL(10,7),
+  fraud_flags JSONB NOT NULL DEFAULT '[]'::jsonb,
+  verified BOOLEAN NOT NULL DEFAULT FALSE,
+  verified_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  verified_at TIMESTAMP,
+  logged_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_machinery_logs_project_date ON project_machinery_logs(project_id, work_date DESC);
 
 -- ==================== RATE BUILD-UP (BOM PRICING) ====================
 

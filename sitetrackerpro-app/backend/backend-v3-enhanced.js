@@ -659,6 +659,11 @@ const gisModule = createGisModule({ app, pool, verifyToken, requireProjectAccess
 const createTerrainModule = require('./terrain');
 const { maptilerConfig } = require('./maptiler');
 const dwgConverter = require('./dwg');
+const machinery = require('./machinery');
+const materialsBilingual = require('./materials-bilingual');
+const marketPricesScraper = require('./scripts/sync-market-prices');
+// Supplier quotes (KoboToolbox) and the daily Conmart index feed one regional benchmark.
+const market = require('./market-prices');
 const terrainModule = createTerrainModule({ app, pool, verifyToken, requireProjectAccess, uploadDir: UPLOAD_DIR, storage });
 
 // Large IFC -> GLB conversion for the Digital Twin (worker thread, cached in storage).
@@ -2351,10 +2356,215 @@ app.get('/api/materials/ethiopian-standard', async (req, res) => {
   }
 });
 
-// Get materials by category
+// ==================== LIVE MARKET PRICES ====================
+// Two sources feed one regional benchmark: supplier quotes sent from the field through
+// KoboToolbox, and the daily Conmart warehouse index. The weighting, the VAT normalisation and the
+// cash-versus-credit rules all live in backend/market-prices.js.
+
+const koboLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many price submissions from this address. Try again in a minute.' }
+});
+
+// KoboToolbox posts from its own servers, so it cannot carry a user token. The shared secret is
+// the credential: with KOBO_WEBHOOK_SECRET unset the endpoint refuses everything instead of
+// accepting anonymous prices into a benchmark that decides payments.
+app.post('/api/kobo-price-webhook', koboLimiter, async (req, res) => {
+  const expected = String(process.env.KOBO_WEBHOOK_SECRET || '').trim();
+  if (!expected) {
+    return res.status(503).json({
+      error: 'KoboToolbox intake is not configured on this server (set KOBO_WEBHOOK_SECRET).',
+      code: 'kobo_not_configured'
+    });
+  }
+  const provided = String(req.get('x-kobo-secret') || '').trim();
+  if (!market.safeEqual(provided, expected)) {
+    await audit.record(pool, {
+      action: AUDIT.KOBO_INGEST,
+      outcome: 'failure',
+      summary: 'KoboToolbox webhook refused: bad or missing x-kobo-secret',
+      req
+    });
+    return res.status(401).json({ error: 'Invalid webhook secret', code: 'bad_webhook_secret' });
+  }
+
+  try {
+    const submissions = market.koboSubmissionsFromBody(req.body);
+    if (submissions.length === 0) {
+      return res.status(400).json({ error: 'No submissions in the request body' });
+    }
+    if (submissions.length > 500) {
+      return res.status(413).json({ error: 'Send at most 500 submissions per request' });
+    }
+
+    const stored = [];
+    const refused = [];
+    for (let index = 0; index < submissions.length; index += 1) {
+      const parsed = market.parseKoboSubmission(submissions[index]);
+      if (!parsed.ok) {
+        refused.push({ index, reason: parsed.error });
+        continue;
+      }
+      try {
+        const result = await market.upsertSupplierPrices(pool, [parsed.row]);
+        stored.push({
+          index,
+          id: result.ids[0],
+          materialCode: parsed.row.materialCode,
+          regionZone: parsed.row.regionZone,
+          normalizedPriceExclVat: parsed.row.normalizedPriceExclVat
+        });
+      } catch (err) {
+        refused.push({ index, reason: 'could not store: ' + err.message });
+      }
+    }
+
+    // Every batch leaves a trace: a disputed benchmark has to be traceable to the submissions
+    // that produced it, including the ones that were refused and why.
+    await audit.record(pool, {
+      action: AUDIT.KOBO_INGEST,
+      outcome: stored.length > 0 ? 'success' : 'failure',
+      summary: `KoboToolbox sent ${submissions.length} price(s): ${stored.length} stored, ${refused.length} refused`,
+      detail: { stored: stored.length, refused: refused.slice(0, 20) },
+      req
+    });
+
+    return res.status(stored.length > 0 ? 201 : 400).json({
+      accepted: stored.length,
+      rejected: refused.length,
+      rows: stored,
+      errors: refused
+    });
+  } catch (err) {
+    return serverError(res, 'POST /api/kobo-price-webhook', err);
+  }
+});
+
+// The regional benchmark table the Materials screen shows.
+app.get('/api/market/stats', verifyToken, async (req, res) => {
+  try {
+    const rows = await market.listRegionalStats(pool, {
+      materialCode: market.normalizeMaterialCode(req.query.materialCode),
+      regionZone: market.normalizeRegionZone(req.query.regionZone),
+      limit: req.query.limit
+    });
+    res.json(rows);
+  } catch (err) {
+    serverError(res, req.method + ' ' + req.path, err);
+  }
+});
+
+// The latest individual submissions, each labelled with the source it came from.
+app.get('/api/market/prices', verifyToken, async (req, res) => {
+  try {
+    const rows = await market.listRecentPrices(pool, {
+      materialCode: market.normalizeMaterialCode(req.query.materialCode),
+      regionZone: market.normalizeRegionZone(req.query.regionZone),
+      limit: req.query.limit
+    });
+    res.json(rows);
+  } catch (err) {
+    serverError(res, req.method + ' ' + req.path, err);
+  }
+});
+
+// One benchmark, already adjusted for the payment terms the buyer agreed. This is what the
+// "Auto-Fill Live Market Rate" button on Risk & fraud reads.
+app.get('/api/market/benchmark', verifyToken, async (req, res) => {
+  try {
+    const result = await market.benchmarkFor(pool, {
+      materialCode: req.query.materialCode,
+      regionZone: req.query.regionZone,
+      paymentTerms: req.query.paymentTerms
+    });
+    if (!result.ok) {
+      return res.status(404).json({ ...result, error: result.error || 'No benchmark available' });
+    }
+    res.json(result);
+  } catch (err) {
+    serverError(res, req.method + ' ' + req.path, err);
+  }
+});
+
+// The zones and materials the engine knows, so the browser does not keep its own copy.
+app.get('/api/market/catalog', verifyToken, (req, res) => {
+  res.json({
+    regions: Object.entries(market.REGION_ZONES).map(([code, meta]) => ({ code, label: meta.label, city: meta.city })),
+    materials: Object.entries(market.MATERIAL_CODES).map(([code, meta]) => ({ code, label: meta.label, unit: meta.unit })),
+    paymentTerms: Object.values(market.PAYMENT_TERMS),
+    sources: [
+      { code: 'KOBO', label: 'Verified Supplier', detail: 'Quote captured in the field with supplier, phone and GPS' },
+      { code: 'WEB_SCRAPE', label: 'Conmart Index', detail: 'Daily warehouse listing used as a baseline' }
+    ],
+    rollingWindowDays: market.ROLLING_WINDOW_DAYS
+  });
+});
+
+// Manual refresh of the Conmart index. Admin only, and always recorded: a price index that can
+// be refreshed silently is a price index that can be nudged.
+app.post('/api/admin/sync-market-prices', verifyToken, requireAdmin, async (req, res) => {
+  try {
+    const summary = await marketPricesScraper.syncMarketPrices(pool, { trigger: 'MANUAL' });
+    await audit.record(pool, {
+      action: AUDIT.MARKET_SYNC,
+      outcome: summary.status === 'FAILED' ? 'failure' : 'success',
+      userId: req.userId,
+      actorEmail: req.userEmail,
+      actorName: req.userName,
+      actorRole: req.userRole,
+      summary: `Conmart index refresh: ${summary.status}, ${summary.inserted} stored, ${summary.rejected.length} rejected`,
+      detail: { status: summary.status, inserted: summary.inserted, fetched: summary.fetched, rejected: summary.rejected.slice(0, 20), error: summary.error },
+      req
+    });
+    res.status(summary.status === 'FAILED' ? 502 : 200).json(summary);
+  } catch (err) {
+    serverError(res, 'POST /api/admin/sync-market-prices', err);
+  }
+});
+
+// Get materials by category, optionally filtered by a search term that may be typed in English,
+// Amharic or Afaan Oromo. The two extra names are optional columns, so a material somebody added
+// without a translation is still found by its English name.
 app.get('/api/materials/category/:category', async (req, res) => {
   try {
+    const search = String(req.query.q || '').trim().toLowerCase();
+    if (search) {
+      const result = await pool.query(
+        `SELECT * FROM materials_ethiopian_standards
+          WHERE category = $1
+            AND (lower(material_type) LIKE $2
+              OR lower(COALESCE(name_am, '')) LIKE $2
+              OR lower(COALESCE(name_om, '')) LIKE $2)
+          ORDER BY material_type`,
+        [req.params.category, `%${search}%`]
+      );
+      return res.json(result.rows);
+    }
     const result = await pool.query('SELECT * FROM materials_ethiopian_standards WHERE category = $1 ORDER BY material_type', [req.params.category]);
+    res.json(result.rows);
+  } catch (err) {
+    serverError(res, req.method + ' ' + req.path, err);
+  }
+});
+
+// Every standard material in one list, for searching across the whole library in any of the
+// three languages. The screen pages by category; this route is what backs "search everything".
+app.get('/api/materials/search', async (req, res) => {
+  try {
+    const search = String(req.query.q || '').trim().toLowerCase();
+    if (!search) return res.json([]);
+    const result = await pool.query(
+      `SELECT * FROM materials_ethiopian_standards
+        WHERE lower(material_type) LIKE $1
+           OR lower(COALESCE(name_am, '')) LIKE $1
+           OR lower(COALESCE(name_om, '')) LIKE $1
+        ORDER BY category, material_type
+        LIMIT 200`,
+      [`%${search}%`]
+    );
     res.json(result.rows);
   } catch (err) {
     serverError(res, req.method + ' ' + req.path, err);
@@ -2382,6 +2592,223 @@ app.post('/api/materials/custom', verifyToken, requireProjectAccess(req => req.b
     );
     
     res.json(result.rows[0]);
+  } catch (err) {
+    serverError(res, req.method + ' ' + req.path, err);
+  }
+});
+
+// ==================== MACHINERY & FLEET ====================
+// Reference catalog plus per-project machinery days. Writes are protected by verifyToken, which
+// already enforces the role ladder: reads need viewer, edits need analyst, deletes need admin.
+// The anti-fraud flags are produced by backend/machinery.js on the server; nothing the browser
+// sends can suppress them.
+
+async function machineryTotals(projectId) {
+  const result = await pool.query('SELECT * FROM project_machinery_logs WHERE project_id = $1', [projectId]);
+  return machinery.summariseLogs(result.rows);
+}
+
+// The 18-machine catalog, bilingual, in category order. Rates are numbers, not pg strings.
+app.get('/api/machinery/catalog', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM machinery_catalog ORDER BY category, machine_code');
+    if (!result.rows.length) return res.json(machinery.publicCatalog());
+    res.json(result.rows.map(row => ({
+      code: row.machine_code,
+      category: row.category,
+      name: { en: row.name_en, am: row.name_am || null, om: row.name_om || null },
+      spec: row.spec || '',
+      unit: row.unit || 'hour',
+      hourlyRateEtb: toNum(row.hourly_rate_etb),
+      dailyRateEtb: toNum(row.daily_rate_etb),
+      fuelLitresPerHour: toNum(row.fuel_litres_per_hour),
+      maxTripsPerDay: row.max_trips_per_day == null ? null : Number(row.max_trips_per_day),
+      notes: row.notes || ''
+    })));
+  } catch (err) {
+    // A database that has not finished the machinery migration yet still serves the catalog.
+    res.json(machinery.publicCatalog());
+  }
+});
+
+// Every machinery day on a project, newest first, with totals and the flag counts.
+app.get('/api/machinery/logs/:projectId', verifyToken, requireProjectAccess(req => req.params.projectId), async (req, res) => {
+  try {
+    const result = await pool.query(
+      'SELECT * FROM project_machinery_logs WHERE project_id = $1 ORDER BY work_date DESC, id DESC',
+      [req.projectId]
+    );
+    res.json({
+      logs: result.rows.map(row => ({
+        ...row,
+        hours_worked: toNum(row.hours_worked),
+        fuel_litres_issued: toNum(row.fuel_litres_issued),
+        rental_rate_etb: toNum(row.rental_rate_etb),
+        total_cost_etb: toNum(row.total_cost_etb),
+        fuel_cost_etb: toNum(row.fuel_cost_etb)
+      })),
+      summary: machinery.summariseLogs(result.rows)
+    });
+  } catch (err) {
+    serverError(res, req.method + ' ' + req.path, err);
+  }
+});
+
+// What the equipment budget line needs: verified spend, committed spend, fuel and hours.
+app.get('/api/machinery/summary/:projectId', verifyToken, requireProjectAccess(req => req.params.projectId), async (req, res) => {
+  try {
+    res.json(await machineryTotals(req.projectId));
+  } catch (err) {
+    serverError(res, req.method + ' ' + req.path, err);
+  }
+});
+
+// Log one machine-day. The cost is recomputed here from the catalog rate and the diesel price,
+// so a tampered total in the request body cannot reach the budget.
+app.post('/api/machinery/logs/:projectId', verifyToken, requireProjectAccess(req => req.params.projectId), async (req, res) => {
+  try {
+    const body = req.body || {};
+    const machine = machinery.findMachine(body.machineCode);
+    if (!machine) {
+      return res.status(400).json({ error: 'machineCode must be one from GET /api/machinery/catalog.', code: 'unknown_machine' });
+    }
+
+    const workDate = String(body.workDate || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate)) {
+      return res.status(400).json({ error: 'workDate is required as YYYY-MM-DD.' });
+    }
+
+    const hoursWorked = toNum(body.hoursWorked, NaN);
+    if (!Number.isFinite(hoursWorked) || hoursWorked < 0 || hoursWorked > 24) {
+      return res.status(400).json({ error: 'hoursWorked must be between 0 and 24.' });
+    }
+    const tripsCompleted = body.tripsCompleted === '' || body.tripsCompleted == null ? 0 : Math.round(toNum(body.tripsCompleted, NaN));
+    if (!Number.isFinite(tripsCompleted) || tripsCompleted < 0) {
+      return res.status(400).json({ error: 'tripsCompleted must be zero or more.' });
+    }
+    const fuelLitresIssued = body.fuelLitresIssued === '' || body.fuelLitresIssued == null ? 0 : toNum(body.fuelLitresIssued, NaN);
+    if (!Number.isFinite(fuelLitresIssued) || fuelLitresIssued < 0) {
+      return res.status(400).json({ error: 'fuelLitresIssued must be zero or more.' });
+    }
+
+    const evaluation = machinery.evaluateMachineryLog({
+      hoursWorked,
+      tripsCompleted,
+      fuelLitresIssued,
+      rentalRateEtb: body.rentalRateEtb,
+      doubleShiftSignedOff: Boolean(body.doubleShiftSignedOff)
+    }, machine);
+
+    const result = await pool.query(
+      `INSERT INTO project_machinery_logs
+         (project_id, machine_code, plate_or_serial, operator_name, work_date, hours_worked,
+          trips_completed, fuel_litres_issued, rental_rate_etb, total_cost_etb, fuel_cost_etb,
+          double_shift_signed_off, meter_photo_url, gps_lat, gps_lon, fraud_flags, logged_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+       RETURNING *`,
+      [
+        req.projectId,
+        machine.code,
+        String(body.plateOrSerial || '').trim().slice(0, 80) || null,
+        String(body.operatorName || '').trim().slice(0, 160) || null,
+        workDate,
+        evaluation.hoursWorked,
+        tripsCompleted,
+        evaluation.fuelLitresIssued,
+        evaluation.rentalRateEtb,
+        evaluation.totalCostEtb,
+        evaluation.fuelCostEtb,
+        Boolean(body.doubleShiftSignedOff),
+        String(body.meterPhotoUrl || '').trim().slice(0, 500) || null,
+        body.gpsLat == null || body.gpsLat === '' ? null : toNum(body.gpsLat, null),
+        body.gpsLon == null || body.gpsLon === '' ? null : toNum(body.gpsLon, null),
+        JSON.stringify(evaluation.flags),
+        req.userId
+      ]
+    );
+
+    await audit.record(pool, {
+      action: AUDIT.MACHINERY_LOG,
+      projectId: Number(req.projectId),
+      targetType: 'machinery_log',
+      targetId: result.rows[0].id,
+      summary: machine.name.en + ' on ' + workDate + ' — ' + evaluation.hoursWorked + ' h, ETB ' + evaluation.totalCostEtb
+        + (evaluation.flags.length ? ' (' + evaluation.flags.length + ' flag)' : ''),
+      detail: { machineCode: machine.code, flags: evaluation.flags.map(flag => flag.code) },
+      req
+    });
+
+    res.status(201).json({ log: result.rows[0], evaluation, summary: await machineryTotals(req.projectId) });
+  } catch (err) {
+    serverError(res, req.method + ' ' + req.path, err);
+  }
+});
+
+// Verify (or un-verify) a machinery day. Only verified cost reaches the equipment budget line,
+// and a flagged log needs an administrator: the point of the flag is that somebody senior has to
+// look at the claim before it is paid.
+app.patch('/api/machinery/logs/:projectId/:logId/verify', verifyToken, requireProjectAccess(req => req.params.projectId), async (req, res) => {
+  try {
+    const verified = req.body && req.body.verified !== false;
+    const existing = await pool.query(
+      'SELECT * FROM project_machinery_logs WHERE project_id = $1 AND id = $2',
+      [req.projectId, req.params.logId]
+    );
+    if (!existing.rows.length) return res.status(404).json({ error: 'Machinery log not found for this project.' });
+
+    const flags = Array.isArray(existing.rows[0].fraud_flags) ? existing.rows[0].fraud_flags : [];
+    if (verified && flags.length && req.userRole !== 'admin') {
+      return res.status(403).json({
+        error: 'This machinery day has ' + flags.length + ' fraud flag' + (flags.length === 1 ? '' : 's')
+          + '. An administrator has to clear it before the cost is paid.',
+        code: 'flagged_log_needs_admin',
+        flags: flags.map(flag => flag.code)
+      });
+    }
+
+    const result = await pool.query(
+      `UPDATE project_machinery_logs
+          SET verified = $1, verified_by = $2, verified_at = $3
+        WHERE project_id = $4 AND id = $5
+        RETURNING *`,
+      [verified, verified ? req.userId : null, verified ? new Date() : null, req.projectId, req.params.logId]
+    );
+
+    await audit.record(pool, {
+      action: AUDIT.MACHINERY_VERIFY,
+      projectId: Number(req.projectId),
+      targetType: 'machinery_log',
+      targetId: Number(req.params.logId),
+      summary: (verified ? 'Verified' : 'Un-verified') + ' machinery cost ETB ' + toNum(result.rows[0].total_cost_etb),
+      detail: { flags: flags.map(flag => flag.code) },
+      req
+    });
+
+    res.json({ log: result.rows[0], summary: await machineryTotals(req.projectId) });
+  } catch (err) {
+    serverError(res, req.method + ' ' + req.path, err);
+  }
+});
+
+// Deleting a machinery day is an admin action (verifyToken refuses DELETE below admin).
+app.delete('/api/machinery/logs/:projectId/:logId', verifyToken, requireProjectAccess(req => req.params.projectId), async (req, res) => {
+  try {
+    const result = await pool.query(
+      'DELETE FROM project_machinery_logs WHERE project_id = $1 AND id = $2 RETURNING id, machine_code, work_date',
+      [req.projectId, req.params.logId]
+    );
+    if (!result.rows.length) return res.status(404).json({ error: 'Machinery log not found for this project.' });
+
+    await audit.record(pool, {
+      action: AUDIT.DELETE_MACHINERY_LOG,
+      projectId: Number(req.projectId),
+      targetType: 'machinery_log',
+      targetId: Number(req.params.logId),
+      summary: 'Deleted machinery log ' + result.rows[0].id + ' (' + result.rows[0].machine_code + ', ' + result.rows[0].work_date + ')',
+      req
+    });
+
+    res.json({ deleted: true, summary: await machineryTotals(req.projectId) });
   } catch (err) {
     serverError(res, req.method + ' ' + req.path, err);
   }
@@ -2576,13 +3003,22 @@ app.get('/api/budget/forecast/:projectId', verifyToken, requireProjectAccess(req
     const equipment = toNum(row.equipment);
     const contingency = toNum(row.contingency);
 
+    // Machinery and fuel, rolled into the Equipment (5%) line. `equipmentActual` is committed
+    // spend and `equipmentVerified` is the part a supervisor has signed off, so the screen can
+    // show both without pretending an unverified claim is money already spent.
+    const machinerySummary = await machineryTotals(req.projectId);
+
     res.json({
       ...row,
       materials,
       labor,
       equipment,
       contingency,
-      allocated: round2(materials + labor + equipment + contingency)
+      allocated: round2(materials + labor + equipment + contingency),
+      equipmentActual: machinerySummary.committedCostEtb,
+      equipmentVerified: machinerySummary.verifiedCostEtb,
+      equipmentRemaining: round2(equipment - machinerySummary.committedCostEtb),
+      machinery: machinerySummary
     });
   } catch (err) {
     serverError(res, req.method + ' ' + req.path, err);
@@ -2738,11 +3174,20 @@ app.post('/api/fraud-detection/smart', verifyToken, requireProjectAccess(req => 
       return res.status(400).json({ error: `Check the input: ${problems.join('; ')}`, problems });
     }
 
+    // Cash versus credit (ዱቤ). A 30-day supplier credit legitimately costs more than cash in
+    // Ethiopia, so the terms widen the ceiling the invoice is judged against instead of the
+    // markup being scored as an overcharge. The market benchmark itself is unchanged: the buyer
+    // is told what the ceiling is, not handed a different market.
+    const paymentTerm = market.PAYMENT_TERMS[String(req.body.paymentTerms || 'CASH').toUpperCase()] || market.PAYMENT_TERMS.CASH;
+    const marketCeiling = paymentTerm.tolerancePct > 0
+      ? round2(marketPrice * (1 + paymentTerm.tolerancePct / 100))
+      : marketPrice;
+
     const scoring = scoreFraud({
       actualQty,
       expectedQty,
       actualPrice,
-      marketPrice,
+      marketPrice: marketCeiling,
       deliveredDate,
       expectedDate: expectedDateParsed
     });
@@ -2761,6 +3206,13 @@ app.post('/api/fraud-detection/smart', verifyToken, requireProjectAccess(req => 
       totalPoints: scoring.totalPoints,
       capped: scoring.capped,
       excessClaimed: scoring.excessClaimed,
+      paymentTerms: {
+        id: paymentTerm.id,
+        label: paymentTerm.label,
+        tolerancePct: paymentTerm.tolerancePct,
+        marketPriceEntered: round2(marketPrice),
+        marketCeiling: marketCeiling
+      },
       calculation: result.rows[0]
     });
   } catch (err) {
@@ -2987,6 +3439,37 @@ async function runAuditRetention({ now = new Date() } = {}) {
   }
 }
 
+// The last Conmart run plus how much evidence the benchmark currently rests on. Kept separate and
+// total: a market table that does not exist yet must not make the whole health check fail.
+async function marketHealth() {
+  try {
+    const sync = await market.lastSync(pool);
+    const counts = await pool.query(
+      `SELECT source_type, count(*)::int AS rows, max(submitted_at) AS latest
+         FROM supplier_daily_prices GROUP BY source_type ORDER BY source_type`
+    );
+    return {
+      koboConfigured: Boolean(String(process.env.KOBO_WEBHOOK_SECRET || '').trim()),
+      scrapeEnabled: String(process.env.CONMART_SCRAPE_ENABLED || '').toLowerCase() === 'true',
+      scrapeUrl: process.env.CONMART_URL || 'https://conmaret.com',
+      schedule: '0 3 * * * UTC (06:00 EAT)',
+      sources: counts.rows,
+      lastSync: sync ? {
+        status: sync.status,
+        trigger: sync.trigger_source,
+        startedAt: sync.started_at,
+        finishedAt: sync.finished_at,
+        rowsFetched: sync.rows_fetched,
+        rowsInserted: sync.rows_inserted,
+        rowsRejected: sync.rows_rejected,
+        error: sync.error
+      } : null
+    };
+  } catch (err) {
+    return { error: 'market price tables are not available yet', lastSync: null };
+  }
+}
+
 app.get('/health', async (req, res) => {
   const maptiler = maptilerConfig(process.env);
   // The DWG converter is a separate executable in the image. Probing it here is how an operator
@@ -3031,7 +3514,11 @@ app.get('/health', async (req, res) => {
       // fail until it is fixed. The app still answers 200: a failing health check makes the
       // host restart the service over and over, which hides the cause instead of showing it.
       check: await storageCheck()
-    }
+    },
+    // Market price engine: the two intake channels and the last Conmart run, so an operator can
+    // see from one request whether the index is still current instead of waiting for a buyer to
+    // notice a stale benchmark. A database hiccup here must not take health down, hence the catch.
+    marketPrices: await marketHealth()
   });
 });
 
@@ -3211,6 +3698,24 @@ app.listen(PORT, () => {
   bimConvertModule.ensureConversionSchema()
     .then(() => console.log('✅ IFC conversion table ready (large models for the Digital Twin)'))
     .catch(err => console.error('⚠️ Could not prepare the IFC conversion table:', err.message));
+
+  machinery.ensureMachinerySchema(pool)
+    .then(() => materialsBilingual.ensureMaterialsBilingual(pool))
+    .then(() => console.log('✅ Machinery catalog (18 machines) and bilingual material names ready'))
+    .catch(err => console.error('⚠️ Could not prepare the machinery catalog:', err.message));
+
+  // The market price engine: tables plus the weighted v_regional_price_stats view, then the daily
+  // Conmart sync if it is switched on. The scheduler runs in-process so a single service does the
+  // job without a separate cron container; a redeploy simply starts a new one.
+  market.ensureMarketSchema(pool)
+    .then(() => console.log('✅ Market price engine ready (supplier_daily_prices, v_regional_price_stats)'))
+    .then(() => {
+      if (String(process.env.CONMART_SCRAPE_ENABLED || '').toLowerCase() === 'true') {
+        marketPricesScraper.startSchedule(pool);
+        console.log('🗓️  Conmart index sync scheduled for 03:00 UTC (06:00 EAT) daily');
+      }
+    })
+    .catch(err => console.error('⚠️ Could not prepare the market price engine:', err.message));
 });
 
 module.exports = app;

@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import axios from 'axios';
 import GisWorkspace from './gis/GisWorkspace';
 import AppShell, { Brand } from './shell/AppShell';
@@ -162,6 +162,7 @@ export default function SiteTrackerPro() {
         />
       )}
       {currentScreen === 'materials' && <MaterialsDatabaseScreen token={token} projects={projects} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
+      {currentScreen === 'machinery' && <MachineryFleetScreen token={token} projects={projects} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'fraud' && <FraudDetectionScreen token={token} projects={projects} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'team' && <TeamScreen token={token} />}
       {currentScreen === 'audit' && <AuditScreen token={token} />}
@@ -3210,6 +3211,29 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                               <td className="num">{forecast.allocated > 0 ? fmt((num(value) / forecast.allocated) * 100, 1) + '%' : '—'}</td>
                             </tr>
                           ))}
+                          {/* Machinery and fuel land on the Equipment line: committed is every
+                              logged machine-day, verified is the part a supervisor signed off. */}
+                          {forecast.equipmentActual != null && (
+                            <>
+                              <tr>
+                                <td style={{ paddingLeft: 26 }}>↳ Machinery &amp; fuel committed</td>
+                                <td className="num">{money(forecast.equipmentActual)}</td>
+                                <td className="num">{forecast.allocated > 0 ? fmt((num(forecast.equipmentActual) / forecast.allocated) * 100, 1) + '%' : '—'}</td>
+                              </tr>
+                              <tr>
+                                <td style={{ paddingLeft: 26 }}>↳ Machinery &amp; fuel verified</td>
+                                <td className="num">{money(forecast.equipmentVerified)}</td>
+                                <td className="num">{forecast.allocated > 0 ? fmt((num(forecast.equipmentVerified) / forecast.allocated) * 100, 1) + '%' : '—'}</td>
+                              </tr>
+                              <tr>
+                                <td style={{ paddingLeft: 26 }}>↳ Equipment remaining</td>
+                                <td className="num" style={{ color: num(forecast.equipmentRemaining) < 0 ? 'var(--danger)' : undefined }}>
+                                  {money(forecast.equipmentRemaining)}
+                                </td>
+                                <td className="num">—</td>
+                              </tr>
+                            </>
+                          )}
                         </tbody>
                         <tfoot><tr><td>Total allocated</td><td className="num">{money(forecast.allocated)}</td><td className="num">100%</td></tr></tfoot>
                       </table>
@@ -3218,6 +3242,9 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                   <div className="form-actions">
                     <button onClick={generateForecast} className="btn btn-copper btn-sm" disabled={busy || !(budget > 0)}>
                       <Icon name="refresh" size={12} /> {busy ? 'Working…' : forecast ? 'Regenerate forecast' : 'Generate forecast'}
+                    </button>
+                    <button type="button" onClick={() => setCurrentScreen('machinery')} className="btn btn-sm">
+                      <Icon name="route" size={12} /> Machinery &amp; fleet
                     </button>
                   </div>
                 </div>
@@ -5180,28 +5207,180 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
 }
 
 // ===================== MATERIALS DATABASE SCREEN (NEW) =====================
+// The seven Ethiopian standard categories are the material library. "Machinery & Fleet" is a
+// tab on the same screen because a quantity surveyor prices plant and materials from one place,
+// but its records come from their own catalog and its own table.
+const MATERIAL_CATEGORIES = ['Foundation', 'Structural', 'Masonry', 'MEP', 'Finishes', 'Roofing', 'Safety'];
+const MACHINERY_TAB = 'Machinery & Fleet';
+const MACHINERY_CATEGORIES = ['Earthmoving', 'Hauling', 'Concreting', 'Lifting & Power'];
+const BILINGUAL_LANGUAGES = [
+  { id: 'en', label: 'English', short: 'EN' },
+  { id: 'am', label: 'አማርኛ', short: 'አማ' },
+  { id: 'om', label: 'Afaan Oromoo', short: 'OM' }
+];
+
+// A material record carries `material_type` (English); a machinery record carries a
+// `name: { en, am, om }`. One helper reads both, and falls back to English rather than showing
+// a blank cell when a translation is missing.
+function localisedName(record, language) {
+  if (!record) return '';
+  if (record.name) return record.name[language] || record.name.en || '';
+  if (language === 'am') return record.name_am || record.material_type || '';
+  if (language === 'om') return record.name_om || record.material_type || '';
+  return record.material_type || '';
+}
+
+function otherNames(record, language) {
+  if (!record) return [];
+  const english = record.name ? record.name.en : record.material_type;
+  const amharic = record.name ? record.name.am : record.name_am;
+  const oromo = record.name ? record.name.om : record.name_om;
+  return [
+    language === 'en' ? null : english,
+    language === 'am' ? null : amharic,
+    language === 'om' ? null : oromo
+  ].filter(Boolean).slice(0, 2);
+}
+
+// Live Regional Market Feed: what suppliers quoted in the field (KoboToolbox) and what the
+// Conmart index lists, each next to the 14-day median for the same zone. Every price shown is net
+// of VAT so an inclusive and an exclusive quote read the same way.
+function LiveRegionalMarketFeed({ token }) {
+  const [prices, setPrices] = useState([]);
+  const [stats, setStats] = useState([]);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    Promise.all([
+      axios.get(`${API_URL}/api/market/prices`, { headers: { Authorization: `Bearer ${token}` }, params: { limit: 8 } }),
+      axios.get(`${API_URL}/api/market/stats`, { headers: { Authorization: `Bearer ${token}` }, params: { limit: 200 } })
+    ])
+      .then(([priceResponse, statsResponse]) => {
+        if (cancelled) return;
+        setPrices(Array.isArray(priceResponse.data) ? priceResponse.data : []);
+        setStats(Array.isArray(statsResponse.data) ? statsResponse.data : []);
+        setError('');
+      })
+      .catch(err => { if (!cancelled) setError(err.response?.data?.error || err.message); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [token]);
+
+  const medianFor = (materialCode, regionZone) => {
+    const row = stats.find(entry => entry.material_code === materialCode && entry.region_zone === regionZone);
+    return row ? num(row.median_price) : null;
+  };
+
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <div className="panel-head-copy">
+          <h3>Live regional market feed</h3>
+          <p>Supplier quotes from the field and the daily Conmart index, priced net of VAT.</p>
+        </div>
+        <Icon name="activity" size={14} style={{ color: 'var(--copper)' }} />
+      </div>
+      <div className="panel-body flush">
+        {error ? (
+          <p className="helper" style={{ padding: 16, margin: 0 }}>Market feed unavailable: {error}</p>
+        ) : loading ? (
+          <p className="helper" style={{ padding: 16, margin: 0 }}>Reading the latest prices…</p>
+        ) : prices.length === 0 ? (
+          <p className="helper" style={{ padding: 16, margin: 0 }}>
+            No market prices yet. Send supplier quotes from the KoboToolbox form, or run the Conmart
+            sync once, and the benchmark fills in from there.
+          </p>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead><tr><th>Material</th><th>Market zone</th><th>Source</th><th className="num">Price excl. VAT</th><th className="num">14-day median</th></tr></thead>
+              <tbody>
+                {prices.map(row => {
+                  const verified = row.source_type === 'KOBO';
+                  const median = medianFor(row.material_code, row.region_zone);
+                  const price = num(row.normalized_price_excl_vat);
+                  const delta = median ? ((price - median) / median) * 100 : null;
+                  return (
+                    <tr key={row.id}>
+                      <td className="strong">{row.materialLabel || row.material_code}</td>
+                      <td>{row.regionLabel || row.region_zone}</td>
+                      <td>
+                        <span className={`project-status ${verified ? '' : 'neutral'}`}>
+                          {verified ? 'Verified Supplier' : 'Conmart Index'}
+                        </span>
+                      </td>
+                      <td className="num">{money(price)}</td>
+                      <td className="num">
+                        {median ? money(median) : '—'}
+                        {delta != null && <div className="muted" style={{ fontSize: 11 }}>{delta > 0 ? '+' : ''}{fmt(delta, 1)}%</div>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScreen }) {
   const projectId = activeProject?.id || '';
   const [category, setCategory] = useState('Foundation');
   const [materials, setMaterials] = useState([]);
   const [customMaterials, setCustomMaterials] = useState([]);
+  const [catalog, setCatalog] = useState([]);
+  const [language, setLanguage] = useState('en');
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(false);
   const [newMaterial, setNewMaterial] = useState({ materialType: '', unit: '', quantity: '', cost: '' });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  useEffect(() => {
-    fetchMaterials();
-  }, [category]);
+  const isMachinery = category === MACHINERY_TAB;
 
-  const fetchMaterials = async () => {
-    try {
-      const response = await axios.get(`${API_URL}/api/materials/category/${category}`);
-      setMaterials(response.data);
-      setError('');
-    } catch (err) {
-      setError(err.response?.data?.error || err.message);
-    }
-  };
+  // The machinery catalog is small and static; load it once so the tab opens instantly.
+  useEffect(() => {
+    let cancelled = false;
+    axios.get(`${API_URL}/api/machinery/catalog`)
+      .then(response => { if (!cancelled) setCatalog(Array.isArray(response.data) ? response.data : []); })
+      .catch(err => { if (!cancelled) setError(err.response?.data?.error || err.message); });
+    return () => { cancelled = true; };
+  }, []);
+
+  // Search runs on the server so a term typed in Amharic or Afaan Oromo matches the stored
+  // column, not just what is on screen. Debounced because it fires on every keystroke.
+  useEffect(() => {
+    if (isMachinery) return undefined;
+    let cancelled = false;
+    setLoading(true);
+    const timer = window.setTimeout(() => {
+      const term = search.trim();
+      axios.get(`${API_URL}/api/materials/category/${encodeURIComponent(category)}${term ? `?q=${encodeURIComponent(term)}` : ''}`)
+        .then(response => { if (!cancelled) { setMaterials(response.data); setError(''); } })
+        .catch(err => { if (!cancelled) setError(err.response?.data?.error || err.message); })
+        .finally(() => { if (!cancelled) setLoading(false); });
+    }, search.trim() ? 250 : 0);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [category, search, isMachinery]);
+
+  const machineryRows = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return catalog;
+    return catalog.filter(machine => [machine.code, machine.category, machine.spec, machine.name?.en, machine.name?.am, machine.name?.om]
+      .filter(Boolean)
+      .some(value => String(value).toLowerCase().includes(term)));
+  }, [catalog, search]);
+
+  const machineryGroups = useMemo(() => MACHINERY_CATEGORIES.map(name => ({
+    name,
+    rows: machineryRows.filter(machine => machine.category === name)
+  })).filter(group => group.rows.length), [machineryRows]);
 
   const handleAddCustom = async (e) => {
     e.preventDefault();
@@ -5255,13 +5434,13 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
       <div className="kpi-grid">
         <div className="kpi">
           <div className="kpi-label"><Icon name="layers" size={12} /> Category</div>
-          <div className="kpi-value" style={{ fontSize: 24 }}>{category}</div>
-          <div className="kpi-meta">Ethiopian standard library</div>
+          <div className="kpi-value" style={{ fontSize: isMachinery ? 18 : 24 }}>{category}</div>
+          <div className="kpi-meta">{isMachinery ? 'Four plant categories' : 'Ethiopian standard library'}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label"><Icon name="box" size={12} /> Materials</div>
-          <div className="kpi-value">{materials.length}</div>
-          <div className="kpi-meta">In this category</div>
+          <div className="kpi-label"><Icon name={isMachinery ? 'route' : 'box'} size={12} /> {isMachinery ? 'Machines' : 'Materials'}</div>
+          <div className="kpi-value">{isMachinery ? machineryRows.length : materials.length}</div>
+          <div className="kpi-meta">{isMachinery ? 'With rates and fuel burn' : 'In this category'}</div>
         </div>
         <div className="kpi">
           <div className="kpi-label"><Icon name="plus" size={12} /> Custom</div>
@@ -5271,7 +5450,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
         <div className="kpi">
           <div className="kpi-label"><Icon name="database" size={12} /> Library</div>
           <div className="kpi-value">80<small>+</small></div>
-          <div className="kpi-meta">Across seven categories</div>
+          <div className="kpi-meta">Across seven categories, in three languages</div>
         </div>
       </div>
 
@@ -5279,7 +5458,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
         <div className="panel-body">
           <div className="toolbar-row" style={{ justifyContent: 'space-between' }}>
             <div className="category-tabs">
-              {['Foundation', 'Structural', 'Masonry', 'MEP', 'Finishes', 'Roofing', 'Safety'].map(cat => (
+              {[...MATERIAL_CATEGORIES, MACHINERY_TAB].map(cat => (
                 <button
                   key={cat}
                   type="button"
@@ -5290,31 +5469,104 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
                 </button>
               ))}
             </div>
-            <span className="panel-eyebrow">{materials.length} records</span>
+            <span className="panel-eyebrow">{isMachinery ? `${machineryRows.length} machines` : `${materials.length} records`}</span>
+          </div>
+
+          <div className="toolbar-row" style={{ justifyContent: 'space-between', gap: 12, marginTop: 12 }}>
+            <label className="search-field" style={{ flex: 1, minWidth: 220 }}>
+              <Icon name="search" size={14} />
+              <input
+                type="search"
+                value={search}
+                onChange={event => setSearch(event.target.value)}
+                placeholder={isMachinery ? 'Search machines in English, አማርኛ or Afaan Oromoo' : 'Search materials in English, አማርኛ or Afaan Oromoo'}
+                aria-label="Search the library"
+              />
+            </label>
+            <div className="category-tabs" role="group" aria-label="Display language">
+              {BILINGUAL_LANGUAGES.map(option => (
+                <button
+                  key={option.id}
+                  type="button"
+                  className={`category-tab ${language === option.id ? 'active' : ''}`}
+                  onClick={() => setLanguage(option.id)}
+                  title={`Show names in ${option.label}`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
-      <div className="screen-grid">
+      <div className={isMachinery ? 'stack' : 'screen-grid'}>
         <section className="panel">
           <div className="panel-head">
             <div className="panel-head-copy">
-              <h3>{category} materials</h3>
-              <p>Standard quantity and cost assumptions, editable through the project record.</p>
+              <h3>{isMachinery ? 'Ethiopian machinery & fleet' : `${category} materials`}</h3>
+              <p>{isMachinery
+                ? 'Benchmark hourly and daily rental rates with standard fuel burn, by category. Rates are reference figures for pricing and for checking a hire invoice.'
+                : 'Standard quantity and cost assumptions, editable through the project record.'}</p>
             </div>
             <span className="panel-eyebrow">ETB</span>
           </div>
           <div className="panel-body flush">
+            {isMachinery ? (
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead><tr><th>Machine</th><th>Category</th><th>Specification</th><th className="num">ETB / hour</th><th className="num">ETB / day</th><th className="num">Fuel (L/h)</th></tr></thead>
+                  <tbody>
+                    {machineryGroups.length === 0 ? (
+                      <tr><td colSpan="6" className="muted" style={{ padding: 18, textAlign: 'center' }}>
+                        {catalog.length === 0 ? 'The machinery catalog is loading, or has not been seeded on this server yet.' : 'No machines match that search. Try another term.'}
+                      </td></tr>
+                    ) : machineryGroups.map(group => (
+                      <React.Fragment key={group.name}>
+                        <tr key={`${group.name}-head`}>
+                          <td colSpan="6" className="panel-eyebrow" style={{ paddingTop: 14 }}>{group.name}</td>
+                        </tr>
+                        {group.rows.map(machine => (
+                          <tr key={machine.code}>
+                            <td className="strong">
+                              {localisedName(machine, language)}
+                              {otherNames(machine, language).length > 0 && (
+                                <div className="muted" style={{ fontSize: 11, fontWeight: 400 }}>{otherNames(machine, language).join(' · ')}</div>
+                              )}
+                            </td>
+                            <td>{machine.category}</td>
+                            <td className="muted">
+                              {machine.spec || '—'}
+                              {machine.notes && <div style={{ fontSize: 11 }}>{machine.notes}</div>}
+                            </td>
+                            <td className="num">{money(machine.hourlyRateEtb)}</td>
+                            <td className="num">{money(machine.dailyRateEtb)}</td>
+                            <td className="num">{machine.fuelLitresPerHour === 0 ? 'Mains' : num(machine.fuelLitresPerHour)}</td>
+                          </tr>
+                        ))}
+                      </React.Fragment>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
             <div className="table-wrap">
               <table className="data-table">
                 <thead><tr><th>Material</th><th>Unit</th><th className="num">Standard qty</th><th className="num">Cost (ETB)</th><th>Notes</th></tr></thead>
                 <tbody>
                   {materials.length === 0 ? (
-                    <tr><td colSpan="5" className="muted" style={{ padding: 18, textAlign: 'center' }}>No materials in this category. Try another category or refresh.</td></tr>
+                    <tr><td colSpan="5" className="muted" style={{ padding: 18, textAlign: 'center' }}>
+                      {loading ? 'Searching…' : 'No materials match this category and search. Clear the search or try another category.'}
+                    </td></tr>
                   ) : (
                     materials.map((mat, idx) => (
                       <tr key={idx}>
-                        <td className="strong">{mat.material_type}</td>
+                        <td className="strong">
+                          {localisedName(mat, language)}
+                          {otherNames(mat, language).length > 0 && (
+                            <div className="muted" style={{ fontSize: 11, fontWeight: 400 }}>{otherNames(mat, language).join(' · ')}</div>
+                          )}
+                        </td>
                         <td>{mat.unit}</td>
                         <td className="num">{mat.standard_quantity == null ? '—' : num(mat.standard_quantity)}</td>
                         <td className="num">{mat.cost == null ? 'N/A' : num(mat.cost).toLocaleString()}</td>
@@ -5325,10 +5577,35 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
                 </tbody>
               </table>
             </div>
+            )}
           </div>
         </section>
 
+                {isMachinery ? (
+          <section className="panel">
+            <div className="panel-head">
+              <div className="panel-head-copy">
+                <h3>Log machinery against a project</h3>
+                <p>Hours, trips and fuel are checked before the cost reaches the Equipment (5%) budget line.</p>
+              </div>
+              <Icon name="clock" size={14} style={{ color: 'var(--copper)' }} />
+            </div>
+            <div className="panel-body">
+              <p className="helper" style={{ marginTop: 0 }}>
+                A shift over 12 hours without double-shift sign-off, a dump truck over 14 trips in a day,
+                or fuel beyond the machine's burn rate by more than a quarter is flagged automatically.
+                Only verified days count against the budget.
+              </p>
+              <div className="form-actions">
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setCurrentScreen('machinery')}>
+                  <Icon name="route" size={12} /> Open Machinery &amp; Fleet
+                </button>
+              </div>
+            </div>
+          </section>
+        ) : (
         <div className="stack">
+
           <section className="panel">
             <div className="panel-head">
               <div className="panel-head-copy">
@@ -5419,7 +5696,454 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
             </div>
           </section>
         </div>
+        )}
       </div>
+
+      <div style={{ marginTop: 18 }}>
+        <LiveRegionalMarketFeed token={token} />
+      </div>
+    </div>
+  );
+}
+
+// ===================== MACHINERY & FLEET SCREEN =====================
+// A machine-day log and the money it commits. Neither the cost nor the fraud flags are decided
+// here: the server recomputes both from the catalog rate, the diesel price and the machine's own
+// physics (hours per shift, trips per day, fuel per engine hour), so a tampered request body
+// cannot reach the Equipment budget line.
+const MACHINERY_FLAG_LABELS = {
+  engine_hour_inflation: 'Hours',
+  impossible_trips: 'Trips',
+  diesel_siphoning: 'Fuel'
+};
+
+function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
+  const projectId = activeProject?.id || '';
+  const authHeaders = { Authorization: `Bearer ${token}` };
+
+  const blankRow = () => ({
+    machineCode: '',
+    plateOrSerial: '',
+    operatorName: '',
+    workDate: new Date().toISOString().slice(0, 10),
+    hoursWorked: '',
+    tripsCompleted: '',
+    fuelLitresIssued: '',
+    rentalRateEtb: '',
+    doubleShiftSignedOff: false,
+    meterPhotoUrl: '',
+    gpsLat: '',
+    gpsLon: ''
+  });
+
+  const [catalog, setCatalog] = useState([]);
+  const [logs, setLogs] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [equipment, setEquipment] = useState(null);
+  const [form, setForm] = useState(blankRow);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [lastEvaluation, setLastEvaluation] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    axios.get(`${API_URL}/api/machinery/catalog`)
+      .then(response => { if (!cancelled) setCatalog(Array.isArray(response.data) ? response.data : []); })
+      .catch(() => { /* the form falls back to the server-side catalog check */ });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!projectId) {
+      setLogs([]); setSummary(null); setEquipment(null);
+      return undefined;
+    }
+    let cancelled = false;
+    const headers = { Authorization: `Bearer ${token}` };
+    Promise.all([
+      axios.get(`${API_URL}/api/machinery/logs/${projectId}`, { headers }),
+      axios.get(`${API_URL}/api/budget/forecast/${projectId}`, { headers }).catch(() => null)
+    ])
+      .then(([logsResponse, forecastResponse]) => {
+        if (cancelled) return;
+        setLogs(Array.isArray(logsResponse.data.logs) ? logsResponse.data.logs : []);
+        setSummary(logsResponse.data.summary || null);
+        setEquipment(forecastResponse?.data || null);
+        setError('');
+      })
+      .catch(err => { if (!cancelled) setError(err.response?.data?.error || err.message); });
+    return () => { cancelled = true; };
+  }, [projectId, token, refreshKey]);
+
+  const machineFor = (code) => catalog.find(machine => machine.code === code) || null;
+  const machineName = (code) => {
+    const machine = machineFor(code);
+    return machine ? machine.name.en : code;
+  };
+
+  const selected = machineFor(form.machineCode);
+  const grouped = MACHINERY_CATEGORIES
+    .map(category => ({ category, rows: catalog.filter(machine => machine.category === category) }))
+    .filter(group => group.rows.length);
+
+  const submitLog = async (event) => {
+    event.preventDefault();
+    setBusy(true); setError(''); setNotice(''); setLastEvaluation(null);
+    try {
+      const response = await axios.post(`${API_URL}/api/machinery/logs/${projectId}`, {
+        machineCode: form.machineCode,
+        plateOrSerial: form.plateOrSerial,
+        operatorName: form.operatorName,
+        workDate: form.workDate,
+        hoursWorked: form.hoursWorked,
+        tripsCompleted: form.tripsCompleted,
+        fuelLitresIssued: form.fuelLitresIssued,
+        rentalRateEtb: form.rentalRateEtb,
+        doubleShiftSignedOff: form.doubleShiftSignedOff,
+        meterPhotoUrl: form.meterPhotoUrl,
+        gpsLat: form.gpsLat,
+        gpsLon: form.gpsLon
+      }, { headers: authHeaders });
+      const saved = response.data;
+      setLastEvaluation(saved.evaluation || null);
+      setSummary(saved.summary || null);
+      setNotice(`Saved: ${money(saved.log.total_cost_etb)} ETB for ${machineName(saved.log.machine_code)} on ${String(saved.log.work_date).slice(0, 10)}.`);
+      setForm(previous => ({
+        ...previous,
+        plateOrSerial: '',
+        hoursWorked: '',
+        tripsCompleted: '',
+        fuelLitresIssued: '',
+        meterPhotoUrl: '',
+        gpsLat: '',
+        gpsLon: ''
+      }));
+      setRefreshKey(key => key + 1);
+    } catch (err) {
+      setError(err.response?.data?.error || err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setVerified = async (log, verified) => {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await axios.patch(`${API_URL}/api/machinery/logs/${projectId}/${log.id}/verify`, { verified }, { headers: authHeaders });
+      setNotice(verified ? 'Verified. The cost now counts against the Equipment line.' : 'Verification removed.');
+      setRefreshKey(key => key + 1);
+    } catch (err) {
+      setError(err.response?.data?.error || err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteLog = async (log) => {
+    if (!window.confirm(`Delete the ${machineName(log.machine_code)} day on ${String(log.work_date).slice(0, 10)}? This is an admin action and is recorded in the audit trail.`)) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await axios.delete(`${API_URL}/api/machinery/logs/${projectId}/${log.id}`, { headers: authHeaders });
+      setNotice('Machinery day deleted.');
+      setRefreshKey(key => key + 1);
+    } catch (err) {
+      setError(err.response?.data?.error || err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const committed = summary ? num(summary.committedCostEtb) : 0;
+  const verifiedCost = summary ? num(summary.verifiedCostEtb) : 0;
+  const equipmentAllocated = equipment ? num(equipment.equipment) : 0;
+  const equipmentRemaining = equipmentAllocated - committed;
+  const usedPct = equipmentAllocated > 0 ? (committed / equipmentAllocated) * 100 : 0;
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div className="page-head-copy">
+          <div className="eyebrow">Delivery / plant &amp; fuel</div>
+          <h1 className="page-title">Machinery &amp; fleet</h1>
+          <p className="page-sub">
+            One row per machine per working day. Hours, trips and diesel are checked against the
+            machine's own limits before the cost reaches the Equipment (5%) budget line.
+          </p>
+        </div>
+        <div className="page-actions">
+          <div className="gis-project is-readonly">
+            <Icon name="route" size={13} />
+            <label>Project</label>
+            <strong>{activeProject?.name || 'None — set it in the top bar'}</strong>
+          </div>
+        </div>
+      </div>
+
+      {error && <div className="section-note" style={{ color: 'var(--danger)', background: 'var(--danger-soft)', borderColor: '#ecc9c4' }}><Icon name="alert" size={13} /> {error}</div>}
+      {notice && <div className="section-note"><Icon name="check" size={13} /> {notice}</div>}
+
+      {!projectId ? (
+        <NoProjectState
+          title="No project for machinery"
+          detail="A machinery day belongs to a project, so its cost lands on that project's Equipment budget line. Choose a project in the top bar to log one."
+          setCurrentScreen={setCurrentScreen}
+        />
+      ) : (
+        <>
+          <div className="kpi-grid">
+            <div className="kpi">
+              <div className="kpi-label"><Icon name="receipt" size={12} /> Committed</div>
+              <div className="kpi-value">{compactValue(committed)} <small>ETB</small></div>
+              <div className="kpi-meta">Every logged machine-day</div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-label"><Icon name="check" size={12} /> Verified</div>
+              <div className="kpi-value">{compactValue(verifiedCost)} <small>ETB</small></div>
+              <div className="kpi-meta">{summary ? summary.verifiedLogs : 0} of {summary ? summary.logs : 0} days signed off</div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-label"><Icon name="route" size={12} /> Engine hours</div>
+              <div className="kpi-value">{summary ? num(summary.hoursWorked) : 0}<small> h</small></div>
+              <div className="kpi-meta">{summary ? num(summary.fuelLitres) : 0} L diesel issued</div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-label"><Icon name="alert" size={12} /> Flagged days</div>
+              <div className="kpi-value">{summary ? summary.flaggedLogs : 0}</div>
+              <div className="kpi-meta">{summary && summary.flaggedLogs > 0 ? 'Need an administrator to clear' : 'Nothing to clear'}</div>
+            </div>
+          </div>
+
+          <div className="screen-grid">
+            <form className="panel" onSubmit={submitLog}>
+              <div className="panel-head">
+                <div className="panel-head-copy">
+                  <h3>Log a machinery day</h3>
+                  <p>Rate, cost and flags are worked out on the server.</p>
+                </div>
+                <span className="panel-eyebrow">Entry</span>
+              </div>
+              <div className="panel-body">
+                <div className="form-grid">
+                  <div className="field full">
+                    <label htmlFor="fleet-machine">Machine</label>
+                    <select
+                      id="fleet-machine" className="input" required
+                      value={form.machineCode}
+                      onChange={(e) => setForm({ ...form, machineCode: e.target.value })}
+                    >
+                      <option value="">Choose a machine…</option>
+                      {grouped.map(group => (
+                        <optgroup key={group.category} label={group.category}>
+                          {group.rows.map(machine => (
+                            <option key={machine.code} value={machine.code}>
+                              {machine.name.en} — {money(machine.hourlyRateEtb)} ETB/h
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                    {selected && (
+                      <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
+                        {selected.spec} · standard {num(selected.fuelLitresPerHour)} L/h{selected.maxTripsPerDay ? ` · max ${selected.maxTripsPerDay} trips/day` : ''}
+                      </div>
+                    )}
+                  </div>
+                  <div className="field">
+                    <label htmlFor="fleet-plate">Plate or serial</label>
+                    <input id="fleet-plate" className="input" placeholder="e.g. 3-A12345" value={form.plateOrSerial} onChange={(e) => setForm({ ...form, plateOrSerial: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="fleet-operator">Operator</label>
+                    <input id="fleet-operator" className="input" placeholder="Driver / operator name" value={form.operatorName} onChange={(e) => setForm({ ...form, operatorName: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="fleet-date">Work date</label>
+                    <input id="fleet-date" className="input" type="date" required value={form.workDate} onChange={(e) => setForm({ ...form, workDate: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="fleet-hours">Hours worked</label>
+                    <input id="fleet-hours" className="input" type="number" step="0.25" min="0" max="24" required value={form.hoursWorked} onChange={(e) => setForm({ ...form, hoursWorked: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="fleet-trips">Trips completed</label>
+                    <input id="fleet-trips" className="input" type="number" step="1" min="0" value={form.tripsCompleted} onChange={(e) => setForm({ ...form, tripsCompleted: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="fleet-fuel">Diesel issued (L)</label>
+                    <input id="fleet-fuel" className="input" type="number" step="0.1" min="0" value={form.fuelLitresIssued} onChange={(e) => setForm({ ...form, fuelLitresIssued: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="fleet-rate">Rental rate (ETB/hour)</label>
+                    <input
+                      id="fleet-rate" className="input" type="number" step="0.01" min="0"
+                      placeholder={selected ? `Catalog ${money(selected.hourlyRateEtb)}` : 'Catalog rate'}
+                      value={form.rentalRateEtb}
+                      onChange={(e) => setForm({ ...form, rentalRateEtb: e.target.value })}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="fleet-photo">Meter photo URL</label>
+                    <input id="fleet-photo" className="input" placeholder="Link to the hour-meter photo" value={form.meterPhotoUrl} onChange={(e) => setForm({ ...form, meterPhotoUrl: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="fleet-lat">GPS latitude</label>
+                    <input id="fleet-lat" className="input" placeholder="9.0320" value={form.gpsLat} onChange={(e) => setForm({ ...form, gpsLat: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="fleet-lon">GPS longitude</label>
+                    <input id="fleet-lon" className="input" placeholder="38.7469" value={form.gpsLon} onChange={(e) => setForm({ ...form, gpsLon: e.target.value })} />
+                  </div>
+                  <div className="field full">
+                    <label htmlFor="fleet-double" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <input
+                        id="fleet-double" type="checkbox"
+                        checked={form.doubleShiftSignedOff}
+                        onChange={(e) => setForm({ ...form, doubleShiftSignedOff: e.target.checked })}
+                      />
+                      Double shift signed off (needed for more than 12 hours in one day)
+                    </label>
+                  </div>
+                </div>
+                <div className="form-actions">
+                  <button type="submit" className="btn btn-primary" disabled={busy || !form.machineCode}>
+                    <Icon name="plus" size={13} /> {busy ? 'Saving…' : 'Log machinery day'}
+                  </button>
+                  <span className="toolbar-note">Flags are calculated here and cannot be edited.</span>
+                </div>
+              </div>
+            </form>
+
+            <div className="stack">
+              <section className="panel">
+                <div className="panel-head">
+                  <div className="panel-head-copy">
+                    <h3>Equipment (5%) budget line</h3>
+                    <p>Only verified machine-days settle against it.</p>
+                  </div>
+                  <Icon name="chart" size={14} style={{ color: 'var(--copper)' }} />
+                </div>
+                <div className="panel-body">
+                  {!equipment ? (
+                    <p className="helper" style={{ marginTop: 0 }}>No budget forecast for this project yet, so there is no equipment line to compare against.</p>
+                  ) : (
+                    <div className="table-wrap">
+                      <table className="data-table">
+                        <tbody>
+                          <tr><td>Allocated to equipment</td><td className="num">{money(equipmentAllocated)}</td></tr>
+                          <tr><td>Committed (machinery &amp; fuel)</td><td className="num">{money(committed)}</td></tr>
+                          <tr><td className="strong">Verified</td><td className="num strong">{money(verifiedCost)}</td></tr>
+                          <tr><td>Remaining against the line</td><td className="num" style={{ color: equipmentRemaining < 0 ? 'var(--danger)' : undefined }}>{money(equipmentRemaining)}</td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  {equipment && (
+                    <div className="kpi-meta" style={{ marginTop: 10 }}>
+                      <span className={usedPct > 100 ? 'warn' : ''}>{fmt(usedPct, 1)}% of the equipment line committed</span>
+                    </div>
+                  )}
+                  <div className="form-actions">
+                    <button type="button" className="btn btn-sm" onClick={() => setCurrentScreen('project-dashboard')}>
+                      <Icon name="chart" size={12} /> Open Progress &amp; budget
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              {lastEvaluation && lastEvaluation.flags && lastEvaluation.flags.length > 0 && (
+                <section className="panel">
+                  <div className="panel-head">
+                    <div className="panel-head-copy">
+                      <h3>Flags on the day just saved</h3>
+                      <p>An administrator has to clear these before the cost is paid.</p>
+                    </div>
+                    <Icon name="alert" size={14} style={{ color: 'var(--amber)' }} />
+                  </div>
+                  <div className="panel-body">
+                    <div className="stack" style={{ gap: 8 }}>
+                      {lastEvaluation.flags.map(flag => (
+                        <div className="section-note" key={flag.code} style={{ margin: 0 }}>
+                          <Icon name="alert" size={12} /> <span>{flag.message}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </section>
+              )}
+            </div>
+          </div>
+
+          <section className="panel">
+            <div className="panel-head">
+              <div className="panel-head-copy">
+                <h3>Machinery days</h3>
+                <p>Newest first. Flagged days are held until an administrator clears them.</p>
+              </div>
+              <span className="panel-eyebrow">{logs.length} days</span>
+            </div>
+            <div className="panel-body flush">
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th><th>Machine</th><th>Plate / operator</th>
+                      <th>Hours · trips · fuel</th>
+                      <th className="num">Cost (ETB)</th><th>Flags</th><th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {logs.length === 0 ? (
+                      <tr><td colSpan="7" className="muted" style={{ padding: 18, textAlign: 'center' }}>
+                        No machinery days logged yet. A bulldozer, crane or truck day entered above appears here with its calculated cost.
+                      </td></tr>
+                    ) : logs.map(log => {
+                      const flags = Array.isArray(log.fraud_flags) ? log.fraud_flags : [];
+                      return (
+                        <tr key={log.id}>
+                          <td style={{ whiteSpace: 'nowrap' }}>{String(log.work_date).slice(0, 10)}</td>
+                          <td className="strong" style={{ minWidth: 160 }}>{machineName(log.machine_code)}</td>
+                          <td>
+                            {log.plate_or_serial || '—'}
+                            <div className="muted" style={{ fontSize: 11 }}>{log.operator_name || 'No operator recorded'}</div>
+                          </td>
+                          <td style={{ whiteSpace: 'nowrap' }}>
+                            {num(log.hours_worked)} h · {log.trips_completed} trips · {num(log.fuel_litres_issued)} L
+                          </td>
+                          <td className="num strong" style={{ whiteSpace: 'nowrap' }}>{money(log.total_cost_etb)}</td>
+                          <td>
+                            {flags.length === 0 ? <span className="muted">—</span> : flags.map(flag => (
+                              <span className="project-status attention" key={flag.code} title={flag.message} style={{ marginRight: 4 }}>
+                                {MACHINERY_FLAG_LABELS[flag.code] || flag.code}
+                              </span>
+                            ))}
+                          </td>
+                          <td style={{ whiteSpace: 'nowrap' }}>
+                            <span className={`project-status ${log.verified ? '' : 'neutral'}`}>{log.verified ? 'Verified' : 'Unverified'}</span>
+                            <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                              <button
+                                type="button" className="btn btn-sm" disabled={busy}
+                                onClick={() => setVerified(log, !log.verified)}
+                                title={log.verified ? 'Remove verification' : 'Verify this machine-day'}
+                              >
+                                <Icon name={log.verified ? 'x' : 'check'} size={11} /> {log.verified ? 'Un-verify' : 'Verify'}
+                              </button>
+                              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => deleteLog(log)} title="Delete (administrator only)">
+                                <Icon name="x" size={11} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }
@@ -5436,6 +6160,49 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
 
+  // Live market rate and payment terms. Supplier quotes arrive from KoboToolbox, the baseline
+  // index from the daily Conmart sync; both are read here so the market price is evidence rather
+  // than a number someone remembered. Credit (ዱቤ) is normal in Ethiopia and costs more than cash,
+  // so the terms widen the ceiling the server scores against instead of the markup being flagged.
+  const [paymentTerms, setPaymentTerms] = useState('CASH');
+  const [marketCatalog, setMarketCatalog] = useState({ regions: [], materials: [] });
+  const [rateMaterial, setRateMaterial] = useState('CEM_OPC_425');
+  const [rateZone, setRateZone] = useState('AA_AKAKI');
+  const [rateNote, setRateNote] = useState('');
+  const [rateBusy, setRateBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    axios.get(`${API_URL}/api/market/catalog`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(response => { if (!cancelled) setMarketCatalog(response.data || { regions: [], materials: [] }); })
+      .catch(() => { /* the form still works with a hand-typed market price */ });
+    return () => { cancelled = true; };
+  }, [token]);
+
+  const autoFillMarketRate = async () => {
+    setRateBusy(true);
+    setRateNote('');
+    try {
+      const response = await axios.get(`${API_URL}/api/market/benchmark`, {
+        params: { materialCode: rateMaterial, regionZone: rateZone, paymentTerms },
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = response.data;
+      setMarketPrice(String(data.allowedPriceEtb));
+      const evidence = data.koboSamples > 0
+        ? `${data.koboSamples} verified supplier quote${data.koboSamples === 1 ? '' : 's'}`
+        : `${data.webSamples} Conmart listing${data.webSamples === 1 ? '' : 's'}`;
+      setRateNote(
+        `Filled from ${data.regionLabel}: 14-day median ${money(data.medianPriceEtb)} from ${evidence}` +
+        (data.tolerancePct > 0 ? `, plus the ${data.tolerancePct}% credit tolerance.` : '.')
+      );
+    } catch (err) {
+      setRateNote(err.response?.data?.error || 'No recent quotes for this material and zone yet.');
+    } finally {
+      setRateBusy(false);
+    }
+  };
+
   const handleAnalyze = async (e) => {
     e.preventDefault();
     setError('');
@@ -5446,6 +6213,7 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
         expectedQty: parseFloat(expectedQty),
         actualPrice: parseFloat(actualPrice),
         marketPrice: parseFloat(marketPrice),
+        paymentTerms,
         deliveryDate,
         expectedDate
       }, {
@@ -5519,7 +6287,41 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
               </div>
               <div className="field">
                 <label htmlFor="risk-market-price">Market price (per unit)</label>
-                <input id="risk-market-price" className="input" type="number" step="0.01" value={marketPrice} onChange={(e) => setMarketPrice(e.target.value)} />
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input id="risk-market-price" className="input" type="number" step="0.01" value={marketPrice} onChange={(e) => setMarketPrice(e.target.value)} style={{ flex: 1 }} />
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={autoFillMarketRate}
+                    disabled={rateBusy}
+                    title="Read the 14-day regional benchmark from supplier quotes and the Conmart index"
+                  >
+                    <Icon name="refresh" size={12} /> {rateBusy ? 'Reading…' : 'Auto-Fill Live Market Rate'}
+                  </button>
+                </div>
+              </div>
+              <div className="field">
+                <label htmlFor="risk-payment-terms">Payment terms</label>
+                <select id="risk-payment-terms" className="input" value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)}>
+                  <option value="CASH">Cash / Bank Transfer (0%)</option>
+                  <option value="CREDIT_30">30-Day Supplier Credit (+10% tolerance)</option>
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="risk-rate-material">Material for the live rate</label>
+                <select id="risk-rate-material" className="input" value={rateMaterial} onChange={(e) => setRateMaterial(e.target.value)}>
+                  {(marketCatalog.materials.length > 0 ? marketCatalog.materials : [{ code: 'CEM_OPC_425', label: 'OPC 42.5R cement' }]).map(material => (
+                    <option key={material.code} value={material.code}>{material.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="risk-rate-zone">Market zone</label>
+                <select id="risk-rate-zone" className="input" value={rateZone} onChange={(e) => setRateZone(e.target.value)}>
+                  {(marketCatalog.regions.length > 0 ? marketCatalog.regions : [{ code: 'AA_AKAKI', label: 'Addis Ababa — Akaki / Kality' }]).map(region => (
+                    <option key={region.code} value={region.code}>{region.label}</option>
+                  ))}
+                </select>
               </div>
               <div className="field">
                 <label htmlFor="risk-delivery-date">Delivery date</label>
@@ -5536,6 +6338,11 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
               </button>
               <span className="toolbar-note">70% or more blocks payment.</span>
             </div>
+            {rateNote && (
+              <div className="section-note" style={{ marginTop: 10 }}>
+                <Icon name="database" size={12} /> <span>{rateNote}</span>
+              </div>
+            )}
           </div>
         </form>
 
@@ -5585,6 +6392,17 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
               </strong>
             </div>
           </div>
+
+          {result.paymentTerms && result.paymentTerms.tolerancePct > 0 && (
+            <div className="section-note">
+              <Icon name="shield" size={12} />
+              <span>
+                {result.paymentTerms.label}: the market ceiling used for scoring is {money(result.paymentTerms.marketCeiling)}
+                {' '}instead of {money(result.paymentTerms.marketPriceEntered)}, so a credit markup up to
+                {' '}{result.paymentTerms.tolerancePct}% is not scored as an overcharge.
+              </span>
+            </div>
+          )}
 
           <div className="kpi-grid three">
             <div className="kpi">

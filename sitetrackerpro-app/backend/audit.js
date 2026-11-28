@@ -48,6 +48,13 @@ const ACTIONS = {
   DELETE_GIS_DATASET: 'delete.gis_dataset',
   DELETE_GIS_QUERY: 'delete.gis_query',
   DELETE_ALIGNMENT_POINT: 'delete.alignment_point',
+  MACHINERY_LOG: 'machinery.log',
+  MACHINERY_VERIFY: 'machinery.verify',
+  DELETE_MACHINERY_LOG: 'delete.machinery_log',
+  // Market prices arrive from two directions: a supplier's KoboToolbox form and the daily index
+  // sync. Both are recorded so a disputed benchmark can be traced back to its evidence.
+  KOBO_INGEST: 'market.kobo_ingest',
+  MARKET_SYNC: 'market.sync',
   // Recorded by the retention job, so a gap in the history is explained by an entry in it.
   PURGE: 'audit.purge'
 };
@@ -71,6 +78,11 @@ const ACTION_LABELS = {
   'delete.gis_dataset': 'GIS dataset deleted',
   'delete.gis_query': 'Saved query deleted',
   'delete.alignment_point': 'Alignment point deleted',
+  'machinery.log': 'Machinery day logged',
+  'machinery.verify': 'Machinery cost verified',
+  'delete.machinery_log': 'Machinery log deleted',
+  'market.kobo_ingest': 'Supplier prices received (KoboToolbox)',
+  'market.sync': 'Market price index refreshed (Conmart)',
   'audit.purge': 'Old audit entries removed'
 };
 

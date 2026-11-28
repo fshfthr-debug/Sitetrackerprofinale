@@ -26,6 +26,7 @@ export const NAV_SECTIONS = [
     items: [
       { id: 'surveying', label: 'Field survey', icon: 'compass' },
       { id: 'quantity-survey', label: 'Quantity survey', icon: 'clipboard' },
+      { id: 'machinery', label: 'Machinery & fleet', icon: 'route' },
       { id: 'project-dashboard', label: 'Progress & budget', icon: 'chart' }
     ]
   },
@@ -56,6 +57,7 @@ const SCREEN_META = {
   '3d-viewer': { label: 'Digital twin', section: 'Operations', icon: 'cube' },
   surveying: { label: 'Field survey', section: 'Delivery', icon: 'compass' },
   'quantity-survey': { label: 'Quantity survey', section: 'Delivery', icon: 'clipboard' },
+  machinery: { label: 'Machinery & fleet', section: 'Delivery', icon: 'route' },
   'project-dashboard': { label: 'Progress & budget', section: 'Delivery', icon: 'chart' },
   fraud: { label: 'Risk & fraud', section: 'Assurance', icon: 'shield' },
   materials: { label: 'Materials', section: 'Assurance', icon: 'box' },
