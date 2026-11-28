@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import axios from 'axios';
+import { useTranslation } from 'react-i18next';
 import Icon from '../ui/Icon';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
@@ -49,6 +50,7 @@ function downloadCsv(result) {
 }
 
 export default function CutFillPanel({ token, projectId, surveys = [], polygon, onClose, onDrawPolygon, onClearPolygon }) {
+  const { t } = useTranslation();
   const ready = useMemo(() => surveys.filter(survey => survey.status === 'ready'), [surveys]);
   const [surveyId, setSurveyId] = useState(() => (ready[0] ? String(ready[0].id) : ''));
   const [designMode, setDesignMode] = useState('elevation');
@@ -67,15 +69,15 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
 
   const compute = async () => {
     setError('');
-    if (!projectId) { setError('Choose a project first.'); return; }
-    if (!polygon) { setError('Draw the design polygon on the map first.'); return; }
-    if (!surveyId) { setError('Choose a terrain survey.'); return; }
+    if (!projectId) { setError(t('cutfill.chooseProject')); return; }
+    if (!polygon) { setError(t('cutfill.drawFirst')); return; }
+    if (!surveyId) { setError(t('cutfill.chooseTerrain')); return; }
     if (designMode === 'elevation' && targetElevation === '') {
-      setError('Enter the target design elevation in metres.');
+      setError(t('cutfill.enterElevation'));
       return;
     }
     if (designMode === 'baseline' && !baselineId) {
-      setError('Choose a comparison survey.');
+      setError(t('cutfill.chooseComparison'));
       return;
     }
 
@@ -91,7 +93,7 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
       }, { headers: { Authorization: `Bearer ${token}` } });
       setResult(response.data);
     } catch (err) {
-      setError(err.response?.data?.error || 'The volume could not be computed.');
+      setError(err.response?.data?.error || t('cutfill.failed'));
       setResult(null);
     } finally {
       setBusy(false);
@@ -99,29 +101,29 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
   };
 
   return (
-    <section className="gis-float cutfill-panel" aria-label="Cut and fill volumes">
+    <section className="gis-float cutfill-panel" aria-label={t('cutfill.title')}>
       <header className="float-head">
         <div>
-          <strong>Cut &amp; fill</strong>
-          <small>Earthworks volume from the survey DEM</small>
+          <strong>{t('cutfill.title')}</strong>
+          <small>{t('cutfill.subtitle')}</small>
         </div>
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Close cut and fill"><Icon name="x" size={14} /></button>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label={t('cutfill.title')}><Icon name="x" size={14} /></button>
       </header>
 
       <div className="float-body">
         <div className={`poly-state${polygon ? ' ready' : ''}`}>
           <Icon name={polygon ? 'checkCircle' : 'pen'} size={14} />
-          <span>{polygon ? `Design polygon · ${polygon.coordinates?.[0]?.length ? polygon.coordinates[0].length - 1 : 0} vertices` : 'No polygon drawn yet'}</span>
+          <span>{polygon ? t('cutfill.polygonReady', { vertices: polygon.coordinates?.[0]?.length ? polygon.coordinates[0].length - 1 : 0 }) : t('cutfill.noPolygon')}</span>
           <button type="button" className="link-btn" onClick={onDrawPolygon}>
-            {polygon ? 'Redraw' : 'Draw'}
+            {polygon ? t('cutfill.redraw') : t('cutfill.draw')}
           </button>
-          {polygon && <button type="button" className="link-btn" onClick={() => { onClearPolygon(); setResult(null); }}>Clear</button>}
+          {polygon && <button type="button" className="link-btn" onClick={() => { onClearPolygon(); setResult(null); }}>{t('cutfill.clear')}</button>}
         </div>
 
         <label className="float-field">
-          <span>Survey DEM</span>
+          <span>{t('cutfill.surveyDem')}</span>
           <select value={surveyId} onChange={event => setSurveyId(event.target.value)} disabled={ready.length === 0}>
-            {ready.length === 0 && <option value="">No ready terrain survey</option>}
+            {ready.length === 0 && <option value="">{t('cutfill.noSurvey')}</option>}
             {ready.map(item => (
               <option key={item.id} value={item.id}>
                 {item.originalName} · {item.crs}
@@ -130,14 +132,14 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
           </select>
         </label>
 
-        <div className="float-seg" role="group" aria-label="Design surface">
-          <button type="button" className={designMode === 'elevation' ? 'active' : ''} onClick={() => setDesignMode('elevation')}>Target elevation</button>
-          <button type="button" className={designMode === 'baseline' ? 'active' : ''} onClick={() => setDesignMode('baseline')}>Baseline DEM</button>
+        <div className="float-seg" role="group" aria-label={t('cutfill.design')}>
+          <button type="button" className={designMode === 'elevation' ? 'active' : ''} onClick={() => setDesignMode('elevation')}>{t('cutfill.targetElevation')}</button>
+          <button type="button" className={designMode === 'baseline' ? 'active' : ''} onClick={() => setDesignMode('baseline')}>{t('cutfill.baselineDem')}</button>
         </div>
 
         {designMode === 'elevation' ? (
           <label className="float-field">
-            <span>Design elevation (m)</span>
+            <span>{t('cutfill.designElevation')}</span>
             <input
               type="number"
               step="0.01"
@@ -148,9 +150,9 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
           </label>
         ) : (
           <label className="float-field">
-            <span>Comparison survey</span>
+            <span>{t('cutfill.comparisonSurvey')}</span>
             <select value={baselineId} onChange={event => setBaselineId(event.target.value)}>
-              <option value="">Choose a survey</option>
+              <option value="">{t('cutfill.chooseSurvey')}</option>
               {ready.filter(item => String(item.id) !== String(surveyId)).map(item => (
                 <option key={item.id} value={item.id}>{item.originalName}</option>
               ))}
@@ -161,7 +163,7 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
         {error && <div className="float-error" role="alert">{error}</div>}
 
         <button type="button" className="btn btn-primary btn-sm float-run" onClick={compute} disabled={busy}>
-          {busy ? 'Computing…' : 'Compute volumes'}
+          {busy ? t('cutfill.computing') : t('cutfill.compute')}
         </button>
 
         {result && (
@@ -171,28 +173,28 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
               <span className="balance-fill" style={{ width: `${100 - cutPct}%` }} />
             </div>
             <div className="balance-legend">
-              <span className="cut"><i /> Cut {formatVolume(cut)}</span>
-              <span className="fill"><i /> Fill {formatVolume(fill)}</span>
+              <span className="cut"><i />{t('cutfill.cut')} {formatVolume(cut)}</span>
+              <span className="fill"><i />{t('cutfill.fill')} {formatVolume(fill)}</span>
             </div>
 
             <div className={`net-row ${net >= 0 ? 'spoil' : 'borrow'}`}>
-              <span>Net balance</span>
-              <strong>{formatVolume(Math.abs(net))} {net >= 0 ? 'surplus' : 'deficit'}</strong>
+              <span>{t('cutfill.netBalance')}</span>
+              <strong>{formatVolume(Math.abs(net))} {net >= 0 ? t('cutfill.surplus') : t('cutfill.deficit')}</strong>
             </div>
 
             <dl className="cutfill-stats">
-              <div><dt>Surface</dt><dd>{formatArea(result.surfaceAreaM2)}</dd></div>
-              <div><dt>Cells</dt><dd>{result.cellCount.toLocaleString()}</dd></div>
-              <div><dt>Min elev</dt><dd>{result.minElevation} m</dd></div>
-              <div><dt>Max elev</dt><dd>{result.maxElevation} m</dd></div>
-              <div><dt>Mean elev</dt><dd>{result.meanElevation} m</dd></div>
-              <div><dt>Design</dt><dd>{result.designMode === 'baseline' ? `baseline #${result.baselineSurveyId}` : `${result.targetElevation} m`}</dd></div>
+              <div><dt>{t('cutfill.surface')}</dt><dd>{formatArea(result.surfaceAreaM2)}</dd></div>
+              <div><dt>{t('cutfill.cells')}</dt><dd>{result.cellCount.toLocaleString()}</dd></div>
+              <div><dt>{t('cutfill.minElev')}</dt><dd>{result.minElevation} m</dd></div>
+              <div><dt>{t('cutfill.maxElev')}</dt><dd>{result.maxElevation} m</dd></div>
+              <div><dt>{t('cutfill.meanElev')}</dt><dd>{result.meanElevation} m</dd></div>
+              <div><dt>{t('cutfill.design')}</dt><dd>{result.designMode === 'baseline' ? `baseline #${result.baselineSurveyId}` : `${result.targetElevation} m`}</dd></div>
             </dl>
 
             <p className="float-note">{result.resolution}. {result.note}</p>
 
             <button type="button" className="btn btn-sm" onClick={() => downloadCsv(result)}>
-              <Icon name="download" size={13} /> Export CSV
+              <Icon name="download" size={13} /> {t('cutfill.export')}
             </button>
           </div>
         )}

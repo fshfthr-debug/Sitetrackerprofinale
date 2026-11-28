@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
+import { useTranslation } from 'react-i18next';
 import Icon from '../ui/Icon';
 import BrandMark from '../icons/logo-mark';
 import LogoIcon from '../icons/logo-icon';
@@ -11,9 +12,12 @@ import { getWorkspaceSettings, updateWorkspaceSettings } from './workspaceSettin
 
 const API_URL = process.env.REACT_APP_API_URL || '';
 
+// `labelKey` is what the screen renders; `label` stays as the English fallback so anything
+// that reads this constant outside a React tree (tests, command entries) still has a string.
 export const NAV_SECTIONS = [
   {
     label: 'Operations',
+    labelKey: 'nav.section.operations',
     items: [
       { id: 'dashboard', label: 'Overview', icon: 'overview' },
       { id: 'projects', label: 'Projects', icon: 'projects' },
@@ -23,6 +27,7 @@ export const NAV_SECTIONS = [
   },
   {
     label: 'Delivery',
+    labelKey: 'nav.section.delivery',
     items: [
       { id: 'surveying', label: 'Field survey', icon: 'compass' },
       { id: 'quantity-survey', label: 'Quantity survey', icon: 'clipboard' },
@@ -32,6 +37,7 @@ export const NAV_SECTIONS = [
   },
   {
     label: 'Assurance',
+    labelKey: 'nav.section.assurance',
     items: [
       { id: 'fraud', label: 'Risk & fraud', icon: 'shield' },
       { id: 'materials', label: 'Materials', icon: 'box' }
@@ -39,6 +45,7 @@ export const NAV_SECTIONS = [
   },
   {
     label: 'Workspace',
+    labelKey: 'nav.section.workspace',
     items: [
       { id: 'bim-import', label: 'BIM import', icon: 'upload' },
       { id: 'team', label: 'Team & access', icon: 'team' },
@@ -47,6 +54,27 @@ export const NAV_SECTIONS = [
     ]
   }
 ];
+
+// Screen ids do not always match their translation key (Map intelligence is `gis`, the
+// digital twin is `3d-viewer`), so the pairing is written out rather than guessed.
+export const SCREEN_LABEL_KEYS = {
+  dashboard: 'nav.dashboard',
+  projects: 'nav.projects',
+  'project-details': 'nav.projectRecord',
+  'new-project': 'nav.newProject',
+  gis: 'nav.map',
+  '3d-viewer': 'nav.twin',
+  surveying: 'nav.survey',
+  'quantity-survey': 'nav.qs',
+  machinery: 'nav.machinery',
+  'project-dashboard': 'nav.progress',
+  fraud: 'nav.fraud',
+  materials: 'nav.materials',
+  'bim-import': 'nav.bim',
+  team: 'nav.team',
+  audit: 'nav.audit',
+  account: 'nav.account'
+};
 
 const SCREEN_META = {
   dashboard: { label: 'Overview', section: 'Operations', icon: 'overview' },
@@ -89,7 +117,8 @@ function compactMoney(value) {
   return amount.toFixed(0);
 }
 
-function CommandPalette({ open, onClose, currentScreen, projects, onNavigate, onSelectProject, onOpenAI }) {
+function CommandPalette({ open, onClose, currentScreen, projects, onNavigate, onSelectProject, onOpenAI, sections = NAV_SECTIONS }) {
+  const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const inputRef = useRef(null);
 
@@ -102,9 +131,9 @@ function CommandPalette({ open, onClose, currentScreen, projects, onNavigate, on
 
   const navResults = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return NAV_SECTIONS.flatMap(section => section.items.map(item => ({ ...item, section: section.label })))
+    return sections.flatMap(section => section.items.map(item => ({ ...item, section: section.label })))
       .filter(item => !term || item.label.toLowerCase().includes(term) || item.section.toLowerCase().includes(term));
-  }, [query]);
+  }, [query, sections]);
 
   const projectResults = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -115,7 +144,7 @@ function CommandPalette({ open, onClose, currentScreen, projects, onNavigate, on
 
   return (
     <div className="overlay" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <div className="command" role="dialog" aria-modal="true" aria-label="Command palette">
+      <div className="command" role="dialog" aria-modal="true" aria-label={t('nav.dashboard') + ' · ' + t('common.project')}>
         <div className="command-search">
           <Icon name="search" size={17} />
           <input
@@ -210,6 +239,7 @@ function CommandPalette({ open, onClose, currentScreen, projects, onNavigate, on
 }
 
 function IntelligenceDock({ open, onClose, token, projects, activeProject, onNavigate }) {
+  const { i18n } = useTranslation();
   const [stats, setStats] = useState(null);
   const [workspace, setWorkspace] = useState({});
   const [messages, setMessages] = useState([]);
@@ -314,6 +344,9 @@ function IntelligenceDock({ open, onClose, token, projects, activeProject, onNav
         question,
         context: shareContext ? buildHostedContext({ projects, project, stats, ...workspace }) : null,
         history: shareContext ? history : [],
+        // Site AI answers in the language the interface is in; the server mirrors it when the
+        // question itself is written in Amharic or Afaan Oromo.
+        language: i18n.resolvedLanguage || i18n.language || 'en',
         draft: shareContext ? draftFromAnswer(local) : ''
       }, {
         headers: { Authorization: `Bearer ${token}` },
@@ -503,9 +536,19 @@ export default function AppShell({
   const [commandOpen, setCommandOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [guideTrigger, setGuideTrigger] = useState(0);
+  const { t } = useTranslation();
   const [theme, setTheme] = useState(() => getWorkspaceSettings().gisTheme);
   const [activeTab, setActiveTab] = useState(() => TAB_FOR_SCREEN[currentScreen] || '');
-  const meta = SCREEN_META[currentScreen] || SCREEN_META.dashboard;
+  const baseMeta = SCREEN_META[currentScreen] || SCREEN_META.dashboard;
+  const meta = { ...baseMeta, label: t(SCREEN_LABEL_KEYS[currentScreen] || 'nav.dashboard') };
+
+  // Navigation is translated once here so the modules menu, the command palette and the
+  // breadcrumb cannot drift apart.
+  const navSections = useMemo(() => NAV_SECTIONS.map(section => ({
+    ...section,
+    label: t(section.labelKey),
+    items: section.items.map(item => ({ ...item, label: t(SCREEN_LABEL_KEYS[item.id] || 'nav.dashboard') }))
+  })), [t]);
 
   // The theme is a document-level attribute so the map, glass panels and telemetry bar all
   // re-style together, including the MapLibre controls.
@@ -578,7 +621,7 @@ export default function AppShell({
         currentScreen={currentScreen}
         navigate={navigate}
         meta={meta}
-        navSections={NAV_SECTIONS}
+        navSections={navSections}
         projects={projects}
         activeProject={activeProject}
         onSelectProject={selectProject}
@@ -595,10 +638,10 @@ export default function AppShell({
 
       <nav className="mobile-bottom" aria-label="Field navigation">
         {[
-          ['dashboard', 'Overview', 'overview'],
-          ['gis', 'Map', 'map'],
-          ['3d-viewer', 'Twin', 'cube'],
-          ['surveying', 'Field', 'compass']
+          ['dashboard', t('nav.dashboard'), 'overview'],
+          ['gis', t('nav.map'), 'map'],
+          ['3d-viewer', t('nav.twin'), 'cube'],
+          ['surveying', t('nav.survey'), 'compass']
         ].map(([screen, label, icon]) => (
           <button key={screen} className={`mobile-tab ${currentScreen === screen ? 'active' : ''}`} onClick={() => navigate(screen)}>
             <Icon name={icon} size={18} />
@@ -634,6 +677,7 @@ export default function AppShell({
         onNavigate={navigate}
         onSelectProject={selectProject}
         onOpenAI={() => setAiOpen(true)}
+        sections={navSections}
       />
       <IntelligenceDock
         open={aiOpen}

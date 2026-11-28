@@ -44,31 +44,43 @@ const REGION_ZONES = {
 const MATERIAL_CODES = {
   CEM_OPC_425: {
     label: 'OPC 42.5R cement',
+    labelAm: 'OPC 42.5R ሲሚንቶ',
+    labelOm: 'Simintoo OPC 42.5R',
     unit: 'quintal',
     aliases: ['cem_opc_425', 'opc 42.5', 'opc42.5', 'opc-42.5', '42.5r', 'opc 425', 'ordinary portland']
   },
   CEM_PPC_325: {
     label: 'PPC 32.5N cement',
+    labelAm: 'PPC 32.5N ሲሚንቶ',
+    labelOm: 'Simintoo PPC 32.5N',
     unit: 'quintal',
     aliases: ['cem_ppc_325', 'ppc 32.5', 'ppc32.5', 'ppc-32.5', '32.5n', 'ppc 325', 'pozzolana']
   },
   REB_12MM_G60: {
     label: '12 mm deformed rebar, G60',
+    labelAm: '12 ሚሜ የተበረታ ብረት, G60',
+    labelOm: 'Sibiila jajjabeessaa 12 mm, G60',
     unit: 'tonne',
     aliases: ['reb_12mm_g60', '12mm', '12 mm', 'ø12', '12mm g60']
   },
   REB_16MM_G60: {
     label: '16 mm deformed rebar, G60',
+    labelAm: '16 ሚሜ የተበረታ ብረት, G60',
+    labelOm: 'Sibiila jajjabeessaa 16 mm, G60',
     unit: 'tonne',
     aliases: ['reb_16mm_g60', '16mm', '16 mm', 'ø16', '16mm g60']
   },
   PLYWOOD_18MM: {
     label: 'Plywood sheet 18 mm',
+    labelAm: '18 ሚሜ ፕላይውድ ሰሌዳ',
+    labelOm: 'Sallaa plywood 18 mm',
     unit: 'sheet',
     aliases: ['plywood_18mm', 'plywood', '18mm ply', '18 mm ply']
   },
   EGA_ROOF_28G: {
     label: 'EGA corrugated roofing sheet 28 gauge',
+    labelAm: 'EGA የቆርቆሮ ጣሪያ ሰሌዳ 28 ጌጅ',
+    labelOm: 'Sallaa qorqorroo EGA 28 gauge',
     unit: 'sheet',
     aliases: ['ega_roof_28g', 'ega', '28g', '28 gauge', 'corrugated']
   }

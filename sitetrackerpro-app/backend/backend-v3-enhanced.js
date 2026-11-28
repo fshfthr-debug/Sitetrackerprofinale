@@ -2493,7 +2493,11 @@ app.get('/api/market/benchmark', verifyToken, async (req, res) => {
 app.get('/api/market/catalog', verifyToken, (req, res) => {
   res.json({
     regions: Object.entries(market.REGION_ZONES).map(([code, meta]) => ({ code, label: meta.label, city: meta.city })),
-    materials: Object.entries(market.MATERIAL_CODES).map(([code, meta]) => ({ code, label: meta.label, unit: meta.unit })),
+    // The Amharic and Afaan Oromo labels travel with the catalog so the material dropdown on
+    // Risk & fraud (the same six lines the KoboToolbox form collects) reads trilingually.
+    materials: Object.entries(market.MATERIAL_CODES).map(([code, meta]) => ({
+      code, label: meta.label, labelAm: meta.labelAm, labelOm: meta.labelOm, unit: meta.unit
+    })),
     paymentTerms: Object.values(market.PAYMENT_TERMS),
     sources: [
       { code: 'KOBO', label: 'Verified Supplier', detail: 'Quote captured in the field with supplier, phone and GPS' },

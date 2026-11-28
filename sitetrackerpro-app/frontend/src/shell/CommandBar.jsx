@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
+import { useTranslation } from 'react-i18next';
+import LanguageSwitcher from '../i18n/LanguageSwitcher';
 import Icon from '../ui/Icon';
 import LogoIcon from '../icons/logo-icon';
 import { BASEMAP_CHOICES } from '../gis/basemaps';
@@ -114,6 +116,7 @@ export default function CommandBar({
   onToggleTheme,
   activeTab
 }) {
+  const { t } = useTranslation();
   const [role, setRole] = useState('');
   const [menu, setMenu] = useState(null);
   // Which sides of the mode-tab strip are hiding tabs. A narrow window scrolls the strip, and a
@@ -487,7 +490,9 @@ export default function CommandBar({
         </span>
       </div>
 
-      <div className="cmdbar-right">
+              <div className="cmdbar-right">
+        <LanguageSwitcher />
+
         <button type="button" className="cmd-icon" onClick={onOpenCommand} title="Command palette (Ctrl+K)" aria-label="Command palette">
           <Icon name="search" size={15} />
           <kbd>⌘K</kbd>
@@ -600,7 +605,7 @@ export default function CommandBar({
               }}
             >
               <Icon name={tab.icon} size={13} />
-              {tab.label}
+              {t(`modes.${tab.id}`)}
             </button>
           ))}
         </div>

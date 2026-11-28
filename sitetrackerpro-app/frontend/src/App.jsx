@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import axios from 'axios';
+import { useTranslation } from 'react-i18next';
 import GisWorkspace from './gis/GisWorkspace';
 import AppShell, { Brand } from './shell/AppShell';
 import Icon from './ui/Icon';
@@ -2813,6 +2814,7 @@ function ProgressTrendChart({ rows, budget }) {
 
 // ===================== PROJECT DASHBOARD (PROGRESS vs BUDGET + FRAUD ALERTS) =====================
 function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScreen, setSelectedProject }) {
+  const { t } = useTranslation();
   const projectId = activeProject?.id || '';
   const [project, setProject] = useState(null);
   const [progress, setProgress] = useState(null);
@@ -2942,12 +2944,9 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
     <div className="page">
       <div className="page-head">
         <div className="page-head-copy">
-          <div className="eyebrow">Delivery / commercial control</div>
-          <h1 className="page-title">Progress & budget</h1>
-          <p className="page-sub">
-            Record physical progress against spend, then compare the burn with the rated take-off
-            and payment-risk position before certifying work.
-          </p>
+          <div className="eyebrow">{t('progress.eyebrow')}</div>
+          <h1 className="page-title">{t('progress.title')}</h1>
+<p className="page-sub">{t('progress.subtitle')}</p>
         </div>
         <div className="page-actions">
           <div className="gis-project is-readonly">
@@ -2976,7 +2975,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
       {!projectId ? (
         <NoProjectState
           icon="chart"
-          title="No project to report progress for"
+          title={t('progress.noProject')}
           detail="Progress entries are kept over time so the burn gap and forecast can be reviewed."
           setCurrentScreen={setCurrentScreen}
         />
@@ -2984,24 +2983,24 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
         <>
           <div className="kpi-grid">
             <div className="kpi">
-              <div className="kpi-label"><Icon name="database" size={12} /> Budget</div>
+              <div className="kpi-label"><Icon name="database" size={12} /> {t('progress.budget')}</div>
               <div className="kpi-value">{compactValue(budget)} <small>ETB</small></div>
               <div className="kpi-meta">{project?.name}</div>
             </div>
             <div className="kpi">
-              <div className="kpi-label"><Icon name="activity" size={12} /> Spent</div>
+              <div className="kpi-label"><Icon name="activity" size={12} /> {t('progress.spent')}</div>
               <div className="kpi-value">{compactValue(spent)} <small>ETB</small></div>
               <div className="kpi-meta">{fmt(spentPct, 1)}% of budget</div>
             </div>
             <div className="kpi">
-              <div className="kpi-label"><Icon name="database" size={12} /> Remaining</div>
+              <div className="kpi-label"><Icon name="database" size={12} /> {t('progress.remaining')}</div>
               <div className="kpi-value" style={{ color: remaining < 0 ? 'var(--danger)' : 'var(--ink)' }}>{compactValue(remaining)} <small>ETB</small></div>
-              <div className={`kpi-meta ${remaining < 0 ? 'warn' : ''}`}>{remaining < 0 ? 'Over budget' : 'Left to spend'}</div>
+              <div className={`kpi-meta ${remaining < 0 ? 'warn' : ''}`}>{remaining < 0 ? t('progress.overBudget') : t('progress.leftToSpend')}</div>
             </div>
             <div className="kpi">
-              <div className="kpi-label"><Icon name="checkCircle" size={12} /> Progress</div>
+              <div className="kpi-label"><Icon name="checkCircle" size={12} /> {t('progress.progress')}</div>
               <div className="kpi-value">{fmt(progressPct, 1)}<small>%</small></div>
-              <div className="kpi-meta">{progress ? `Recorded ${new Date(progress.created_at).toLocaleDateString()}` : 'Not recorded yet'}</div>
+              <div className="kpi-meta">{progress ? `Recorded ${new Date(progress.created_at).toLocaleDateString()}` : t('progress.notRecorded')}</div>
             </div>
           </div>
 
@@ -3010,36 +3009,36 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
               <section className="panel">
                 <div className="panel-head">
                   <div className="panel-head-copy">
-                    <h3>Progress against budget</h3>
-                    <p>Work complete compared with recorded spend.</p>
+                    <h3>{t('progress.progressVsBudget')}</h3>
+                    <p>{t('progress.progressVsBudgetSub')}</p>
                   </div>
                   <span className={`project-status ${spentPct > progressPct + 1 ? 'attention' : ''}`}>
-                    {spentPct > progressPct + 1 ? 'Cost ahead' : 'In step'}
+                    {spentPct > progressPct + 1 ? t('progress.costAhead') : t('progress.inStep')}
                   </span>
                 </div>
                 <div className="panel-body">
                   <div className="meter-block">
-                    <div className="meter-head"><span>Work complete</span><strong>{fmt(progressPct, 1)}%</strong></div>
+                    <div className="meter-head"><span>{t('progress.workComplete')}</span><strong>{fmt(progressPct, 1)}%</strong></div>
                     <div className="meter-track"><div className="meter-fill" style={{ width: `${Math.max(0, Math.min(100, progressPct))}%` }} /></div>
                   </div>
                   <div className="meter-block">
-                    <div className="meter-head"><span>Budget used</span><strong>{fmt(spentPct, 1)}%</strong></div>
+                    <div className="meter-head"><span>{t('progress.budgetUsed')}</span><strong>{fmt(spentPct, 1)}%</strong></div>
                     <div className="meter-track"><div className={`meter-fill ${spentPct > progressPct ? 'warn' : 'copper'}`} style={{ width: `${Math.max(0, Math.min(100, spentPct))}%` }} /></div>
                   </div>
                   <div className={`commercial-note ${burnGap > 1 ? 'warn' : ''}`}>
                     <Icon name={burnGap > 1 ? 'alert' : 'checkCircle'} size={12} />
                     <span>
                       {burnGap > 1
-                        ? `Spending is ${fmt(burnGap, 1)} points ahead of progress — cost is outrunning the work done.`
+                        ? t('progress.burnAhead', { points: fmt(burnGap, 1) })
                         : burnGap < -1
-                          ? `Spending is ${fmt(Math.abs(burnGap), 1)} points behind progress — the project is earning faster than it is consuming budget.`
-                          : 'Spending and progress are roughly in step.'}
+                          ? t('progress.burnBehind', { points: fmt(Math.abs(burnGap), 1) })
+                          : t('progress.burnInStep')}
                     </span>
                   </div>
                   {estimateTotal > 0 && (
                     <div className="context-line" style={{ marginTop: 10 }}>
-                      Rated take-off: <strong>{money(estimateTotal)} ETB</strong>
-                      {budget > 0 && ` · ${fmt((estimateTotal / budget) * 100, 1)}% of budget`}
+                      {t('progress.ratedTakeOff')}: <strong>{money(estimateTotal)} ETB</strong>
+                      {budget > 0 && ` · ${t('progress.ofBudget', { pct: fmt((estimateTotal / budget) * 100, 1) })}`}
                     </div>
                   )}
                 </div>
@@ -3112,7 +3111,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
             <div className="stack">
               <section className="panel">
                 <div className="panel-head">
-                  <div className="panel-head-copy"><h3>Record progress</h3><p>Adds a new dated entry.</p></div>
+                  <div className="panel-head-copy"><h3>{t('progress.recordProgress')}</h3><p>Adds a new dated entry.</p></div>
                   <Icon name="plus" size={14} style={{ color: 'var(--copper)' }} />
                 </div>
                 <form onSubmit={saveProgress} className="panel-body">
@@ -3147,7 +3146,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                   </div>
                   <div className="form-actions">
                     <button type="submit" className="btn btn-primary" disabled={busy}>
-                      <Icon name="check" size={13} /> {busy ? 'Saving…' : 'Save progress'}
+                      <Icon name="check" size={13} /> {busy ? t('common.saving') : t('progress.saveProgress')}
                     </button>
                   </div>
                   <p className="helper">Each save is kept. The overview uses the most recent entry.</p>
@@ -5214,6 +5213,9 @@ const MATERIAL_CATEGORIES = ['Foundation', 'Structural', 'Masonry', 'MEP', 'Fini
 const MACHINERY_TAB = 'Machinery & Fleet';
 const MACHINERY_CATEGORIES = ['Earthmoving', 'Hauling', 'Concreting', 'Lifting & Power'];
 const BILINGUAL_LANGUAGES = [
+  // The first option is the literal trilingual label the field team asked for:
+  // "English — አማርኛ / Afaan Oromoo" on one line.
+  { id: 'all', label: 'English — አማ / ORO', short: 'ALL' },
   { id: 'en', label: 'English', short: 'EN' },
   { id: 'am', label: 'አማርኛ', short: 'አማ' },
   { id: 'om', label: 'Afaan Oromoo', short: 'OM' }
@@ -5222,19 +5224,30 @@ const BILINGUAL_LANGUAGES = [
 // A material record carries `material_type` (English); a machinery record carries a
 // `name: { en, am, om }`. One helper reads both, and falls back to English rather than showing
 // a blank cell when a translation is missing.
+function recordNames(record) {
+  const english = record?.name ? record.name.en : record?.material_type;
+  const amharic = record?.name ? record.name.am : record?.name_am;
+  const oromo = record?.name ? record.name.om : record?.name_om;
+  return { english, amharic, oromo };
+}
+
 function localisedName(record, language) {
   if (!record) return '';
-  if (record.name) return record.name[language] || record.name.en || '';
-  if (language === 'am') return record.name_am || record.material_type || '';
-  if (language === 'om') return record.name_om || record.material_type || '';
-  return record.material_type || '';
+  const { english, amharic, oromo } = recordNames(record);
+  // The trilingual view is the default: English, then Amharic and Afaan Oromo on the same line,
+  // so a storekeeper and an engineer reading the same row both recognise the material.
+  if (language === 'all') {
+    const ethiopic = [amharic, oromo].filter(Boolean).join(' / ');
+    return [english, ethiopic].filter(Boolean).join(' — ') || '';
+  }
+  if (language === 'am') return amharic || english || '';
+  if (language === 'om') return oromo || english || '';
+  return english || amharic || oromo || '';
 }
 
 function otherNames(record, language) {
-  if (!record) return [];
-  const english = record.name ? record.name.en : record.material_type;
-  const amharic = record.name ? record.name.am : record.name_am;
-  const oromo = record.name ? record.name.om : record.name_om;
+  if (!record || language === 'all') return [];
+  const { english, amharic, oromo } = recordNames(record);
   return [
     language === 'en' ? null : english,
     language === 'am' ? null : amharic,
@@ -5330,12 +5343,13 @@ function LiveRegionalMarketFeed({ token }) {
 }
 
 function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScreen }) {
+  const { t } = useTranslation();
   const projectId = activeProject?.id || '';
   const [category, setCategory] = useState('Foundation');
   const [materials, setMaterials] = useState([]);
   const [customMaterials, setCustomMaterials] = useState([]);
   const [catalog, setCatalog] = useState([]);
-  const [language, setLanguage] = useState('en');
+  const [language, setLanguage] = useState('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [newMaterial, setNewMaterial] = useState({ materialType: '', unit: '', quantity: '', cost: '' });
@@ -5413,7 +5427,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">Reference / Ethiopian standards</div>
-          <h1 className="page-title">Materials database</h1>
+          <h1 className="page-title">{t('materials.title')}</h1>
           <p className="page-sub">
             Standard material costs and quantities for Ethiopian construction, with project-specific
             additions for local suppliers and non-standard specifications.
@@ -5490,7 +5504,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
                   type="button"
                   className={`category-tab ${language === option.id ? 'active' : ''}`}
                   onClick={() => setLanguage(option.id)}
-                  title={`Show names in ${option.label}`}
+                  title={option.id === 'all' ? t('materials.trilingualHint') : `Show names in ${option.label}`}
                 >
                   {option.label}
                 </button>
@@ -6150,6 +6164,7 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
 
 // ===================== FRAUD DETECTION SCREEN =====================
 function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen }) {
+  const { t } = useTranslation();
   const projectId = activeProject?.id || '';
   const [actualQty, setActualQty] = useState('60');
   const [expectedQty, setExpectedQty] = useState('50');
@@ -6197,7 +6212,7 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
         (data.tolerancePct > 0 ? `, plus the ${data.tolerancePct}% credit tolerance.` : '.')
       );
     } catch (err) {
-      setRateNote(err.response?.data?.error || 'No recent quotes for this material and zone yet.');
+      setRateNote(err.response?.data?.error || t('fraud.noQuotes'));
     } finally {
       setRateBusy(false);
     }
@@ -6228,22 +6243,34 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
   const highRisk = result?.riskLevel === 'high';
   const scoringFactors = (result?.factors || []).filter(factor => factor.points > 0);
 
+  // The three payment banners: blocked at the threshold, reviewed within ten points of it, and
+  // approved below that. The wording matches the recommendation the server already returns.
+  const blockThreshold = Number(result?.threshold) || 70;
+  const bannerState = !result
+    ? 'approved'
+    : highRisk
+      ? 'blocked'
+      : Number(result.fraudScore) >= Math.max(0, blockThreshold - 10) ? 'review' : 'approved';
+  const bannerLabel = t(bannerState === 'blocked' ? 'fraud.bannerBlocked' : bannerState === 'review' ? 'fraud.bannerReview' : 'fraud.bannerApproved');
+  const bannerTone = {
+    blocked: { background: 'var(--danger-soft)', color: 'var(--danger)' },
+    review: { background: 'var(--copper-soft)', color: 'var(--copper-strong)' },
+    approved: { background: 'var(--signal-soft)', color: 'var(--signal-strong)' }
+  }[bannerState];
+
   return (
     <div className="page">
       <div className="page-head">
         <div className="page-head-copy">
-          <div className="eyebrow">Commercial / payment control</div>
-          <h1 className="page-title">Risk & fraud</h1>
-          <p className="page-sub">
-            Test a material delivery against market price, expected quantity and schedule. The score
-            flags invoices worth reviewing before payment — it is not proof of fraud.
-          </p>
+          <div className="eyebrow">{t('fraud.eyebrow')}</div>
+          <h1 className="page-title">{t('fraud.title')}</h1>
+<p className="page-sub">{t('fraud.subtitle')}</p>
         </div>
         <div className="page-actions">
           <div className="gis-project is-readonly">
             <Icon name="shield" size={13} />
-            <label>Project</label>
-            <strong>{activeProject?.name || 'None — set it in the top bar'}</strong>
+            <label>{t('common.project')}</label>
+            <strong>{activeProject?.name || t('common.noProject')}</strong>
           </div>
         </div>
       </div>
@@ -6252,11 +6279,10 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
 
       {!projectId && (
         <div className="section-note">
-          <Icon name="alert" size={13} /> No project is active, so a delivery cannot be checked yet:
-          the check button stays disabled. Choose a project in the top bar first.
+          <Icon name="alert" size={13} /> {t('fraud.noProject')}
           {setCurrentScreen && (
             <button className="btn btn-sm" style={{ marginLeft: 10 }} onClick={() => setCurrentScreen('new-project')}>
-              <Icon name="plus" size={12} /> Create a project
+              <Icon name="plus" size={12} /> {t('common.createProject')}
             </button>
           )}
         </div>
@@ -6266,27 +6292,27 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
         <form onSubmit={handleAnalyze} className="panel">
           <div className="panel-head">
             <div className="panel-head-copy">
-              <h3>Delivery details</h3>
-              <p>Quantities per unit, price per unit, and both dates.</p>
+              <h3>{t('fraud.deliveryDetails')}</h3>
+              <p>{t('fraud.deliveryDetailsSub')}</p>
             </div>
             <span className="panel-eyebrow">Check</span>
           </div>
           <div className="panel-body">
             <div className="form-grid">
               <div className="field">
-                <label htmlFor="risk-actual-qty">Actual quantity</label>
+                <label htmlFor="risk-actual-qty">{t('fraud.actualQty')}</label>
                 <input id="risk-actual-qty" className="input" type="number" step="0.01" value={actualQty} onChange={(e) => setActualQty(e.target.value)} />
               </div>
               <div className="field">
-                <label htmlFor="risk-expected-qty">Expected quantity</label>
+                <label htmlFor="risk-expected-qty">{t('fraud.expectedQty')}</label>
                 <input id="risk-expected-qty" className="input" type="number" step="0.01" value={expectedQty} onChange={(e) => setExpectedQty(e.target.value)} />
               </div>
               <div className="field">
-                <label htmlFor="risk-actual-price">Actual price (per unit)</label>
+                <label htmlFor="risk-actual-price">{t('fraud.actualPrice')}</label>
                 <input id="risk-actual-price" className="input" type="number" step="0.01" value={actualPrice} onChange={(e) => setActualPrice(e.target.value)} />
               </div>
               <div className="field">
-                <label htmlFor="risk-market-price">Market price (per unit)</label>
+                <label htmlFor="risk-market-price">{t('fraud.marketPrice')}</label>
                 <div style={{ display: 'flex', gap: 6 }}>
                   <input id="risk-market-price" className="input" type="number" step="0.01" value={marketPrice} onChange={(e) => setMarketPrice(e.target.value)} style={{ flex: 1 }} />
                   <button
@@ -6294,29 +6320,29 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
                     className="btn btn-sm"
                     onClick={autoFillMarketRate}
                     disabled={rateBusy}
-                    title="Read the 14-day regional benchmark from supplier quotes and the Conmart index"
+                    title={t('fraud.autoFillTitle')}
                   >
-                    <Icon name="refresh" size={12} /> {rateBusy ? 'Reading…' : 'Auto-Fill Live Market Rate'}
+                    <Icon name="refresh" size={12} /> {rateBusy ? t('fraud.reading') : t('fraud.autoFill')}
                   </button>
                 </div>
               </div>
               <div className="field">
-                <label htmlFor="risk-payment-terms">Payment terms</label>
+                <label htmlFor="risk-payment-terms">{t('fraud.paymentTerms')}</label>
                 <select id="risk-payment-terms" className="input" value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)}>
-                  <option value="CASH">Cash / Bank Transfer (0%)</option>
-                  <option value="CREDIT_30">30-Day Supplier Credit (+10% tolerance)</option>
+                  <option value="CASH">{t('fraud.termCash')}</option>
+                  <option value="CREDIT_30">{t('fraud.termCredit')}</option>
                 </select>
               </div>
               <div className="field">
-                <label htmlFor="risk-rate-material">Material for the live rate</label>
+                <label htmlFor="risk-rate-material">{t('fraud.materialForRate')}</label>
                 <select id="risk-rate-material" className="input" value={rateMaterial} onChange={(e) => setRateMaterial(e.target.value)}>
                   {(marketCatalog.materials.length > 0 ? marketCatalog.materials : [{ code: 'CEM_OPC_425', label: 'OPC 42.5R cement' }]).map(material => (
-                    <option key={material.code} value={material.code}>{material.label}</option>
+                    <option key={material.code} value={material.code}>{material.label}{material.labelAm ? ` — ${material.labelAm} / ${material.labelOm}` : ''}</option>
                   ))}
                 </select>
               </div>
               <div className="field">
-                <label htmlFor="risk-rate-zone">Market zone</label>
+                <label htmlFor="risk-rate-zone">{t('fraud.marketZone')}</label>
                 <select id="risk-rate-zone" className="input" value={rateZone} onChange={(e) => setRateZone(e.target.value)}>
                   {(marketCatalog.regions.length > 0 ? marketCatalog.regions : [{ code: 'AA_AKAKI', label: 'Addis Ababa — Akaki / Kality' }]).map(region => (
                     <option key={region.code} value={region.code}>{region.label}</option>
@@ -6324,19 +6350,19 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
                 </select>
               </div>
               <div className="field">
-                <label htmlFor="risk-delivery-date">Delivery date</label>
+                <label htmlFor="risk-delivery-date">{t('fraud.deliveryDate')}</label>
                 <input id="risk-delivery-date" className="input" type="date" value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} />
               </div>
               <div className="field">
-                <label htmlFor="risk-expected-date">Expected delivery date</label>
+                <label htmlFor="risk-expected-date">{t('fraud.expectedDate')}</label>
                 <input id="risk-expected-date" className="input" type="date" value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} />
               </div>
             </div>
             <div className="form-actions">
               <button type="submit" className="btn btn-primary" disabled={!projectId}>
-                <Icon name="search" size={13} /> Analyze delivery
+                <Icon name="search" size={13} /> {t('fraud.analyze')}
               </button>
-              <span className="toolbar-note">70% or more blocks payment.</span>
+              <span className="toolbar-note">{t('fraud.blocksNote')}</span>
             </div>
             {rateNote && (
               <div className="section-note" style={{ marginTop: 10 }}>
@@ -6348,15 +6374,15 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
 
         <section className="panel">
           <div className="panel-head">
-            <div className="panel-head-copy"><h3>How the score is built</h3><p>Weighted, capped and explainable.</p></div>
+            <div className="panel-head-copy"><h3>{t('fraud.howScore')}</h3><p>{t('fraud.howScoreSub')}</p></div>
             <Icon name="shield" size={14} style={{ color: 'var(--copper)' }} />
           </div>
           <div className="panel-body">
             <div className="factor-legend">
               {[
-                ['01', 'Price variance', 'Actual price against market price'],
-                ['02', 'Quantity variance', 'Delivered against expected quantity'],
-                ['03', 'Delivery delay', 'Delivery date against schedule']
+                ['01', t('fraud.priceVariance'), t('fraud.priceVarianceDetail')],
+                ['02', t('fraud.qtyVariance'), t('fraud.qtyVarianceDetail')],
+                ['03', t('fraud.delay'), t('fraud.delayDetail')]
               ].map(([index, label, detail]) => (
                 <div className="factor-item" key={index}>
                   <span className="factor-index">{index}</span>
@@ -6369,7 +6395,7 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
             </div>
             <div className="section-note" style={{ marginTop: 16 }}>
               <Icon name="alert" size={12} />
-              <span>Each factor scores nothing inside its tolerance and its full points at saturation. Points add up to the total; a high score means look closely, not that fraud is proven.</span>
+              <span>{t('fraud.toleranceNote')}</span>
             </div>
           </div>
         </section>
@@ -6379,16 +6405,22 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
         <>
           <div className={`score-banner ${highRisk ? 'high' : ''}`}>
             <div className="score-banner-copy">
-              <div className="score-kicker">Fraud confidence score</div>
+              <div className="score-kicker">{t('fraud.scoreKicker')}</div>
               <div className={`score-number ${highRisk ? 'high' : ''}`}>{fmt(result.fraudScore, 1)}%</div>
               <div className="score-text">
-                {highRisk ? 'High risk' : 'Low risk'} · payment is blocked at {result.threshold}%
+                {highRisk ? t('fraud.highRisk') : t('fraud.lowRisk')} · {t('fraud.blockedAt', { threshold: result.threshold })}
               </div>
             </div>
             <div className="score-recommendation">
-              <div className="score-kicker">Recommendation</div>
+              <span
+                className="fraud-banner"
+                style={{ ...bannerTone, alignSelf: 'flex-start', padding: '3px 10px', borderRadius: 999, fontSize: 10, fontWeight: 700, letterSpacing: '0.08em' }}
+              >
+                {bannerLabel}
+              </span>
+              <div className="score-kicker">{t('fraud.recommendation')}</div>
               <strong className={result.recommendation === 'BLOCK_PAYMENT' ? 'high' : ''}>
-                {result.recommendation === 'BLOCK_PAYMENT' ? 'Block payment' : 'Approve payment'}
+                {result.recommendation === 'BLOCK_PAYMENT' ? t('fraud.blockPayment') : t('fraud.approvePayment')}
               </strong>
             </div>
           </div>
@@ -6397,40 +6429,43 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
             <div className="section-note">
               <Icon name="shield" size={12} />
               <span>
-                {result.paymentTerms.label}: the market ceiling used for scoring is {money(result.paymentTerms.marketCeiling)}
-                {' '}instead of {money(result.paymentTerms.marketPriceEntered)}, so a credit markup up to
-                {' '}{result.paymentTerms.tolerancePct}% is not scored as an overcharge.
+                {t('fraud.creditNote', {
+                  label: result.paymentTerms.label,
+                  ceiling: money(result.paymentTerms.marketCeiling),
+                  entered: money(result.paymentTerms.marketPriceEntered),
+                  pct: result.paymentTerms.tolerancePct
+                })}
               </span>
             </div>
           )}
 
           <div className="kpi-grid three">
             <div className="kpi">
-              <div className="kpi-label"><Icon name="database" size={12} /> Invoiced above expected</div>
+              <div className="kpi-label"><Icon name="database" size={12} /> {t('fraud.excessClaimed')}</div>
               <div className="kpi-value">{compactValue(result.excessClaimed)} <small>ETB</small></div>
-              <div className="kpi-meta">Delivered value less expected value</div>
+              <div className="kpi-meta">{t('fraud.excessMeta')}</div>
             </div>
             <div className="kpi">
-              <div className="kpi-label"><Icon name="alert" size={12} /> Factors scoring</div>
+              <div className="kpi-label"><Icon name="alert" size={12} /> {t('fraud.factorsScoring')}</div>
               <div className="kpi-value">{scoringFactors.length}<small> of {(result.factors || []).length}</small></div>
-              <div className="kpi-meta">Outside tolerance</div>
+              <div className="kpi-meta">{t('fraud.outsideTolerance')}</div>
             </div>
             <div className="kpi">
-              <div className="kpi-label"><Icon name="shield" size={12} /> Block threshold</div>
+              <div className="kpi-label"><Icon name="shield" size={12} /> {t('fraud.blockThreshold')}</div>
               <div className="kpi-value">{result.threshold}<small>%</small></div>
-              <div className="kpi-meta">{result.capped ? 'Score capped at 99%' : 'Uncapped score'}</div>
+              <div className="kpi-meta">{result.capped ? t('fraud.capped') : t('fraud.uncapped')}</div>
             </div>
           </div>
 
           <section className="panel">
             <div className="panel-head">
-              <div className="panel-head-copy"><h3>Factors behind the score</h3><p>Measured value, tolerance and contribution.</p></div>
+              <div className="panel-head-copy"><h3>{t('fraud.factorsTitle')}</h3><p>Measured value, tolerance and contribution.</p></div>
               <span className="panel-eyebrow">{fmt(result.fraudScore, 1)}% total</span>
             </div>
             <div className="panel-body flush">
               <div className="table-wrap">
                 <table className="data-table">
-                  <thead><tr><th>Factor</th><th className="num">Measured</th><th className="num">Normal up to</th><th className="num">Points</th><th>Contribution</th></tr></thead>
+                  <thead><tr><th>{t('fraud.factor')}</th><th className="num">{t('fraud.measured')}</th><th className="num">{t('fraud.normalUpTo')}</th><th className="num">{t('fraud.points')}</th><th>{t('fraud.contribution')}</th></tr></thead>
                   <tbody>
                     {(result.factors || []).map((factor) => (
                       <tr key={factor.key}>
@@ -6455,7 +6490,7 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
                     ))}
                   </tbody>
                   <tfoot>
-                    <tr><td colSpan={3}>Total score</td><td className="num">{fmt(result.fraudScore, 1)}%</td><td>{result.capped ? 'Capped at 99%' : '—'}</td></tr>
+                    <tr><td colSpan={3}>{t('fraud.totalScore')}</td><td className="num">{fmt(result.fraudScore, 1)}%</td><td>{result.capped ? t('fraud.capped') : '—'}</td></tr>
                   </tfoot>
                 </table>
               </div>
@@ -6464,15 +6499,15 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
 
           <section className="panel">
             <div className="panel-head">
-              <div className="panel-head-copy"><h3>What it means in money</h3><p>Delivered quantity at invoiced price, less expected quantity at market price.</p></div>
+              <div className="panel-head-copy"><h3>{t('fraud.meaningTitle')}</h3><p>{t('fraud.meaningSub')}</p></div>
               <span className="panel-eyebrow">ETB</span>
             </div>
             <div className="panel-body">
               <div className="context-line" style={{ fontSize: 12 }}>
-                Invoiced above expected: <strong style={{ fontSize: 15 }}>{money(result.excessClaimed)} ETB</strong>
+                {t('fraud.invoicedAbove')} <strong style={{ fontSize: 15 }}>{money(result.excessClaimed)} ETB</strong>
               </div>
               {scoringFactors.length > 0 && (
-                <p className="helper">Scored here by: {scoringFactors.map(factor => factor.label.toLowerCase()).join(', ')}.</p>
+                <p className="helper">{t('fraud.scoredBy')} {scoringFactors.map(factor => factor.label.toLowerCase()).join(', ')}.</p>
               )}
             </div>
           </section>
@@ -6552,6 +6587,7 @@ function ProjectsScreen({ token, projects, projectsError, fetchProjects, setSele
 
 // ===================== PROJECT DETAILS SCREEN =====================
 function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdated, onProjectDeleted }) {
+  const { t } = useTranslation();
   const [survey, setSurvey] = useState(null);
   const [bom, setBom] = useState(null);
   const [progress, setProgress] = useState(null);
@@ -6949,7 +6985,7 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
 
           <section className="panel">
             <div className="panel-head">
-              <div className="panel-head-copy"><h3>Earthworks</h3><p>Cut, fill and net movement.</p></div>
+              <div className="panel-head-copy"><h3>{t('cutfill.earthworks')}</h3><p>{t('cutfill.earthworksSub')}</p></div>
               <Icon name="layers" size={14} style={{ color: 'var(--ink-3)' }} />
             </div>
             <div className="panel-body">
@@ -6959,15 +6995,15 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
                 <>
                   <div className="kpi-grid three" style={{ marginBottom: 0 }}>
                     <div className="kpi" style={{ padding: 10 }}>
-                      <div className="kpi-label">Cut</div>
+                      <div className="kpi-label">{t('cutfill.cut')}</div>
                       <div className="kpi-value" style={{ fontSize: 18 }}>{fmt(num(earthworks.cut_volume))} <small>m³</small></div>
                     </div>
                     <div className="kpi" style={{ padding: 10 }}>
-                      <div className="kpi-label">Fill</div>
+                      <div className="kpi-label">{t('cutfill.fill')}</div>
                       <div className="kpi-value" style={{ fontSize: 18 }}>{fmt(num(earthworks.fill_volume))} <small>m³</small></div>
                     </div>
                     <div className="kpi" style={{ padding: 10 }}>
-                      <div className="kpi-label">Net</div>
+                      <div className="kpi-label">{t('cutfill.net')}</div>
                       <div className="kpi-value" style={{ fontSize: 18 }}>{fmt(num(earthworks.net_volume))} <small>m³</small></div>
                     </div>
                   </div>

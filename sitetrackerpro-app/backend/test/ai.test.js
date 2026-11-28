@@ -33,6 +33,29 @@ test('builds a bounded system prompt with workspace facts and history', () => {
   assert.match(user, /raft foundation/);
 });
 
+test('tells the hosted model to answer in Amharic or Afaan Oromo', () => {
+  const amharic = buildMessages({ question: 'የቦሌ ታወር እድገት ስንት ነው?', language: 'am' });
+  const amharicUser = amharic[amharic.length - 1].content;
+  assert.match(amharicUser, /Reply language: Amharic \(አማርኛ\)/);
+  assert.match(amharicUser, /የቦሌ ታወር/);
+
+  const oromo = buildMessages({ question: 'Adeemsi pirojektii hangam?', language: 'om' });
+  assert.match(oromo[oromo.length - 1].content, /Reply language: Afaan Oromo \(Afaan Oromoo\)/);
+
+  // A missing or unknown language leaves the model to mirror the question, as before.
+  const unknown = buildMessages({ question: 'How is progress?', language: 'fr' });
+  assert.doesNotMatch(unknown[unknown.length - 1].content, /Reply language:/);
+
+  // The workspace facts still travel with a translated request.
+  const withFacts = buildMessages({
+    question: 'እድገት ስንት ነው?',
+    language: 'am',
+    context: { activeProject: { name: 'Bole Tower', progressPercent: 42 } }
+  });
+  assert.match(withFacts[withFacts.length - 1].content, /Bole Tower/);
+  assert.match(withFacts[withFacts.length - 1].content, /42/);
+});
+
 test('removes free-text notes and account identifiers from provider context', () => {
   const clean = sanitiseContext({
     activeProject: { name: 'Bole Tower', description: 'Confidential client brief' },

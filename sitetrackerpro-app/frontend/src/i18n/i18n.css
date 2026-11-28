@@ -1,0 +1,116 @@
+/* Ethiopic typography and the header language pill.
+ *
+ * The app's font stacks (Inter and the display face) have no Ethiopic glyphs, so Amharic text
+ * used to fall back to whatever the operating system offered — often a serif that clips inside
+ * the fixed-height buttons, badges and table cells. Noto Sans Ethiopic is bundled here and
+ * appended to the existing stacks: Latin text keeps Inter, Ethiopic text gets a face whose
+ * metrics match it, and nothing depends on a CDN at runtime.
+ *
+ * The @font-face rules themselves are declared in public/index.html: the woff2 files are public
+ * assets, and CRA's CSS loader would try to resolve an absolute /fonts/ URL at build time.
+ *
+ * `line-height: 1.5` is the other half of that fix: Ethiopic characters sit taller than Latin,
+ * so the 1.1–1.2 line boxes the compact UI uses would crop the ascenders and descenders.
+ */
+
+:root {
+  --font-ethiopic: 'Noto Sans Ethiopic', 'Abyssinica SIL', 'Nyala', sans-serif;
+}
+
+/* Ethiopic coverage everywhere, without disturbing the Latin stack: the Ethiopic face is only
+   consulted for the characters Inter cannot draw. */
+html[lang='am'] :where(
+  body, button, input, select, textarea, label, a, p, span, strong, em, small, b, i,
+  h1, h2, h3, h4, h5, h6, th, td, dt, dd, li, kbd, figcaption, legend, option
+) {
+  font-family: var(--font-sans), var(--font-ethiopic);
+}
+
+/* The compact chrome was sized for Latin ascenders. 1.5 gives Ethiopic its full body in
+   buttons, badges and table cells without changing the English layout at all. */
+html[lang='am'] body {
+  line-height: 1.5;
+}
+
+html[lang='am'] :where(
+  button, .btn, .cmd-tab, .cmd-ribbon-btn, .cmd-menu-item, .category-tab, .project-status,
+  .chip, .tag, .kpi-label, .panel-eyebrow, .data-table th, .data-table td, .brand-sub,
+  .cmd-role, .lang-switch-option, .search-field input, .input, .field label, .toolbar-note
+) {
+  line-height: 1.5;
+}
+
+/* A badge is a single short word; let it grow with its script instead of clipping the
+   Ethiopic baseline. */
+html[lang='am'] :where(.project-status, .chip, .tag, .cmd-role) {
+  height: auto;
+  min-height: 20px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+/* ------------------------------------------------------------- language pill --- */
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  flex: none;
+}
+
+.lang-switch-option {
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  padding: 2px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.lang-switch-option:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.lang-switch-option.active {
+  color: var(--white, #fff);
+  background: var(--copper-strong, var(--copper));
+}
+
+.lang-switch-option:focus-visible {
+  outline: 2px solid var(--copper);
+  outline-offset: 1px;
+}
+
+.lang-switch[data-lang='am'] .lang-switch-option,
+.lang-switch-option[lang='am'] {
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+@media (max-width: 900px) {
+  .lang-switch {
+    display: none;
+  }
+}
+
+/* The mobile bottom bar still switches language, because the pill is hidden on small screens. */
+.mobile-lang {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .mobile-lang {
+    display: inline-flex;
+  }
+}
