@@ -206,6 +206,12 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
   const [importFile, setImportFile] = useState(null);
   const [importName, setImportName] = useState('');
   const [importCrs, setImportCrs] = useState('EPSG:4326');
+  // A DWG/DXF drawing carries no CRS of its own; most site drawings are in metres while this form
+  // used to default to WGS 84 degrees, so a correctly converted drawing came back as "coordinates
+  // out of range" and never reached the map. Until the user picks a CRS, the form follows the
+  // workspace's working CRS and a CAD import asks the server to settle the CRS from the drawing
+  // itself ("auto"), reporting which system it used.
+  const [importCrsAuto, setImportCrsAuto] = useState(true);
   const [importing, setImporting] = useState(false);
   const [reprojectDatasetId, setReprojectDatasetId] = useState('');
   const [reprojectCrs, setReprojectCrs] = useState('EPSG:32637');
@@ -1288,6 +1294,11 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
     return response.data;
   };
 
+  useEffect(() => {
+    const working = workspace && workspace.workingCrs;
+    if (working && importCrsAuto) setImportCrs(working);
+  }, [workspace, importCrsAuto]);
+
   const importDataset = async () => {
     if (!importFile) {
       setError('Choose a file to import: GeoJSON, CSV, KML, zipped Shapefile, DXF or DWG.');
@@ -1321,7 +1332,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
 
       const form = new FormData();
       form.append('file', fileToSend);
-      form.append('crs', importCrs);
+      form.append('crs', explicitFormat === 'dxf' && importCrsAuto ? 'auto' : importCrs);
       if (explicitFormat) form.append('format', explicitFormat);
       if (importName.trim()) form.append('name', importName.trim());
       const response = await axios.post(`${API_URL}/api/gis/datasets/${projectId}/import`, form, { headers: authHeaders });
@@ -1331,7 +1342,8 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
       if (workspaceId) {
         await addLayer({ kind: 'dataset', datasetId: imported.id, name: imported.name });
       }
-      setNotice(`Imported “${imported.name}” (${imported.featureCount} features, stored as ${imported.crs}).`);
+      setNotice(`Imported “${imported.name}” (${imported.featureCount} features, stored as ${imported.crs}${imported.crsNote ? `; ${imported.crsNote}` : ''}).`);
+      if (imported.crs) setImportCrs(imported.crs);
       setImportFile(null);
       setImportName('');
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -2539,7 +2551,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                     <select
                       id="gis-import-crs"
                       value={importCrs}
-                      onChange={event => setImportCrs(event.target.value)}
+                      onChange={event => { setImportCrs(event.target.value); setImportCrsAuto(false); }}
                       style={{ ...styles.input, flex: 1 }}
                     >
                       {crsList.map(item => (
@@ -2551,11 +2563,12 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                     </button>
                   </div>
                   <p style={{ ...styles.helper, fontSize: '11px' }}>
-                    The source CRS must be stated; nothing is inferred from the file. CSV needs
-                    lon/lat or easting/northing columns. KML is always WGS 84, so its CRS is set
-                    automatically. A zipped Shapefile is read from its .shp/.shx/.dbf set. DWG is
-                    converted on the server to DXF, keeping layers, then read like a DXF. Max
-                    {3000} features, 20 MB.
+                    The source CRS must be stated for GeoJSON, CSV and Shapefile. CSV needs
+                    lon/lat or easting/northing columns. KML is always WGS 84. A zipped Shapefile
+                    is read from its .shp/.shx/.dbf set. DWG is converted on the server to DXF,
+                    keeping layers, then read like a DXF; a DWG/DXF takes the drawing's own
+                    coordinates and the project's CRS unless you pick one here. Max {3000}
+                    features, 20 MB.
                   </p>
                 </div>
 

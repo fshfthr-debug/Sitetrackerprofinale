@@ -27,7 +27,9 @@ const {
   listCrs,
   isGeographic,
   transformPoint,
-  transformFeatureCollection
+  transformFeatureCollection,
+  utmCodeFor,
+  resolveCadCrs
 } = require('./gis-crs');
 
 // ---------------------------------------------------------------------------
@@ -606,6 +608,33 @@ module.exports = function createGisModule({
   // original file is not kept on disk.
   const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } }).single('file');
 
+  /**
+   * The projection a CAD drawing in metres should be placed in, for imports that ask the server to
+   * choose: the UTM zone of the project's survey control points, or the workspace's working CRS.
+   * Returns null when the project names neither, so the caller can explain instead of guessing.
+   */
+  async function projectWorkingCrs(projectId) {
+    try {
+      const points = await pool.query(
+        'SELECT AVG(longitude) AS lon, AVG(latitude) AS lat FROM surveying_control_points WHERE project_id = $1 AND latitude IS NOT NULL AND longitude IS NOT NULL',
+        [projectId]
+      );
+      const zone = utmCodeFor(points.rows[0] && points.rows[0].lon, points.rows[0] && points.rows[0].lat);
+      if (zone) return zone;
+    } catch (err) {
+      // A project without control points is normal; fall through to the workspace CRS.
+    }
+    try {
+      const workspace = await pool.query(
+        'SELECT working_crs FROM gis_projects WHERE project_id = $1 ORDER BY id LIMIT 1',
+        [projectId]
+      );
+      return (workspace.rows[0] && workspace.rows[0].working_crs) || null;
+    } catch (err) {
+      return null;
+    }
+  }
+
   // Per-user limits in front of shared public services. The Overpass limiter also protects
   // the server's own outbound capacity; the serialised queue keeps one user's import from
   // exhausting it.
@@ -1107,7 +1136,7 @@ module.exports = function createGisModule({
     importUpload(req, res, err => {
       if (err) {
         const message = err.code === 'LIMIT_FILE_SIZE'
-          ? 'The file is larger than 20 MB.'
+          ? 'The file is larger than the 20 MB dataset limit. A converted DWG is larger than its source drawing, so purge unused layers, blocks and xrefs in CAD and convert it again.'
           : `The upload could not be read: ${err.message}`;
         return res.status(400).json({ error: message });
       }
@@ -1134,14 +1163,20 @@ module.exports = function createGisModule({
             : looksLikeJson ? 'geojson'
               : 'csv');
 
-    // KML is defined in WGS 84, so its CRS is not a user choice. Everything else must declare one:
-    // inferring a projection from how large the numbers look is how site plans end up in the sea.
+    // KML is defined in WGS 84, so its CRS is not a user choice. Everything else must declare one.
+    // The one exception is a CAD drawing the caller sends as "auto": a DWG/DXF carries no CRS,
+    // and most site drawings are in metres, so requiring a CRS meant that a correctly converted
+    // drawing was refused with a longitude-out-of-range message. For those the CRS is settled
+    // from the drawing's own coordinates and the project's working projection (see
+    // resolveCadCrs), and the choice is reported back rather than assumed silently.
+    const autoCrs = format === 'dxf' && String(req.body.crs || '').toLowerCase() === 'auto';
     const declaredCrs = format === 'kml' ? 'EPSG:4326' : req.body.crs;
-    const sourceCrs = crsDefinition(declaredCrs);
-    if (!sourceCrs) {
+    let sourceCrs = crsDefinition(declaredCrs);
+    if (!sourceCrs && !autoCrs) {
       return res.status(400).json({ error: 'crs is required and must be an EPSG code from GET /api/gis/crs; nothing is inferred from coordinates.' });
     }
 
+    let crsNote = '';
     let featureCollection;
     if (format === 'dxf') {
       const parsed = dxfReader.parseDxf(text);
@@ -1154,8 +1189,22 @@ module.exports = function createGisModule({
         });
       }
       featureCollection = { type: 'FeatureCollection', features: drawable };
+
+      if (autoCrs) {
+        const resolved = resolveCadCrs(collectionBbox(featureCollection), await projectWorkingCrs(req.projectId));
+        if (resolved.error) return res.status(400).json({ error: resolved.error });
+        sourceCrs = crsDefinition(resolved.code);
+        crsNote = `Chosen automatically: ${resolved.note}.`;
+      }
+
       const problem = validateFeatureCollection(featureCollection, sourceCrs.code);
-      if (problem) return res.status(400).json({ error: problem });
+      if (problem) {
+        return res.status(400).json({
+          error: format === 'dxf'
+            ? `${problem} The drawing's coordinates do not fit ${sourceCrs.code}; pick the projection it was drawn in from the CRS list, or set the workspace Working CRS and import again.`
+            : problem
+        });
+      }
     } else if (format === 'kml') {
       featureCollection = cadIo.parseKml(text);
       if (!featureCollection.features.length) {
@@ -1204,7 +1253,7 @@ module.exports = function createGisModule({
       fileName: req.file.originalname,
       crs: sourceCrs.code,
       featureCount: featureCollection.features.length,
-      note: `Imported from ${req.file.originalname} in ${sourceCrs.code}. Coordinates stored as declared; the map transforms them to EPSG:4326 for display.`
+      note: `Imported from ${req.file.originalname} in ${sourceCrs.code}.${crsNote ? ` ${crsNote}` : ''} Coordinates stored as declared; the map transforms them to EPSG:4326 for display.`
     }];
 
     const result = await pool.query(
@@ -1246,7 +1295,7 @@ module.exports = function createGisModule({
       req
     });
 
-    res.status(201).json(datasetSummary(result.rows[0]));
+    res.status(201).json({ ...datasetSummary(result.rows[0]), crsNote });
   }));
 
   // Reproject stored coordinates into another supported CRS. This changes the dataset in place;
@@ -1551,7 +1600,8 @@ module.exports = function createGisModule({
   // dwg2dxf (GNU LibreDWG, GPL-3.0) runs as a separate process with a timeout, a memory cap and
   // a scratch directory; see backend/dwg.js and THIRD-PARTY-NOTICES-LIBREDWG.md. Nothing in this
   // process links against it, and no request ever reaches a shell as text.
-  const cadUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } }).single('file');
+  // The same 25 MB ceiling backend/dwg.js enforces, so the two messages cannot disagree.
+  const cadUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } }).single('file');
   const cadLimiter = limiter('cad-convert', 10, 'Too many DWG conversions in a minute. Wait a moment before trying again.');
 
   app.get('/api/cad/status', verifyToken, asyncHandler(async (req, res) => {
@@ -1571,7 +1621,7 @@ module.exports = function createGisModule({
     cadUpload(req, res, err => {
       if (err) {
         const message = err.code === 'LIMIT_FILE_SIZE'
-          ? 'The drawing is larger than 20 MB.'
+          ? 'The drawing is larger than 25 MB.'
           : `The upload could not be read: ${err.message}`;
         return res.status(400).json({ error: message });
       }
