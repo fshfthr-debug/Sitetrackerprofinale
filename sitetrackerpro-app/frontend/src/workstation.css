@@ -53,7 +53,11 @@
   height: var(--cmdtier-ribbon-h); gap: 10px; padding: 0 8px;
   background: var(--chrome-2); border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
-.cmd-ribbon-actions { margin-left: auto; display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.cmd-ribbon-actions {
+  margin-left: auto; display: flex; align-items: center; gap: 2px;
+  justify-content: flex-end; overflow-x: auto; scrollbar-width: none;
+  flex: 1 1 auto; min-width: 0;
+}
 .cmd-ribbon-actions::-webkit-scrollbar { display: none; }
 .cmd-ribbon-btn {
   display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px;
@@ -87,6 +91,10 @@
 .cmd-project {
   display: flex; align-items: center; gap: 6px; padding: 0 6px 0 8px; height: 28px;
   border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04);
+  /* The project chip is the one item in this row that may give up width: its label truncates
+     before the menu names are allowed to shrink, so "View" and "CAD / BIM" can never slide
+     under the search and theme buttons. */
+  flex: 0 1 auto; min-width: 0; max-width: 340px;
 }
 .cmd-project-label {
   display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-micro);
@@ -94,27 +102,33 @@
 }
 .cmd-project select {
   background: transparent; border: 0; color: var(--chrome-ink); font-size: var(--text-nav);
-  font-family: var(--font-sans); max-width: 168px; outline: none; padding: 0 2px;
+  font-family: var(--font-sans); max-width: 168px; min-width: 0; outline: none; padding: 0 2px;
 }
 .cmd-project select option { color: var(--ink); }
 
 .cmd-breadcrumb {
   display: flex; align-items: center; gap: 6px; font-size: var(--text-nav); color: var(--chrome-ink-3);
-  white-space: nowrap; overflow: hidden; padding-left: 2px;
+  white-space: nowrap; overflow: hidden; padding-left: 2px; min-width: 0;
 }
 .cmd-crumb-parent { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 .cmd-crumb-sep { color: var(--chrome-ink-3); }
-.cmd-breadcrumb strong { color: var(--chrome-ink); font-weight: 600; }
+.cmd-breadcrumb strong {
+  color: var(--chrome-ink); font-weight: 600; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis;
+}
 
 .cmd-tabs {
   display: flex; gap: 2px; padding: 2px; border-radius: 6px;
   background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.07);
-  white-space: nowrap; overflow-x: auto; scrollbar-width: none; flex: 0 1 auto;
+  /* Tab names are whole words; they must never be sliced to "3D B", so the tab strip keeps its
+     width and the contextual actions on the right scroll instead. */
+  white-space: nowrap; overflow-x: auto; scrollbar-width: none; flex: 0 0 auto;
 }
 .cmd-tabs::-webkit-scrollbar { display: none; }
 .cmd-tab {
   border: 0; background: transparent; color: var(--chrome-ink-3); font-size: var(--text-nav); font-weight: var(--weight-nav);
   height: 24px; padding: 0 11px; border-radius: 4px; cursor: pointer; white-space: nowrap;
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
 }
 .cmd-tab:hover { color: var(--chrome-ink); background: rgba(255, 255, 255, 0.06); }
 .cmd-tab.active { background: var(--copper-soft); color: var(--copper-strong); box-shadow: inset 0 -2px 0 var(--copper); }
@@ -149,8 +163,10 @@
 .cmd-menubar {
   display: flex; align-items: center; gap: 1px; margin-left: 6px;
   /* No scroll container here: any overflow other than visible would clip the dropdowns that
-     hang below the bar. The row shrinks and the triggers tighten instead. */
-  flex: 1 1 auto; min-width: 0; overflow: visible;
+     hang below the bar. So the row keeps its full width instead of shrinking below its
+     content, which is what used to push the last names over the search and theme buttons; the
+     project chip and the breadcrumb surrender their width first. */
+  flex: 0 0 auto; overflow: visible;
 }
 @media (max-width: 1050px) {
   .cmd-menu-trigger { font-size: var(--text-nav); padding: 5px 7px; }
@@ -162,14 +178,21 @@
   .cmd-menu-root:nth-child(7) { display: none; }
 }
 .cmdbar-right { flex: 0 0 auto; }
-/* The brand, project selector and account controls keep their space; the menu row scrolls. */
-.cmdbar-brand, .cmd-project, .cmd-modules { flex: 0 0 auto; }
+/* The brand, modules button and account controls keep their space. The project chip is not in
+   this list on purpose: it is the element that gives way when the window narrows (see the
+   .cmd-project rule above), so the menu names keep their full width. */
+.cmdbar-brand, .cmd-modules { flex: 0 0 auto; }
 
 /* Below ~1180px the ribbon actions become icon-only, the way AutoCAD Web collapses its panel
    labels, so the mode switcher and every action stay on one 40px line. */
 @media (max-width: 1180px) {
   .cmd-ribbon-btn span { display: none; }
   .cmd-ribbon-btn { padding: 0 7px; }
+  /* A narrower laptop keeps all six mode tabs at their full names by shortening the project
+     chip instead; the chip's tooltip and the project screen carry the full text. */
+  .cmd-project { max-width: 230px; }
+  .cmd-project select { max-width: 118px; }
+  .cmd-icon kbd { display: none; }
 }
 @media (max-width: 760px) {
   .cmd-project { display: none; }
@@ -184,7 +207,9 @@
   border-radius: 6px; border: 1px dashed rgba(255, 255, 255, 0.24);
   background: rgba(255, 255, 255, 0.04); color: var(--chrome-ink-2);
   font-family: var(--font-sans); font-size: var(--text-nav); cursor: pointer; white-space: nowrap;
+  min-width: 0; overflow: hidden;
 }
+.cmd-project-empty-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cmd-project-empty:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 
 .cmd-menu-root { position: relative; }
@@ -888,7 +913,9 @@ html[data-gis-theme='light'] .gis-studio {
    --------------------------------------------------------------------------- */
 .cmd-project { min-width: 0; }
 .cmd-project-empty {
-  max-width: 200px;
+  /* Room for the whole "No projects yet — create one" label at a normal laptop width; it only
+     truncates once the chip itself has had to give up width. */
+  max-width: 260px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

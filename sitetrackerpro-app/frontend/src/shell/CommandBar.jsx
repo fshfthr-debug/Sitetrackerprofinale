@@ -388,7 +388,8 @@ export default function CommandBar({
               onClick={() => navigate('new-project')}
               title="There are no projects yet. Create one to open the workspaces."
             >
-              <Icon name="plus" size={11} /> No projects yet — create one
+              <Icon name="plus" size={11} />
+              <span className="cmd-project-empty-label">No projects yet — create one</span>
             </button>
           ) : (
             <select
