@@ -179,6 +179,18 @@ function parseGps(submission) {
   return { latitude: null, longitude: null };
 }
 
+// KoboToolbox keeps the group in the JSON path: an answer inside a group arrives as
+// "supplier/supplier_name", not "supplier_name". Flattening on the last path segment means a
+// grouped form and a flat form are read the same way, without asking field teams to avoid groups.
+function flattenSubmission(submission) {
+  const flat = {};
+  for (const [key, value] of Object.entries(submission || {})) {
+    const name = key.includes('/') ? key.slice(key.lastIndexOf('/') + 1) : key;
+    if (!(name in flat) || flat[name] == null || flat[name] === '') flat[name] = value;
+  }
+  return flat;
+}
+
 function pick(submission, keys) {
   for (const key of keys) {
     const value = submission[key];
@@ -188,7 +200,7 @@ function pick(submission, keys) {
 }
 
 function submissionKey(submission) {
-  const explicit = pick(submission, ['_uuid', 'kobo_submission_id', '_id', 'id', 'meta/instanceID']);
+  const explicit = pick(submission, ['_uuid', 'kobo_submission_id', '_id', 'id', 'meta/instanceID', 'instanceID']);
   if (explicit) return String(explicit).slice(0, 100);
   // No identifier in the payload: derive one from the content so a retried webhook updates the
   // same row instead of inflating the sample with duplicates.
@@ -205,13 +217,15 @@ function parseKoboSubmission(submission) {
     return { ok: false, error: 'submission must be an object' };
   }
 
-  const supplierName = pick(submission, ['supplier_name', 'supplier', 'supplierName', 'company']);
-  const supplierPhone = pick(submission, ['supplier_phone', 'phone', 'phone_number', 'contact_phone', 'supplierContact']);
-  const regionRaw = pick(submission, ['region_zone', 'regionZone', 'zone', 'market_zone', 'region', 'location_name']);
-  const materialRaw = pick(submission, ['material_code', 'materialCode', 'material', 'item']);
-  const priceRaw = pick(submission, ['raw_price_etb', 'price_etb', 'price', 'unit_price', 'raw_price']);
-  const vatRaw = pick(submission, ['vat_status', 'vatStatus', 'vat', 'price_includes_vat']);
-  const stockRaw = pick(submission, ['stock_status', 'stockStatus', 'stock']);
+  const answers = flattenSubmission(submission);
+
+  const supplierName = pick(answers, ['supplier_name', 'supplier', 'supplierName', 'company']);
+  const supplierPhone = pick(answers, ['supplier_phone', 'phone', 'phone_number', 'contact_phone', 'supplierContact']);
+  const regionRaw = pick(answers, ['region_zone', 'regionZone', 'zone', 'market_zone', 'region', 'location_name']);
+  const materialRaw = pick(answers, ['material_code', 'materialCode', 'material', 'item']);
+  const priceRaw = pick(answers, ['raw_price_etb', 'price_etb', 'price', 'unit_price', 'raw_price']);
+  const vatRaw = pick(answers, ['vat_status', 'vatStatus', 'vat', 'price_includes_vat']);
+  const stockRaw = pick(answers, ['stock_status', 'stockStatus', 'stock']);
 
   if (!supplierName) return { ok: false, error: 'supplier_name is required' };
   if (!supplierPhone) return { ok: false, error: 'supplier_phone is required' };
@@ -225,13 +239,13 @@ function parseKoboSubmission(submission) {
   const vat = normalizeVat(priceRaw, vatRaw);
   if (!vat.ok) return { ok: false, error: vat.error };
 
-  const gps = parseGps(submission);
-  const submittedAt = pick(submission, ['_submission_time', 'submitted_at', 'submission_time']);
+  const gps = parseGps({ ...answers, _geolocation: submission._geolocation });
+  const submittedAt = pick(answers, ['_submission_time', 'submitted_at', 'submission_time']);
 
   return {
     ok: true,
     row: {
-      koboSubmissionId: submissionKey(submission),
+      koboSubmissionId: submissionKey(answers),
       sourceType: 'KOBO',
       supplierName: String(supplierName).trim().slice(0, 255),
       supplierPhone: String(supplierPhone).trim().slice(0, 50),
@@ -645,6 +659,7 @@ module.exports = {
   regionLabel,
   materialLabel,
   parseGps,
+  flattenSubmission,
   parseKoboSubmission,
   koboSubmissionsFromBody,
   safeEqual,

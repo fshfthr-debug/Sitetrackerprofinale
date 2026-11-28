@@ -107,6 +107,30 @@ test('missing or unknown facts are refused with a reason', () => {
   assert.equal(market.parseKoboSubmission({ ...koboBase, price_etb: 'free' }).ok, false);
 });
 
+test('grouped Kobo answers are read the same as flat ones', () => {
+  const grouped = {
+    _uuid: 'sub-grouped',
+    'meta/instanceID': 'uuid:abc',
+    'supplier/supplier_name': 'Abebe Construction Materials',
+    'supplier/supplier_phone': '+251911223344',
+    'supplier/region_zone': 'AA_BOLE',
+    'quote/material_code': 'CEM_PPC_325',
+    'quote/raw_price_etb': '1080',
+    'quote/vat_status': 'INCL_VAT',
+    'quote/stock_status': 'LOW_STOCK'
+  };
+  const parsed = market.parseKoboSubmission(grouped);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.row.supplierName, 'Abebe Construction Materials');
+  assert.equal(parsed.row.supplierPhone, '+251911223344');
+  assert.equal(parsed.row.regionZone, 'AA_BOLE');
+  assert.equal(parsed.row.materialCode, 'CEM_PPC_325');
+  assert.equal(parsed.row.stockStatus, 'LOW_STOCK');
+  assert.equal(parsed.row.normalizedPriceExclVat, 939.13);
+  // The instance id survives the flattening, so Kobo retries still update one row.
+  assert.equal(parsed.row.koboSubmissionId, 'sub-grouped');
+});
+
 test('one webhook body can carry one submission, a list, or Kobo results', () => {
   assert.equal(market.koboSubmissionsFromBody(koboBase).length, 1);
   assert.equal(market.koboSubmissionsFromBody([koboBase, koboBase]).length, 2);
