@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import Icon from '../ui/Icon';
 import LogoIcon from '../icons/logo-icon';
@@ -116,6 +116,48 @@ export default function CommandBar({
 }) {
   const [role, setRole] = useState('');
   const [menu, setMenu] = useState(null);
+  // Which sides of the mode-tab strip are hiding tabs. A narrow window scrolls the strip, and a
+  // strip that is silently cut looks like the last mode does not exist, so the edge that has more
+  // tabs gets a fade and an arrow that scrolls them into view.
+  const tabsRef = useRef(null);
+  const [tabEdges, setTabEdges] = useState({ left: false, right: false });
+
+  const measureTabs = useCallback(() => {
+    const strip = tabsRef.current;
+    if (!strip) return;
+    const maxScroll = strip.scrollWidth - strip.clientWidth;
+    const left = strip.scrollLeft > 4;
+    const right = maxScroll - strip.scrollLeft > 4;
+    setTabEdges(previous => (previous.left === left && previous.right === right ? previous : { left, right }));
+  }, []);
+
+  useEffect(() => {
+    const strip = tabsRef.current;
+    measureTabs();
+    window.addEventListener('resize', measureTabs);
+    let observer = null;
+    if (strip && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(measureTabs);
+      observer.observe(strip);
+    }
+    return () => {
+      window.removeEventListener('resize', measureTabs);
+      if (observer) observer.disconnect();
+    };
+  }, [measureTabs]);
+
+  // The selected mode must be on screen even when the strip had to scroll: a mode chosen from the
+  // menu button or a keyboard shortcut would otherwise switch the workspace behind a tab nobody
+  // can see.
+  useEffect(() => {
+    const strip = tabsRef.current;
+    const active = strip && strip.querySelector('.cmd-tab.active');
+    if (!strip || !active) return;
+    const left = active.offsetLeft;
+    const right = left + active.offsetWidth;
+    if (left < strip.scrollLeft) strip.scrollTo({ left: Math.max(0, left - 8), behavior: 'smooth' });
+    else if (right > strip.scrollLeft + strip.clientWidth) strip.scrollTo({ left: right - strip.clientWidth + 8, behavior: 'smooth' });
+  }, [activeTab]);
   // How the open menu got there: a hover may be undone by a click (which should
   // open it, not toggle it shut), a click may be toggled shut by the next click.
   const menuSource = useRef(null);
@@ -536,7 +578,15 @@ export default function CommandBar({
       </div>
 
       <div className="cmdbar-tier cmdbar-tier--ribbon">
-        <div className="cmd-tabs" role="tablist" aria-label="Workspace mode">
+        <div className="cmd-tabs-group">
+        <div
+          className="cmd-tabs"
+          role="tablist"
+          aria-label="Workspace mode"
+          ref={tabsRef}
+          onScroll={measureTabs}
+          data-fade={tabEdges.left && tabEdges.right ? 'both' : tabEdges.right ? 'right' : tabEdges.left ? 'left' : 'none'}
+        >
           {MODE_TABS.map(tab => (
             <button
               key={tab.id}
@@ -553,6 +603,23 @@ export default function CommandBar({
               {tab.label}
             </button>
           ))}
+        </div>
+        {(tabEdges.left || tabEdges.right) && (
+          <button
+            type="button"
+            className="cmd-tabs-more"
+            onClick={() => {
+              const strip = tabsRef.current;
+              if (!strip) return;
+              const forward = tabEdges.right;
+              strip.scrollBy({ left: (forward ? 1 : -1) * Math.max(140, Math.round(strip.clientWidth * 0.6)), behavior: 'smooth' });
+            }}
+            title={tabEdges.right ? 'More modes' : 'Earlier modes'}
+            aria-label={tabEdges.right ? 'Show more modes' : 'Show earlier modes'}
+          >
+            <Icon name={tabEdges.right ? 'chevronRight' : 'chevronLeft'} size={14} />
+          </button>
+        )}
         </div>
         <div className="cmd-ribbon-actions" role="toolbar" aria-label="Contextual actions">
           {ribbonActions.map(action => (
