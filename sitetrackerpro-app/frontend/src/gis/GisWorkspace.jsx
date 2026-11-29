@@ -2094,10 +2094,9 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
             <Icon name={leftOpen ? 'chevronLeft' : 'chevronRight'} size={12} />
           </button>
           <div style={{ ...styles.card, borderColor: 'var(--copper)' }}>
-            <h3 style={{ marginTop: 0 }}>Terrain (GeoTIFF)</h3>
+            <h3 style={{ marginTop: 0 }}>{tr('Terrain (GeoTIFF)')}</h3>
             <p style={{ ...styles.helper, marginTop: 0 }}>
-              Upload a .tif / .tiff DEM in EPSG:4326 or EPSG:32637, or clip the Addis Ababa baseline.
-              A ready DEM unlocks cut &amp; fill, slope hazards and the twin surface at once.
+              {tr('Upload a .tif / .tiff DEM in EPSG:4326 or EPSG:32637, or clip the Addis Ababa baseline. A ready DEM unlocks cut & fill, slope hazards and the twin surface at once.')}
             </p>
             <input
               id="gis-terrain-upload"
@@ -2132,9 +2131,9 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               }}
             />
             <div style={{ borderTop: '1px solid var(--line)', marginTop: '10px', paddingTop: '8px' }}>
-              <label style={styles.helper}>Survey DEMs ({terrains.filter(item => item.status === 'ready').length} ready)</label>
+              <label style={styles.helper}>{tr('Survey DEMs')} ({terrains.filter(item => item.status === 'ready').length} {tr('ready')})</label>
               {terrains.length === 0 ? (
-                <p style={{ ...styles.helper, marginBottom: 0 }}>No DEM for this project yet.</p>
+                <p style={{ ...styles.helper, marginBottom: 0 }}>{tr('No DEM for this project yet.')}</p>
               ) : (
                 <ul style={{ margin: '4px 0 0', paddingLeft: '16px', fontSize: '11px', color: 'var(--ink-2)' }}>
                   {terrains.slice(0, 4).map(item => (
@@ -2151,12 +2150,11 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
           </div>
 
           <div style={{ ...styles.card, marginTop: '12px' }}>
-            <h3 style={{ marginTop: 0 }}>Workspaces</h3>
+            <h3 style={{ marginTop: 0 }}>{tr('Workspaces')}</h3>
             {!projectId ? (
-              <p style={styles.helper}>
-                No project is open. Choose one in the top bar to load its workspaces, layers and
-                survey points here.
-              </p>
+                          <p style={styles.helper}>
+              {tr('No project is open. Choose one in the top bar to load its workspaces, layers and survey points here.')}
+            </p>
             ) : (
               <>
                 {workspaces.length > 0 && (

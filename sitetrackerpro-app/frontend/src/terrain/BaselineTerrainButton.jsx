@@ -34,14 +34,13 @@ export default function BaselineTerrainButton({ projectId, authHeaders, onLoaded
         className="btn btn-secondary"
         onClick={loadBaseline}
         disabled={disabled || busy || !projectId}
-        title="Clip a 600 m window of the stored Copernicus GLO-30 Addis Ababa DEM around this project."
+        title={tr('Clip a 600 m window of the stored Copernicus GLO-30 Addis Ababa DEM around this project.')}
       >
         <Icon name={busy ? 'refresh' : 'layers'} size={13} />
-        {busy ? 'Clipping Addis Ababa baseline…' : tr('Load Addis Ababa Baseline Terrain (30m)')}
+        {busy ? tr('Clipping Addis Ababa baseline…') : tr('Load Addis Ababa Baseline Terrain (30m)')}
       </button>
       <p className="helper" style={{ marginTop: 6 }}>
-        A 600 m × 600 m window of the city-wide 30 m Copernicus DEM, clipped on the server and saved as
-        this project's DEM. Context and slope screening only — not a survey.
+        {tr("A 600 m × 600 m window of the city-wide 30 m Copernicus DEM, clipped on the server and saved as this project's DEM. Context and slope screening only — not a survey.")}
       </p>
       {error && (
         <div className="section-note" style={{ marginTop: 8, color: 'var(--danger)', background: 'var(--danger-soft)', borderColor: '#ecc9c4' }}>

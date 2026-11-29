@@ -4414,8 +4414,8 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
         <details className="panel" open>
           <summary style={{ padding: '16px 18px', cursor: 'pointer' }}>
             <div className="panel-head-copy" style={{ display: 'inline-block', maxWidth: 'calc(100% - 30px)' }}>
-              <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: 14, fontWeight: 600, letterSpacing: '-0.02em' }}>Terrain (GeoTIFF)</h3>
-              <p style={{ margin: '3px 0 0', color: 'var(--ink-3)', fontSize: 10.5 }}>Upload a .tif / .tiff DEM in EPSG:4326 or EPSG:32637, or clip the Addis Ababa baseline.</p>
+              <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: 14, fontWeight: 600, letterSpacing: '-0.02em' }}>{tr('Terrain (GeoTIFF)')}</h3>
+              <p style={{ margin: '3px 0 0', color: 'var(--ink-3)', fontSize: 10.5 }}>{tr('Upload a .tif / .tiff DEM in EPSG:4326 or EPSG:32637, or clip the Addis Ababa baseline.')}</p>
             </div>
           </summary>
           <div className="disclosure-body">
@@ -4430,7 +4430,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
 
             <div className="form-grid">
               <div className="field full">
-                <label htmlFor="terrain-upload">GeoTIFF file</label>
+                <label htmlFor="terrain-upload">{tr('GeoTIFF file')}</label>
                 <div className="upload-zone">
                   <Icon name="upload" size={20} style={{ color: 'var(--copper)', marginBottom: 7 }} />
                   <input
@@ -4443,20 +4443,20 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                 </div>
               </div>
               <div className="field">
-                <label htmlFor="vertical-datum">Vertical datum (optional)</label>
+                <label htmlFor="vertical-datum">{tr('Vertical datum (optional)')}</label>
                 <input
                   id="vertical-datum"
                   className="input"
                   value={verticalDatum}
                   onChange={(event) => setVerticalDatum(event.target.value)}
-                  placeholder="e.g. MSL"
+                  placeholder={tr('e.g. MSL')}
                 />
               </div>
               {terrainSurveys.length > 0 && (
                 <div className="field">
                   <label htmlFor="terrain-survey">DEM survey</label>
                   <select id="terrain-survey" className="input" value={terrainSurveyId} onChange={(event) => setTerrainSurveyId(event.target.value)}>
-                    <option value="">None selected</option>
+                    <option value="">{tr('None selected')}</option>
                     {terrainSurveys.map(survey => (
                       <option key={survey.id} value={survey.id}>
                         {survey.originalName} — {survey.status}{survey.epsg ? ` · EPSG:${survey.epsg}` : ''}{survey.noDataValue !== null ? ` · NoData ${survey.noDataValue}` : ''}
@@ -4478,7 +4478,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
 
             {uploadPercent > 0 && (
               <div className="range-block">
-                <label><span>Uploading GeoTIFF</span><strong>{uploadPercent}%</strong></label>
+                                  <label><span>{tr('Uploading GeoTIFF')}</span><strong>{uploadPercent}%</strong></label>
                 <div className="meter-track"><div className="meter-fill copper" style={{ width: `${uploadPercent}%` }} /></div>
               </div>
             )}
