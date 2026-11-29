@@ -54,6 +54,12 @@ export default function SiteTrackerPro() {
   });
   const [resetNotice, setResetNotice] = useState('');
 
+  // Subscribe the root to the language so a switch re-renders the screens too. The shell
+  // re-render alone is not enough: its children are elements created here, and React bails
+  // out of re-rendering them while those elements keep the same identity, which left every
+  // `tr()` call inside a screen showing the previous language until the screen remounted.
+  useTranslation();
+
   const finishReset = (notice = '') => {
     window.history.replaceState({}, '', window.location.pathname);
     setResetToken('');
