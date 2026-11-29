@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import proj4 from 'proj4';
+import { tr } from '../i18n/ui';
 
 const WGS84 = '+proj=longlat +datum=WGS84 +no_defs';
 
@@ -76,7 +77,7 @@ export default function StatusBar({ cursor, zoom, elevation, workingCrs, layers 
         className={`tel-item tel-basemap${basemapNote ? ' is-fallback' : ''}`}
         title={basemapNote || `Basemap source: ${basemap || 'Esri raster'}`}
       >
-        <span className="tel-key">BASE</span>
+        <span className="tel-key">{tr("BASE")}</span>
         {basemap || 'Esri raster'}
       </span>
       <span className="tel-item tel-theme">{theme === 'light' ? 'Light GIS' : 'Dark GIS'}</span>

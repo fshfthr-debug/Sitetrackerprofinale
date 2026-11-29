@@ -9,6 +9,7 @@ import { answerQuestion } from '../ai/siteAi';
 import { buildHostedContext, conversationForModel, draftFromAnswer, shouldUseHostedAi } from '../ai/hosted';
 import CommandBar from './CommandBar';
 import { getWorkspaceSettings, updateWorkspaceSettings } from './workspaceSettings';
+import { tr } from '../i18n/ui';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
 
@@ -201,12 +202,12 @@ function CommandPalette({ open, onClose, currentScreen, projects, onNavigate, on
 
           {!query && (
             <>
-              <div className="command-section">Actions</div>
+              <div className="command-section">{tr("Actions")}</div>
               <button className="command-item" onClick={() => { onClose(); onOpenAI(); }}>
                 <Icon name="sparkles" size={15} />
                 <span className="command-item-copy">
-                  <span className="command-item-title">Ask Site AI</span>
-                  <span className="command-item-sub">Brief, risks and next actions from portfolio data</span>
+                  <span className="command-item-title">{tr("Ask Site AI")}</span>
+                  <span className="command-item-sub">{tr("Brief, risks and next actions from portfolio data")}</span>
                 </span>
               </button>
               <button className="command-item" onClick={() => onNavigate('new-project')}>
@@ -385,7 +386,7 @@ function IntelligenceDock({ open, onClose, token, projects, activeProject, onNav
             <h3>Site AI</h3>
             <div className="drawer-sub"><span className="status-dot" /> Grounded records · hosted AI for open questions</div>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close assistant"><Icon name="x" /></button>
+          <button className="icon-btn" onClick={onClose} aria-label={tr("Close assistant")}><Icon name="x" /></button>
         </div>
 
         <div className="drawer-body" ref={threadRef}>
@@ -393,7 +394,7 @@ function IntelligenceDock({ open, onClose, token, projects, activeProject, onNav
             <span className="ai-greeting-avatar"><Icon name="sparkles" size={15} /></span>
             <div className="ai-greeting-copy">
               <strong>What can I help you with?</strong>
-              <p>Ask about progress, quantities, risk, a take-off or the records behind them.</p>
+              <p>{tr("Ask about progress, quantities, risk, a take-off or the records behind them.")}</p>
             </div>
           </div>
 
@@ -478,7 +479,7 @@ function IntelligenceDock({ open, onClose, token, projects, activeProject, onNav
             {thinking && (
               <div className="ai-message assistant ai-thinking">
                 <span className="ai-dot" /><span className="ai-dot" /><span className="ai-dot" />
-                <span>Asking the hosted AI…</span>
+                <span>{tr("Asking the hosted AI…")}</span>
               </div>
             )}
           </div>
@@ -494,7 +495,7 @@ function IntelligenceDock({ open, onClose, token, projects, activeProject, onNav
                 if (!thinking) ask(input);
               }
             }}
-            placeholder="Ask anything about the project or construction…"
+            placeholder={tr("Ask anything about the project or construction…")}
             aria-label="Message Site AI"
             rows={1}
           />

@@ -29,6 +29,8 @@ import {
   COVERAGE_RAMP, ETHIOPIA_EXTENT, ETHIOPIA_REGIONS,
   coverageByRegion, regionLabel, searchEthiopia
 } from './ethiopia';
+import { tr } from '../i18n/ui';
+import BaselineTerrainButton from '../terrain/BaselineTerrainButton';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
 
@@ -178,6 +180,9 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
   const [workspace, setWorkspace] = useState(null);
   const [datasets, setDatasets] = useState([]);
   const [terrains, setTerrains] = useState([]);
+  const [terrainUploadBusy, setTerrainUploadBusy] = useState('');
+  const [terrainUploadError, setTerrainUploadError] = useState('');
+  const [terrainUploadPercent, setTerrainUploadPercent] = useState(0);
   const [surveyCount, setSurveyCount] = useState(0);
   const [survey, setSurvey] = useState(null);
   const [view, setView] = useState('workspace');
@@ -1176,6 +1181,44 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
     }
   };
 
+  const refreshTerrains = async (id = projectId) => {
+    if (!id) { setTerrains([]); return []; }
+    const response = await axios.get(`${API_URL}/api/terrain/${id}`, { headers: authHeaders });
+    const rows = response.data || [];
+    setTerrains(rows);
+    return rows;
+  };
+
+  // Uploading here is the same endpoint the twin uses, so a GeoTIFF dropped in Terrain & Survey
+  // is registered once and immediately available to cut & fill, slope hazards and the twin.
+  const uploadTerrainFile = async (file) => {
+    if (!file || !projectId) return;
+    setTerrainUploadBusy('Uploading GeoTIFF…');
+    setTerrainUploadError('');
+    setTerrainUploadPercent(0);
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      const response = await axios.post(`${API_URL}/api/terrain/${projectId}/upload`, body, {
+        headers: authHeaders,
+        onUploadProgress: event => {
+          if (event.total) setTerrainUploadPercent(Math.round((event.loaded / event.total) * 100));
+        }
+      });
+      await refreshTerrains();
+      const survey = response.data.survey;
+      if (survey && survey.status === 'ready') {
+        await addLayer({ kind: 'terrain', terrainId: survey.id, name: `Hillshade — ${survey.originalName}` });
+      }
+    } catch (err) {
+      setTerrainUploadError(err.response?.data?.error || err.message);
+      await refreshTerrains().catch(() => {});
+    } finally {
+      setTerrainUploadBusy('');
+      setTerrainUploadPercent(0);
+    }
+  };
+
   const addLayer = async (body) => {
     if (!workspaceId) return;
     setBusy('Adding layer…');
@@ -2050,7 +2093,64 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
           <button type="button" className="rail-toggle" onClick={() => setLeftOpen(value => !value)} aria-label="Toggle layer and asset tree">
             <Icon name={leftOpen ? 'chevronLeft' : 'chevronRight'} size={12} />
           </button>
-          <div style={styles.card}>
+          <div style={{ ...styles.card, borderColor: 'var(--copper)' }}>
+            <h3 style={{ marginTop: 0 }}>Terrain (GeoTIFF)</h3>
+            <p style={{ ...styles.helper, marginTop: 0 }}>
+              Upload a .tif / .tiff DEM in EPSG:4326 or EPSG:32637, or clip the Addis Ababa baseline.
+              A ready DEM unlocks cut &amp; fill, slope hazards and the twin surface at once.
+            </p>
+            <input
+              id="gis-terrain-upload"
+              type="file"
+              accept=".tif,.tiff,image/tiff"
+              disabled={!projectId || Boolean(terrainUploadBusy)}
+              onChange={(event) => { uploadTerrainFile(event.target.files?.[0]); event.target.value = ''; }}
+              style={{ marginTop: 6, fontSize: '11px', width: '100%' }}
+            />
+            {terrainUploadPercent > 0 && (
+              <div className="meter-track" style={{ marginTop: 8 }}>
+                <div className="meter-fill copper" style={{ width: `${terrainUploadPercent}%` }} />
+              </div>
+            )}
+            {terrainUploadBusy && (
+              <p style={{ ...styles.helper, marginTop: 6 }}><Icon name="refresh" size={12} /> {terrainUploadBusy}</p>
+            )}
+            {terrainUploadError && (
+              <div className="section-note" style={{ marginTop: 8, color: 'var(--danger)', background: 'var(--danger-soft)', borderColor: '#ecc9c4' }}>
+                <Icon name="alert" size={12} /> {terrainUploadError}
+              </div>
+            )}
+            <BaselineTerrainButton
+              projectId={projectId}
+              authHeaders={authHeaders}
+              disabled={!projectId}
+              onLoaded={async (survey) => {
+                await refreshTerrains();
+                if (survey && survey.status === 'ready') {
+                  await addLayer({ kind: 'terrain', terrainId: survey.id, name: `Hillshade — ${survey.originalName}` });
+                }
+              }}
+            />
+            <div style={{ borderTop: '1px solid var(--line)', marginTop: '10px', paddingTop: '8px' }}>
+              <label style={styles.helper}>Survey DEMs ({terrains.filter(item => item.status === 'ready').length} ready)</label>
+              {terrains.length === 0 ? (
+                <p style={{ ...styles.helper, marginBottom: 0 }}>No DEM for this project yet.</p>
+              ) : (
+                <ul style={{ margin: '4px 0 0', paddingLeft: '16px', fontSize: '11px', color: 'var(--ink-2)' }}>
+                  {terrains.slice(0, 4).map(item => (
+                    <li key={item.id}>
+                      {item.originalName} · {item.crs || `EPSG:${item.epsg}`} · {item.status}
+                      {item.statistics?.min !== null && item.statistics?.max !== null
+                        ? ` · ${Number(item.statistics.min).toFixed(1)}–${Number(item.statistics.max).toFixed(1)} m`
+                        : ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+
+          <div style={{ ...styles.card, marginTop: '12px' }}>
             <h3 style={{ marginTop: 0 }}>Workspaces</h3>
             {!projectId ? (
               <p style={styles.helper}>
@@ -2272,7 +2372,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                       >
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 10px' }}>
                           <label style={{ fontSize: '11px', color: 'var(--ink-2)' }}>
-                            Colour
+                            {tr("Colour")}
                             <div style={{ display: 'flex', gap: '5px', alignItems: 'center', marginTop: '3px' }}>
                               <input
                                 id={`layer-color-${layer.id}`}
@@ -2353,9 +2453,9 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                                 onChange={event => setLayerStyle(layer, { labelPlacement: event.target.value })}
                                 style={{ marginLeft: '4px', padding: '3px 5px', border: '1px solid var(--line-strong)', borderRadius: '4px', fontSize: '11px' }}
                               >
-                                <option value="above">Above</option>
-                                <option value="center">Center</option>
-                                <option value="below">Below</option>
+                                <option value="above">{tr("Above")}</option>
+                                <option value="center">{tr("Center")}</option>
+                                <option value="below">{tr("Below")}</option>
                               </select>
                             </label>
                             <label style={{ fontSize: '11px', color: 'var(--ink-2)' }}>
@@ -2384,7 +2484,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                     )}
                     {(layer.kind === 'dataset' || layer.kind === 'survey') && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '5px', flexWrap: 'wrap' }}>
-                        <button onClick={() => openTable(layer)} style={styles.buttonSmall}>Attribute table</button>
+                        <button onClick={() => openTable(layer)} style={styles.buttonSmall}>{tr("Attribute table")}</button>
                         {layer.kind === 'dataset' && (
                           <>
                             <button
@@ -2397,7 +2497,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                               onClick={() => exportDataset(datasets.find(item => String(item.id) === String(layer.datasetId)), 'csv')}
                               style={styles.buttonSmall}
                             >
-                              CSV
+                              {tr("CSV")}
                             </button>
                             <button
                               title="Open in AutoCAD, Civil 3D or any DXF viewer"
@@ -2432,7 +2532,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               </div>
 
               <div style={{ ...styles.card, marginTop: '12px' }}>
-                <h3 style={{ marginTop: 0 }}>Annotations</h3>
+                <h3 style={{ marginTop: 0 }}>{tr("Annotations")}</h3>
                 <p style={{ ...styles.helper, marginTop: 0 }}>
                   Place map notes for context. Notes are saved to this workspace and can be dragged or deleted.
                 </p>
@@ -2450,7 +2550,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                     type="color"
                     value={annotationColour}
                     onChange={event => setAnnotationColour(event.target.value)}
-                    title="Annotation colour"
+                    title={tr("Annotation colour")}
                     style={{ width: '38px', height: '28px', padding: 0, border: '1px solid var(--line-strong)', borderRadius: '4px' }}
                   />
                   <button
@@ -2467,7 +2567,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                     {annotationMode ? 'Click the map…' : 'Place on map'}
                   </button>
                   {annotationMode && (
-                    <button onClick={() => setAnnotationMode(false)} style={styles.buttonSmall}>Cancel</button>
+                    <button onClick={() => setAnnotationMode(false)} style={styles.buttonSmall}>{tr("Cancel")}</button>
                   )}
                 </div>
                 {annotations.length > 0 && (
@@ -2499,7 +2599,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               </div>
 
               <div style={{ ...styles.card, marginTop: '12px' }}>
-                <h3 style={{ marginTop: 0 }}>Add layer</h3>
+                <h3 style={{ marginTop: 0 }}>{tr("Add layer")}</h3>
 
                 <label style={styles.helper}>Project datasets</label>
                 {datasets.length === 0 ? (
@@ -2525,7 +2625,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                         if (dataset) addLayer({ kind: 'dataset', datasetId: dataset.id, name: dataset.name });
                       }}
                     >
-                      Add
+                      {tr("Add")}
                     </button>
                   </div>
                 )}
@@ -2575,7 +2675,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                 <div style={{ borderTop: '1px solid var(--line)', marginTop: '12px', paddingTop: '10px' }}>
                   <label style={styles.helper}>Survey control points ({surveyCount})</label>
                   <button onClick={() => addLayer({ kind: 'survey', name: 'Survey control points' })} style={styles.button}>
-                    Add survey points
+                    {tr("Add survey points")}
                   </button>
                 </div>
 
@@ -2600,7 +2700,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                           if (terrain) addLayer({ kind: 'terrain', terrainId: terrain.id, name: `Hillshade — ${terrain.originalName}` });
                         }}
                       >
-                        Add
+                        {tr("Add")}
                       </button>
                     </div>
                   )}
@@ -2621,11 +2721,11 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                   onChange={event => setAnalysis(current => ({ ...current, operation: event.target.value }))}
                   style={{ ...styles.input, width: '100%', marginBottom: '6px' }}
                 >
-                  <option value="buffer">Buffer (metres)</option>
-                  <option value="clip">Clip to mask</option>
+                  <option value="buffer">{tr("Buffer (metres)")}</option>
+                  <option value="clip">{tr("Clip to mask")}</option>
                   <option value="intersect">Intersect</option>
                   <option value="dissolve">Dissolve polygons</option>
-                  <option value="measure">Area / length</option>
+                  <option value="measure">{tr("Area / length")}</option>
                 </select>
 
                 <label style={styles.helper}>Input dataset</label>
@@ -2660,7 +2760,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
 
                 {analysis.operation === 'buffer' && (
                   <>
-                    <label style={styles.helper}>Buffer distance (metres)</label>
+                    <label style={styles.helper}>{tr("Buffer distance (metres)")}</label>
                     <input
                       id="gis-analysis-distance"
                       type="number"
@@ -2687,7 +2787,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                   </>
                 )}
 
-                <label style={styles.helper}>Computation CRS (projected, metres)</label>
+                <label style={styles.helper}>{tr("Computation CRS (projected, metres)")}</label>
                 <select
                   id="gis-analysis-crs"
                   value={analysis.crs}
@@ -2718,7 +2818,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                     {analysisResult.metrics && (
                       <>
                         <div style={{ marginTop: '5px' }}>
-                          Area: <strong>{analysisResult.metrics.areaM2.toLocaleString()} m²</strong>
+                          {tr("Area:")} <strong>{analysisResult.metrics.areaM2.toLocaleString()} m²</strong>
                           {' '}({(analysisResult.metrics.areaM2 / 10000).toLocaleString(undefined, { maximumFractionDigits: 4 })} ha)
                         </div>
                         <div>Perimeter: {analysisResult.metrics.perimeterM.toLocaleString()} m</div>
@@ -2728,7 +2828,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                             <thead>
                               <tr style={{ color: 'var(--ink-3)' }}>
                                 <th style={{ textAlign: 'left', padding: '2px' }}>Feature</th>
-                                <th style={{ textAlign: 'right', padding: '2px' }}>Area m²</th>
+                                <th style={{ textAlign: 'right', padding: '2px' }}>{tr("Area m²")}</th>
                                 <th style={{ textAlign: 'right', padding: '2px' }}>Length m</th>
                               </tr>
                             </thead>
@@ -2835,7 +2935,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                   <button
                     onClick={() => { setMapQuery(''); setMapSearchOpen(false); }}
                     style={{ border: 0, background: 'none', padding: 0, color: 'inherit', display: 'grid', placeItems: 'center' }}
-                    aria-label="Clear map search"
+                    aria-label={tr("Clear map search")}
                   >
                     <Icon name="x" size={12} />
                   </button>
@@ -2904,7 +3004,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               <div className="map-inspector">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
                   <strong style={{ fontSize: 11 }}>Feature record</strong>
-                  <button onClick={() => setSelected(null)} style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'var(--ink-3)', display: 'grid', placeItems: 'center' }} aria-label="Close feature record">
+                  <button onClick={() => setSelected(null)} style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'var(--ink-3)', display: 'grid', placeItems: 'center' }} aria-label={tr("Close feature record")}>
                     <Icon name="x" size={13} />
                   </button>
                 </div>
@@ -2927,7 +3027,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
             <div style={{ ...styles.card, marginTop: '12px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                 <h3 style={{ margin: 0 }}>Attribute table — {tableLayer.name}</h3>
-                <button onClick={() => setTableLayerId('')} style={styles.buttonSmall}>Close</button>
+                <button onClick={() => setTableLayerId('')} style={styles.buttonSmall}>{tr("Close")}</button>
               </div>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', margin: '8px 0' }}>
                 <input
@@ -3005,7 +3105,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
             <div className="inspector-section-head">
               <strong><Icon name="cursor" size={13} /> Feature record</strong>
               {selected && (
-                <button type="button" className="icon-btn" onClick={() => setSelected(null)} aria-label="Clear selection">
+                <button type="button" className="icon-btn" onClick={() => setSelected(null)} aria-label={tr("Clear selection")}>
                   <Icon name="x" size={12} />
                 </button>
               )}
@@ -3028,7 +3128,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                 </table>
               </>
             ) : (
-              <p className="inspector-empty">Click a feature on the map with the Select tool to see its attributes here.</p>
+              <p className="inspector-empty">{tr("Click a feature on the map with the Select tool to see its attributes here.")}</p>
             )}
           </div>
 
@@ -3111,7 +3211,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               </button>
             )}
             <button type="button" className="btn btn-sm" onClick={fitEthiopia}>Whole country</button>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setRegionRecord(null)}>Close</button>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setRegionRecord(null)}>{tr("Close")}</button>
           </div>
         }
       >
@@ -3123,7 +3223,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
           return (
             <div className="eth-region-record">
               <div className="eth-facts">
-                <div className="eth-fact"><small>Capital</small><strong>{meta?.capital || '—'}</strong></div>
+                <div className="eth-fact"><small>{tr("Capital")}</small><strong>{meta?.capital || '—'}</strong></div>
                 <div className="eth-fact"><small>Type</small><strong>{meta?.kind || 'Regional unit'}</strong></div>
                 <div className="eth-fact"><small>Projects placed</small><strong>{regionRecord.projects.length}</strong></div>
                 <div className="eth-fact"><small>Share of portfolio</small><strong>{share}%</strong></div>

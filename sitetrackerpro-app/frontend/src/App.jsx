@@ -16,6 +16,8 @@ import moduleBimPhoto from './assets/module-bim.jpg';
 import moduleSurveyPhoto from './assets/module-survey.jpg';
 import moduleCostPhoto from './assets/module-cost.jpg';
 import moduleAssurancePhoto from './assets/module-assurance.jpg';
+import { tr } from './i18n/ui';
+import BaselineTerrainButton from './terrain/BaselineTerrainButton';
 
 const BimViewer = React.lazy(() => import('./BimViewer'));
 
@@ -342,7 +344,7 @@ function AuthScreen({ setToken, sessionExpired = false, notice = '' }) {
             </p>
             <form onSubmit={submitTotp}>
               <div className="field">
-                <label htmlFor="mfa-code">Authenticator code</label>
+                <label htmlFor="mfa-code">{tr("Authenticator code")}</label>
                 <input
                   id="mfa-code"
                   className="input"
@@ -428,7 +430,7 @@ function AuthScreen({ setToken, sessionExpired = false, notice = '' }) {
             </div>
             <form onSubmit={confirmEnrollment}>
               <div className="field">
-                <label htmlFor="enroll-code">Code from the app</label>
+                <label htmlFor="enroll-code">{tr("Code from the app")}</label>
                 <input
                   id="enroll-code"
                   className="input"
@@ -476,7 +478,7 @@ function AuthScreen({ setToken, sessionExpired = false, notice = '' }) {
                   className="btn btn-primary auth-submit"
                   onClick={() => { setForgot(false); setResetMessage(''); setResetDelivery(''); }}
                 >
-                  Back to sign in
+                  {tr("Back to sign in")}
                 </button>
               </>
             ) : (
@@ -507,7 +509,7 @@ function AuthScreen({ setToken, sessionExpired = false, notice = '' }) {
 
             {!resetMessage && (
               <div className="auth-switch">
-                <button onClick={() => { setForgot(false); setError(''); }}>Back to sign in</button>
+                <button onClick={() => { setForgot(false); setError(''); }}>{tr("Back to sign in")}</button>
               </div>
             )}
           </div>
@@ -577,7 +579,7 @@ function AuthScreen({ setToken, sessionExpired = false, notice = '' }) {
             )}
             {!isLogin && (
               <div className="field">
-                <label htmlFor="auth-company">Company</label>
+                <label htmlFor="auth-company">{tr("Company")}</label>
                 <input
                   id="auth-company"
                   className="input"
@@ -620,7 +622,7 @@ function AuthScreen({ setToken, sessionExpired = false, notice = '' }) {
               />
               {!isLogin && (
                 <span style={{ color: 'var(--ink-3)', fontSize: 9.5, lineHeight: 1.4 }}>
-                  At least 12 characters. Avoid your email, common passwords or repeated characters.
+                  {tr("At least 12 characters. Avoid your email, common passwords or repeated characters.")}
                 </span>
               )}
             </div>
@@ -716,7 +718,7 @@ function ResetPasswordScreen({ token, onDone }) {
                 className="btn btn-primary auth-submit"
                 onClick={() => onDone('Your password was updated. Sign in with the new one.')}
               >
-                Back to sign in
+                {tr("Back to sign in")}
               </button>
             </>
           ) : (
@@ -736,11 +738,11 @@ function ResetPasswordScreen({ token, onDone }) {
                   required
                 />
                 <span style={{ color: 'var(--ink-3)', fontSize: 9.5, lineHeight: 1.4 }}>
-                  At least 12 characters. Avoid your email, common passwords or repeated characters.
+                  {tr("At least 12 characters. Avoid your email, common passwords or repeated characters.")}
                 </span>
               </div>
               <div className="field">
-                <label htmlFor="reset-confirm">Confirm new password</label>
+                <label htmlFor="reset-confirm">{tr("Confirm new password")}</label>
                 <input
                   id="reset-confirm"
                   className="input"
@@ -770,7 +772,7 @@ function ResetPasswordScreen({ token, onDone }) {
 
           {!success && (
             <div className="auth-switch">
-              <button onClick={() => onDone('')}>Back to sign in</button>
+              <button onClick={() => onDone('')}>{tr("Back to sign in")}</button>
             </div>
           )}
         </div>
@@ -1061,7 +1063,7 @@ function AuditScreen({ token }) {
           />
         </label>
         <div style={auditStyles.buttons}>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={loading}>Apply</button>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={loading}>{tr("Apply")}</button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={clear}>Clear</button>
         </div>
       </form>
@@ -1090,7 +1092,7 @@ function AuditScreen({ token }) {
                 <th>Who</th>
                 <th>Event</th>
                 <th>What happened</th>
-                <th>Address</th>
+                <th>{tr("Address")}</th>
               </tr>
             </thead>
             <tbody>
@@ -1323,10 +1325,10 @@ function TeamScreen({ token }) {
         <section className="panel" style={{ marginBottom: 16 }}>
           <div className="panel-head">
             <div className="panel-head-copy">
-              <h3>Add a member</h3>
+              <h3>{tr("Add a member")}</h3>
               <p>Give them a temporary password and a role. They can sign in straight away and change the password in Account.</p>
             </div>
-            <span className="panel-eyebrow">Admin only</span>
+            <span className="panel-eyebrow">{tr("Admin only")}</span>
           </div>
           <div className="panel-body">
             <form onSubmit={createAccount}>
@@ -1368,7 +1370,7 @@ function TeamScreen({ token }) {
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="member-company">Company (optional)</label>
+                  <label htmlFor="member-company">{tr("Company (optional)")}</label>
                   <input
                     id="member-company"
                     className="input"
@@ -1699,11 +1701,11 @@ function TwoFactorPanel({ token }) {
                 <button type="button" className="btn btn-sm" onClick={() => copyText(enrollment.secret)}>Copy</button>
               </div>
               <span style={mfaStyles.help}>
-                Add it to your authenticator app as a time-based key, then type the 6-digit code here.
+                {tr("Add it to your authenticator app as a time-based key, then type the 6-digit code here.")}
               </span>
             </div>
             <div className="field" style={{ marginTop: 12 }}>
-              <label htmlFor="account-mfa-code">Code from the app</label>
+              <label htmlFor="account-mfa-code">{tr("Code from the app")}</label>
               <input
                 id="account-mfa-code"
                 className="input"
@@ -1722,7 +1724,7 @@ function TwoFactorPanel({ token }) {
                 {busy ? 'Checking…' : 'Turn on two-factor'}
               </button>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setEnrollment(null); setProblem(''); }}>
-                Cancel
+                {tr("Cancel")}
               </button>
             </div>
           </form>
@@ -1802,7 +1804,7 @@ function AccountScreen({ token }) {
     <div className="page">
       <div className="page-head">
         <div className="page-head-copy">
-          <div className="eyebrow">Account / security</div>
+          <div className="eyebrow">{tr("Account / security")}</div>
           <h1 className="page-title">Account</h1>
           <p className="page-sub">
             Manage the credentials for this workspace. Password changes are verified by the server
@@ -1815,8 +1817,8 @@ function AccountScreen({ token }) {
         <section className="panel">
           <div className="panel-head">
             <div className="panel-head-copy">
-              <h3>Change password</h3>
-              <p>Choose a password you do not use anywhere else.</p>
+              <h3>{tr("Change password")}</h3>
+              <p>{tr("Choose a password you do not use anywhere else.")}</p>
             </div>
             <Icon name="key" size={14} style={{ color: 'var(--copper)' }} />
           </div>
@@ -2091,7 +2093,7 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
 
       <div className="kpi-grid">
         <div className="kpi">
-          <div className="kpi-label"><Icon name="building" size={12} /> Active projects</div>
+          <div className="kpi-label"><Icon name="building" size={12} /> {tr("Active projects")}</div>
           <div className="kpi-value">{projects.length}</div>
           <div className="kpi-meta"><strong>{projects.filter(project => project.location).length}</strong> with site context</div>
         </div>
@@ -2217,7 +2219,7 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
                 <div className="empty" style={{ margin: 14 }}>
                   <div className="empty-icon"><Icon name="projects" /></div>
                   <h4>Your portfolio is empty</h4>
-                  <p>Add the first project to give field, spatial and commercial records a home.</p>
+                  <p>{tr("Add the first project to give field, spatial and commercial records a home.")}</p>
                   <button className="btn btn-primary btn-sm" onClick={() => setCurrentScreen('new-project')}>
                     <Icon name="plus" size={13} /> New project
                   </button>
@@ -2262,7 +2264,7 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
           <section className="panel">
             <div className="panel-head">
               <div className="panel-head-copy">
-                <h3>Commercial control</h3>
+                <h3>{tr("Commercial control")}</h3>
                 <p>Physical progress against recorded spend{leadProject ? ` · ${leadProject.name}` : ''}.</p>
               </div>
               <button className="panel-action" onClick={() => setCurrentScreen('project-dashboard')}>
@@ -2529,7 +2531,7 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
             <strong>{activeProject?.name || 'None — set it in the top bar'}</strong>
           </div>
           <button onClick={downloadTemplate} className="btn" type="button">
-            <Icon name="download" size={13} /> CSV template
+            <Icon name="download" size={13} /> {tr("CSV template")}
           </button>
         </div>
       </div>
@@ -2547,7 +2549,7 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
         <>
           <div className="kpi-grid">
             <div className="kpi">
-              <div className="kpi-label"><Icon name="box" size={12} /> Components</div>
+              <div className="kpi-label"><Icon name="box" size={12} /> {tr("Components")}</div>
               <div className="kpi-value">{components.length}</div>
               <div className="kpi-meta">Imported take-off rows</div>
             </div>
@@ -2570,7 +2572,7 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
               <div className="panel-head">
                 <div className="panel-head-copy">
                   <h3>Upload a file</h3>
-                  <p>CSV, TSV or TXT. Extra columns are ignored.</p>
+                  <p>{tr("CSV, TSV or TXT. Extra columns are ignored.")}</p>
                 </div>
                 <span className="panel-eyebrow">01</span>
               </div>
@@ -2583,7 +2585,7 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
                     onChange={(e) => setFile(e.target.files?.[0] || null)}
                   />
                   <span style={{ marginTop: 7, color: 'var(--ink-3)', fontSize: 9.5 }}>
-                    Component · Material Type · Quantity · Unit · Phase
+                    {tr("Component · Material Type · Quantity · Unit · Phase")}
                   </span>
                 </div>
                 <div className="form-actions">
@@ -2669,7 +2671,7 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
               ) : (
                 <div className="table-wrap">
                   <table className="data-table">
-                    <thead><tr><th>Material</th><th>Unit</th><th className="num">Total quantity</th><th className="num">Components</th></tr></thead>
+                    <thead><tr><th>Material</th><th>Unit</th><th className="num">Total quantity</th><th className="num">{tr("Components")}</th></tr></thead>
                     <tbody>
                       {totals.map((row, index) => (
                         <tr key={index}>
@@ -2694,13 +2696,13 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
                   <p>{components.length} rows currently feed the digital twin.</p>
                 </div>
                 <button onClick={handleClear} className="btn btn-danger btn-sm" disabled={busy}>
-                  <Icon name="x" size={12} /> Clear take-off
+                  <Icon name="x" size={12} /> {tr("Clear take-off")}
                 </button>
               </div>
               <div className="panel-body flush">
                 <div className="table-wrap">
                   <table className="data-table">
-                    <thead><tr><th>Component</th><th>Material</th><th className="num">Quantity</th><th>Unit</th><th>Phase</th></tr></thead>
+                    <thead><tr><th>{tr("Component")}</th><th>Material</th><th className="num">Quantity</th><th>Unit</th><th>Phase</th></tr></thead>
                     <tbody>
                       {components.map(row => (
                         <tr key={row.id}>
@@ -3111,7 +3113,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
             <div className="stack">
               <section className="panel">
                 <div className="panel-head">
-                  <div className="panel-head-copy"><h3>{t('progress.recordProgress')}</h3><p>Adds a new dated entry.</p></div>
+                  <div className="panel-head-copy"><h3>{t('progress.recordProgress')}</h3><p>{tr("Adds a new dated entry.")}</p></div>
                   <Icon name="plus" size={14} style={{ color: 'var(--copper)' }} />
                 </div>
                 <form onSubmit={saveProgress} className="panel-body">
@@ -3126,7 +3128,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                       />
                     </div>
                     <div className="field">
-                      <label htmlFor="progress-spent">Budget spent (ETB)</label>
+                      <label htmlFor="progress-spent">{tr("Budget spent (ETB)")}</label>
                       <input
                         id="progress-spent" className="input" type="number" min="0" step="0.01"
                         value={form.budgetSpent}
@@ -3168,7 +3170,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                   ) : (
                     <div className="table-wrap">
                       <table className="data-table">
-                        <thead><tr><th>Checked</th><th className="num">Score</th><th>Decision</th><th className="num">Qty var.</th><th className="num">Price var.</th></tr></thead>
+                        <thead><tr><th>{tr("Checked")}</th><th className="num">Score</th><th>Decision</th><th className="num">Qty var.</th><th className="num">Price var.</th></tr></thead>
                         <tbody>
                           {alerts.map((alert) => {
                             const details = readDetails(alert.details);
@@ -3192,7 +3194,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
 
               <section className="panel">
                 <div className="panel-head">
-                  <div className="panel-head-copy"><h3>Budget forecast</h3><p>{forecast ? `Generated ${new Date(forecast.created_at).toLocaleDateString()}` : 'Not generated yet.'}</p></div>
+                  <div className="panel-head-copy"><h3>{tr("Budget forecast")}</h3><p>{forecast ? `Generated ${new Date(forecast.created_at).toLocaleDateString()}` : 'Not generated yet.'}</p></div>
                   <Icon name="database" size={14} style={{ color: 'var(--ink-3)' }} />
                 </div>
                 <div className="panel-body">
@@ -3201,7 +3203,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                   ) : (
                     <div className="table-wrap">
                       <table className="data-table">
-                        <thead><tr><th>Category</th><th className="num">Allocated</th><th className="num">Share</th></tr></thead>
+                        <thead><tr><th>{tr("Category")}</th><th className="num">{tr("Allocated")}</th><th className="num">Share</th></tr></thead>
                         <tbody>
                           {[['Materials', forecast.materials], ['Labour', forecast.labor], ['Equipment', forecast.equipment], ['Contingency', forecast.contingency]].map(([label, value]) => (
                             <tr key={label}>
@@ -3524,7 +3526,7 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
                     <input id="survey-lon" className="input" type="number" step="0.0001" value={longitude} onChange={(e) => setLongitude(e.target.value)} required />
                   </div>
                   <div className="field">
-                    <label htmlFor="survey-benchmark">Benchmark elevation (m)</label>
+                    <label htmlFor="survey-benchmark">{tr("Benchmark elevation (m)")}</label>
                     <input id="survey-benchmark" className="input" type="number" step="0.1" value={benchmarkElevation} onChange={(e) => setBenchmarkElevation(e.target.value)} required />
                   </div>
                   <div className="field">
@@ -3540,7 +3542,7 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
                     <input id="survey-depth" className="input" type="number" step="0.1" min="0" value={foundationDepth} onChange={(e) => setFoundationDepth(e.target.value)} required />
                   </div>
                   <div className="field full">
-                    <label htmlFor="survey-footprint">Building footprint (m²)</label>
+                    <label htmlFor="survey-footprint">{tr("Building footprint (m²)")}</label>
                     <input id="survey-footprint" className="input" type="number" step="1" min="0" value={buildingFootprint} onChange={(e) => setBuildingFootprint(e.target.value)} required />
                   </div>
                   <div className="field">
@@ -3571,7 +3573,7 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
             <div className="stack">
               <section className="panel">
                 <div className="panel-head">
-                  <div className="panel-head-copy"><h3>Calculation path</h3><p>What this screen records.</p></div>
+                  <div className="panel-head-copy"><h3>{tr("Calculation path")}</h3><p>What this screen records.</p></div>
                   <Icon name="compass" size={14} style={{ color: 'var(--copper)' }} />
                 </div>
                 <div className="panel-body">
@@ -3612,9 +3614,9 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
             <div className="panel-head">
               <div className="panel-head-copy">
                 <h3>Import control network</h3>
-                <p>CSV or TXT. Valid rows are imported; invalid rows are listed and skipped.</p>
+                <p>{tr("CSV or TXT. Valid rows are imported; invalid rows are listed and skipped.")}</p>
               </div>
-              <span className="panel-eyebrow">CSV · TXT</span>
+              <span className="panel-eyebrow">{tr("CSV · TXT")}</span>
             </div>
             <div className="panel-body">
               <div className="form-grid">
@@ -3650,7 +3652,7 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
               </div>
               <div className="form-actions">
                 <button type="button" className="btn btn-ghost btn-sm" onClick={downloadTemplate}>
-                  <Icon name="download" size={12} /> CSV template
+                  <Icon name="download" size={12} /> {tr("CSV template")}
                 </button>
                 <button type="button" className="btn btn-primary" onClick={handleImport} disabled={importing || !importParsed}>
                   <Icon name="upload" size={13} /> {importing ? 'Importing…' : 'Import control points'}
@@ -3706,7 +3708,7 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
               ) : (
                 <div className="table-wrap">
                   <table className="data-table">
-                    <thead><tr><th>Name</th><th>Status</th><th className="num">Latitude</th><th className="num">Longitude</th><th className="num">Benchmark (m)</th><th>Vertical datum</th><th>Recorded</th><th>History</th></tr></thead>
+                    <thead><tr><th>Name</th><th>Status</th><th className="num">Latitude</th><th className="num">Longitude</th><th className="num">{tr("Benchmark (m)")}</th><th>Vertical datum</th><th>Recorded</th><th>History</th></tr></thead>
                     <tbody>
                       {points.map(point => (
                         <tr key={point.id}>
@@ -3752,10 +3754,10 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
               <div className="panel-head">
                 <div className="panel-head-copy">
                   <h3>Status history · {historyPoint.name || `Point ${historyPoint.id}`}</h3>
-                  <p>Append-only record of who changed this point, when, and from which status.</p>
+                  <p>{tr("Append-only record of who changed this point, when, and from which status.")}</p>
                 </div>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setHistoryPoint(null); setHistoryEvents([]); setHistoryError(''); }}>
-                  Close
+                  {tr("Close")}
                 </button>
               </div>
               <div className="panel-body flush">
@@ -3768,7 +3770,7 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
                 ) : (
                   <div className="table-wrap">
                     <table className="data-table">
-                      <thead><tr><th>When</th><th>From</th><th>To</th><th>Changed by</th><th>Source</th><th>Note</th></tr></thead>
+                      <thead><tr><th>When</th><th>From</th><th>To</th><th>{tr("Changed by")}</th><th>Source</th><th>Note</th></tr></thead>
                       <tbody>
                         {historyEvents.map(event => (
                           <tr key={event.id}>
@@ -3820,7 +3822,7 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
 
               <section className="panel">
                 <div className="panel-head">
-                  <div className="panel-head-copy"><h3>Material requirements from excavation</h3><p>Assumed splits applied to the cut volume.</p></div>
+                  <div className="panel-head-copy"><h3>Material requirements from excavation</h3><p>{tr("Assumed splits applied to the cut volume.")}</p></div>
                   <span className="panel-eyebrow">{fmt(results.cutVolume)} m³ cut</span>
                 </div>
                 <div className="panel-body flush">
@@ -3915,7 +3917,11 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
     if (!id) { setTerrainSurveys([]); return; }
     try {
       const response = await axios.get(`${API_URL}/api/terrain/${id}`, { headers: authHeaders });
-      setTerrainSurveys(response.data);
+      const rows = response.data || [];
+      setTerrainSurveys(rows);
+      // The newest ready DEM becomes the working surface, so cut & fill, slope hazards and the
+      // twin completeness ring pick it up as soon as an upload or baseline clip finishes.
+      setTerrainSurveyId(current => current || String((rows.find(row => row.status === 'ready') || {}).id || ''));
     } catch (err) {
       setTerrainError(err.response?.data?.error || err.message);
     }
@@ -4374,7 +4380,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
       {embedded ? (
         <div className="toolbar-row" style={{ justifyContent: 'space-between' }}>
           <div>
-            <div className="panel-eyebrow">Component take-off chart</div>
+            <div className="panel-eyebrow">{tr("Component take-off chart")}</div>
             <p className="helper" style={{ marginTop: 3 }}>The linked building model, or one block per imported take-off row when the quantity view is on.</p>
           </div>
           <div className="gis-project is-readonly">
@@ -4386,7 +4392,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
       ) : (
         <div className="page-head">
           <div className="page-head-copy">
-            <div className="eyebrow">Asset operations / digital twin</div>
+            <div className="eyebrow">{tr("Asset operations / digital twin")}</div>
             <h1 className="page-title">Digital twin</h1>
             <p className="page-sub">
               Inspect the model, terrain and asset records as one operational object. A linked IFC, GLB
@@ -4405,11 +4411,11 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
       )}
 
       {projectId && (
-        <details className="panel">
+        <details className="panel" open>
           <summary style={{ padding: '16px 18px', cursor: 'pointer' }}>
             <div className="panel-head-copy" style={{ display: 'inline-block', maxWidth: 'calc(100% - 30px)' }}>
-              <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: 14, fontWeight: 600, letterSpacing: '-0.02em' }}>Terrain and model inputs</h3>
-              <p style={{ margin: '3px 0 0', color: 'var(--ink-3)', fontSize: 10.5 }}>Upload a GeoTIFF and manage the DEM preview layer.</p>
+              <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: 14, fontWeight: 600, letterSpacing: '-0.02em' }}>Terrain (GeoTIFF)</h3>
+              <p style={{ margin: '3px 0 0', color: 'var(--ink-3)', fontSize: 10.5 }}>Upload a .tif / .tiff DEM in EPSG:4326 or EPSG:32637, or clip the Addis Ababa baseline.</p>
             </div>
           </summary>
           <div className="disclosure-body">
@@ -4433,7 +4439,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                     accept=".tif,.tiff,image/tiff"
                     onChange={(event) => { uploadTerrain(event.target.files?.[0]); event.target.value = ''; }}
                   />
-                  <span style={{ marginTop: 6, color: 'var(--ink-3)', fontSize: 9.5 }}>GeoTIFF · preview only</span>
+                  <span style={{ marginTop: 6, color: 'var(--ink-3)', fontSize: 9.5 }}>GeoTIFF · .tif / .tiff · EPSG:4326 or UTM 37N</span>
                 </div>
               </div>
               <div className="field">
@@ -4461,6 +4467,15 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
               )}
             </div>
 
+            <BaselineTerrainButton
+              projectId={projectId}
+              authHeaders={authHeaders}
+              onLoaded={async (survey) => {
+                await refreshTerrainSurveys();
+                if (survey && survey.id) setTerrainSurveyId(String(survey.id));
+              }}
+            />
+
             {uploadPercent > 0 && (
               <div className="range-block">
                 <label><span>Uploading GeoTIFF</span><strong>{uploadPercent}%</strong></label>
@@ -4478,11 +4493,11 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
             {terrain && (
               <div style={{ marginTop: 14 }}>
                 <div className="terrain-meta">
-                  <div><span>CRS</span><strong>{terrain.crs}</strong></div>
+                  <div><span>{tr("CRS")}</span><strong>{terrain.crs}</strong></div>
                   <div><span>Preview grid</span><strong>{terrain.width} × {terrain.height} px</strong></div>
                   <div><span>Full resolution</span><strong>{terrain.fullResolution.width} × {terrain.fullResolution.height} cells</strong></div>
                   <div><span>Elevation range</span><strong>{num(terrain.statistics.min).toFixed(2)}–{num(terrain.statistics.max).toFixed(2)} m</strong></div>
-                  <div style={{ gridColumn: '1 / -1' }}><span>Bounds</span><strong>[{terrain.bounds.map(value => Number(value).toFixed(2)).join(', ')}]</strong></div>
+                  <div style={{ gridColumn: '1 / -1' }}><span>{tr("Bounds")}</span><strong>[{terrain.bounds.map(value => Number(value).toFixed(2)).join(', ')}]</strong></div>
                   <div style={{ gridColumn: '1 / -1' }}><span>Vertical datum</span><strong>{terrain.verticalDatum || 'Not recorded'}</strong></div>
                 </div>
 
@@ -4509,9 +4524,9 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                 <div className="toolbar-row" style={{ marginTop: 4 }}>
                   <button onClick={() => loadDerivative('hillshade')} className="btn btn-sm"><Icon name="layers" size={12} /> Hillshade</button>
                   <button onClick={() => loadDerivative('slope')} className="btn btn-sm"><Icon name="layers" size={12} /> Slope</button>
-                  <button onClick={() => loadDerivative('aspect')} className="btn btn-sm"><Icon name="layers" size={12} /> Aspect</button>
+                  <button onClick={() => loadDerivative('aspect')} className="btn btn-sm"><Icon name="layers" size={12} /> {tr("Aspect")}</button>
                   <button onClick={() => loadDerivative('contours')} className="btn btn-sm"><Icon name="route" size={12} /> Contours 10 m</button>
-                  <button onClick={compareBenchmarks} className="btn btn-sm"><Icon name="activity" size={12} /> Compare benchmarks</button>
+                  <button onClick={compareBenchmarks} className="btn btn-sm"><Icon name="activity" size={12} /> {tr("Compare benchmarks")}</button>
                   <button onClick={() => { setTerrain(null); setDerivative(null); setBenchmarks(null); }} className="btn btn-sm btn-danger"><Icon name="x" size={12} /> Remove layer</button>
                 </div>
 
@@ -4549,7 +4564,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                       <>
                         <div className="table-wrap">
                           <table className="data-table">
-                            <thead><tr><th>Point</th><th className="num">DEM (m)</th><th className="num">Benchmark (m)</th><th className="num">Difference (m)</th></tr></thead>
+                            <thead><tr><th>Point</th><th className="num">DEM (m)</th><th className="num">{tr("Benchmark (m)")}</th><th className="num">Difference (m)</th></tr></thead>
                             <tbody>
                               {benchmarks.results.map((row, index) => (
                                 <tr key={index}>
@@ -4609,7 +4624,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                         className={twinView === 'model' ? 'viewer-mode active' : 'viewer-mode'}
                         onClick={() => { setTwinView('model'); setSelected(null); }}
                       >
-                        Building model
+                        {tr("Building model")}
                       </button>
                       <button
                         type="button"
@@ -4662,7 +4677,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                     {twinScore >= 80 ? 'Ready for asset review' : twinScore >= 50 ? 'Partially configured' : 'Needs model inputs'}
                   </div>
                   <div className="health-metrics">
-                    <div className="health-metric"><strong>{components.length}</strong><span>Components</span></div>
+                    <div className="health-metric"><strong>{components.length}</strong><span>{tr("Components")}</span></div>
                     <div className="health-metric"><strong>{materialCount}</strong><span>Materials</span></div>
                     <div className="health-metric"><strong>{phases.length}</strong><span>Phases</span></div>
                     <div className="health-metric"><strong>{terrain ? 'Yes' : '—'}</strong><span>Terrain</span></div>
@@ -4671,7 +4686,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
 
                 <section className="panel">
                   <div className="panel-head">
-                    <div className="panel-head-copy"><h3>Asset context</h3><p>Identity and source records.</p></div>
+                    <div className="panel-head-copy"><h3>{tr("Asset context")}</h3><p>Identity and source records.</p></div>
                   </div>
                   <div className="panel-body">
                     <div className="twin-list">
@@ -4746,7 +4761,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
           <div className="split-grid">
             <section className="panel">
               <div className="panel-head">
-                <div className="panel-head-copy"><h3>Colour legend</h3><p>Materials mapped to block colour.</p></div>
+                <div className="panel-head-copy"><h3>{tr("Colour legend")}</h3><p>Materials mapped to block colour.</p></div>
                 <span className="panel-eyebrow">{legend.length} materials</span>
               </div>
               <div className="panel-body">
@@ -4799,7 +4814,7 @@ function ThreeDViewerScreen({ token, projects, activeProject, setCurrentScreen }
     <div className="page">
       <div className="page-head">
         <div className="page-head-copy">
-          <div className="eyebrow">Asset operations / 3D model</div>
+          <div className="eyebrow">{tr("Asset operations / 3D model")}</div>
           <h1 className="page-title">3D viewer</h1>
           <p className="page-sub">
             Open an exported IFC, GLB or glTF file to see the building itself — elements, storeys,
@@ -4808,7 +4823,7 @@ function ThreeDViewerScreen({ token, projects, activeProject, setCurrentScreen }
           </p>
         </div>
         <div className="page-actions">
-          <div className="viewer-modes" role="tablist" aria-label="3D viewer mode">
+          <div className="viewer-modes" role="tablist" aria-label={tr("3D viewer mode")}>
             <button
               type="button"
               role="tab"
@@ -4816,7 +4831,7 @@ function ThreeDViewerScreen({ token, projects, activeProject, setCurrentScreen }
               className={`viewer-mode ${view === 'bim' ? 'active' : ''}`}
               onClick={() => setView('bim')}
             >
-              <Icon name="cube" size={12} /> BIM model
+              <Icon name="cube" size={12} /> {tr("BIM model")}
             </button>
             <button
               type="button"
@@ -5001,7 +5016,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
     <div className="page">
       <div className="page-head">
         <div className="page-head-copy">
-          <div className="eyebrow">Commercial / measurement</div>
+          <div className="eyebrow">{tr("Commercial / measurement")}</div>
           <h1 className="page-title">Quantity survey</h1>
           <p className="page-sub">
             Totals are built from the imported take-off, grouped by material and unit. Set a rate
@@ -5041,7 +5056,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
               <div className="kpi-meta">Distinct material / unit</div>
             </div>
             <div className="kpi">
-              <div className="kpi-label"><Icon name="box" size={12} /> Components</div>
+              <div className="kpi-label"><Icon name="box" size={12} /> {tr("Components")}</div>
               <div className="kpi-value">{survey?.totalComponents ?? 0}</div>
               <div className="kpi-meta">Imported take-off rows</div>
             </div>
@@ -5069,7 +5084,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
               <div className="panel-head">
                 <div className="panel-head-copy">
                   <h3>Material totals & rate build-up</h3>
-                  <p>Amount = quantity × rate. Rates are saved per project.</p>
+                  <p>{tr("Amount = quantity × rate. Rates are saved per project.")}</p>
                 </div>
                 <span className="panel-eyebrow">{summary.length} lines</span>
               </div>
@@ -5084,7 +5099,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
                   <div className="table-wrap">
                     <table className="data-table">
                       <thead>
-                        <tr><th>Material</th><th>Unit</th><th className="num">Quantity</th><th className="num">Components</th><th className="num">Rate (ETB)</th><th className="num">Amount (ETB)</th></tr>
+                        <tr><th>Material</th><th>Unit</th><th className="num">Quantity</th><th className="num">{tr("Components")}</th><th className="num">Rate (ETB)</th><th className="num">{tr("Amount (ETB)")}</th></tr>
                       </thead>
                       <tbody>
                         {summary.map((line, index) => (
@@ -5123,10 +5138,10 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
                       <Icon name="check" size={13} /> {savingRates ? 'Saving…' : 'Save rates'}
                     </button>
                     <button onClick={exportSurvey} className="btn" disabled={summary.length === 0}>
-                      <Icon name="download" size={13} /> CSV
+                      <Icon name="download" size={13} /> {tr("CSV")}
                     </button>
                   </div>
-                  <p className="helper">Blank a rate to clear it. Save rates before generating the BOM.</p>
+                  <p className="helper">{tr("Blank a rate to clear it. Save rates before generating the BOM.")}</p>
                 </div>
               )}
             </section>
@@ -5174,13 +5189,13 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
           {bom && bomLines.length > 0 && (
             <section className="panel">
               <div className="panel-head">
-                <div className="panel-head-copy"><h3>Bill of materials lines</h3><p>Current rates applied to the saved BOM.</p></div>
+                <div className="panel-head-copy"><h3>{tr("Bill of materials lines")}</h3><p>Current rates applied to the saved BOM.</p></div>
                 <span className="panel-eyebrow">{bomLines.length} lines</span>
               </div>
               <div className="panel-body flush">
                 <div className="table-wrap">
                   <table className="data-table">
-                    <thead><tr><th>Material</th><th>Unit</th><th className="num">Quantity</th><th className="num">Components</th><th className="num">Rate (ETB)</th><th className="num">Amount (ETB)</th></tr></thead>
+                    <thead><tr><th>Material</th><th>Unit</th><th className="num">Quantity</th><th className="num">{tr("Components")}</th><th className="num">Rate (ETB)</th><th className="num">{tr("Amount (ETB)")}</th></tr></thead>
                     <tbody>
                       {bomLines.map((line, index) => (
                         <tr key={index}>
@@ -5447,7 +5462,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
 
       <div className="kpi-grid">
         <div className="kpi">
-          <div className="kpi-label"><Icon name="layers" size={12} /> Category</div>
+          <div className="kpi-label"><Icon name="layers" size={12} /> {tr("Category")}</div>
           <div className="kpi-value" style={{ fontSize: isMachinery ? 18 : 24 }}>{category}</div>
           <div className="kpi-meta">{isMachinery ? 'Four plant categories' : 'Ethiopian standard library'}</div>
         </div>
@@ -5464,7 +5479,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
         <div className="kpi">
           <div className="kpi-label"><Icon name="database" size={12} /> Library</div>
           <div className="kpi-value">80<small>+</small></div>
-          <div className="kpi-meta">Across seven categories, in three languages</div>
+          <div className="kpi-meta">{tr("Across seven categories, in three languages")}</div>
         </div>
       </div>
 
@@ -5529,7 +5544,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
             {isMachinery ? (
               <div className="table-wrap">
                 <table className="data-table">
-                  <thead><tr><th>Machine</th><th>Category</th><th>Specification</th><th className="num">ETB / hour</th><th className="num">ETB / day</th><th className="num">Fuel (L/h)</th></tr></thead>
+                  <thead><tr><th>Machine</th><th>{tr("Category")}</th><th>Specification</th><th className="num">ETB / hour</th><th className="num">ETB / day</th><th className="num">Fuel (L/h)</th></tr></thead>
                   <tbody>
                     {machineryGroups.length === 0 ? (
                       <tr><td colSpan="6" className="muted" style={{ padding: 18, textAlign: 'center' }}>
@@ -5623,7 +5638,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
           <section className="panel">
             <div className="panel-head">
               <div className="panel-head-copy">
-                <h3>Add custom material</h3>
+                <h3>{tr("Add custom material")}</h3>
                 <p>{projectId ? 'Saved against the selected project.' : 'Choose a project in the top bar to enable this form.'}</p>
               </div>
               <Icon name="plus" size={14} style={{ color: 'var(--copper)' }} />
@@ -5908,7 +5923,7 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
         <>
           <div className="kpi-grid">
             <div className="kpi">
-              <div className="kpi-label"><Icon name="receipt" size={12} /> Committed</div>
+              <div className="kpi-label"><Icon name="receipt" size={12} /> {tr("Committed")}</div>
               <div className="kpi-value">{compactValue(committed)} <small>ETB</small></div>
               <div className="kpi-meta">Every logged machine-day</div>
             </div>
@@ -5947,7 +5962,7 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
                       value={form.machineCode}
                       onChange={(e) => setForm({ ...form, machineCode: e.target.value })}
                     >
-                      <option value="">Choose a machine…</option>
+                      <option value="">{tr("Choose a machine…")}</option>
                       {grouped.map(group => (
                         <optgroup key={group.category} label={group.category}>
                           {group.rows.map(machine => (
@@ -6045,8 +6060,8 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
                     <div className="table-wrap">
                       <table className="data-table">
                         <tbody>
-                          <tr><td>Allocated to equipment</td><td className="num">{money(equipmentAllocated)}</td></tr>
-                          <tr><td>Committed (machinery &amp; fuel)</td><td className="num">{money(committed)}</td></tr>
+                          <tr><td>{tr("Allocated to equipment")}</td><td className="num">{money(equipmentAllocated)}</td></tr>
+                          <tr><td>{tr("Committed (machinery &amp; fuel)")}</td><td className="num">{money(committed)}</td></tr>
                           <tr><td className="strong">Verified</td><td className="num strong">{money(verifiedCost)}</td></tr>
                           <tr><td>Remaining against the line</td><td className="num" style={{ color: equipmentRemaining < 0 ? 'var(--danger)' : undefined }}>{money(equipmentRemaining)}</td></tr>
                         </tbody>
@@ -6071,7 +6086,7 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
                   <div className="panel-head">
                     <div className="panel-head-copy">
                       <h3>Flags on the day just saved</h3>
-                      <p>An administrator has to clear these before the cost is paid.</p>
+                      <p>{tr("An administrator has to clear these before the cost is paid.")}</p>
                     </div>
                     <Icon name="alert" size={14} style={{ color: 'var(--amber)' }} />
                   </div>
@@ -6295,7 +6310,7 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
               <h3>{t('fraud.deliveryDetails')}</h3>
               <p>{t('fraud.deliveryDetailsSub')}</p>
             </div>
-            <span className="panel-eyebrow">Check</span>
+            <span className="panel-eyebrow">{tr("Check")}</span>
           </div>
           <div className="panel-body">
             <div className="form-grid">
@@ -6562,7 +6577,7 @@ function ProjectsScreen({ token, projects, projectsError, fetchProjects, setSele
             >
               <div className="portfolio-card-top">
                 <div className="project-avatar"><Icon name={index % 3 === 0 ? 'building' : index % 3 === 1 ? 'mapPin' : 'route'} size={17} /></div>
-                <span className="project-status"><span className="status-dot" style={{ width: 4, height: 4, boxShadow: 'none' }} /> Active</span>
+                <span className="project-status"><span className="status-dot" style={{ width: 4, height: 4, boxShadow: 'none' }} /> {tr("Active")}</span>
               </div>
               <h3>{project.name}</h3>
               <div className="portfolio-location"><Icon name="mapPin" size={11} /> {project.location || 'Location not set'}</div>
@@ -6721,7 +6736,7 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
           <h4>No project selected</h4>
           <p>Open the portfolio and choose a site to see its take-off, BOM, progress, risk and earthworks.</p>
           <button className="btn btn-primary btn-sm" onClick={() => setCurrentScreen('projects')}>
-            <Icon name="chevronLeft" size={12} /> Back to portfolio
+            <Icon name="chevronLeft" size={12} /> {tr("Back to portfolio")}
           </button>
         </div>
       </div>
@@ -6814,7 +6829,7 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
                 />
               </div>
               <div className="field">
-                <label htmlFor="edit-project-budget">Budget (ETB)</label>
+                <label htmlFor="edit-project-budget">{tr("Budget (ETB)")}</label>
                 <input id="edit-project-budget" className="input" type="number" min="0" step="0.01" value={form.budget} onChange={(e) => setForm({ ...form, budget: e.target.value })} />
               </div>
               <div className="field">
@@ -6828,7 +6843,7 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
             </div>
             <div className="toolbar-row" style={{ marginTop: 12 }}>
               <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
-              <button type="button" className="btn" onClick={() => setEditing(false)} disabled={saving}>Cancel</button>
+              <button type="button" className="btn" onClick={() => setEditing(false)} disabled={saving}>{tr("Cancel")}</button>
             </div>
           </form>
         </section>
@@ -6842,7 +6857,7 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
         <div className="kpi">
           <div className="kpi-label"><Icon name="database" size={12} /> Budget</div>
           <div className="kpi-value">{compactValue(budget)} <small>ETB</small></div>
-          <div className="kpi-meta">Approved envelope</div>
+          <div className="kpi-meta">{tr("Approved envelope")}</div>
         </div>
         <div className="kpi">
           <div className="kpi-label"><Icon name="activity" size={12} /> Spent</div>
@@ -6887,7 +6902,7 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
                   </div>
                   <div className="table-wrap">
                     <table className="data-table">
-                      <thead><tr><th>Material</th><th className="num">Quantity</th><th className="num">Amount (ETB)</th></tr></thead>
+                      <thead><tr><th>Material</th><th className="num">Quantity</th><th className="num">{tr("Amount (ETB)")}</th></tr></thead>
                       <tbody>
                         {topLines.map((line, index) => (
                           <tr key={index}>
@@ -6921,7 +6936,7 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
                 <div className="empty" style={{ minHeight: 130 }}>
                   <div className="empty-icon"><Icon name="receipt" /></div>
                   <h4>No BOM generated</h4>
-                  <p>Build one on Quantity Survey once the material rates are set.</p>
+                  <p>{tr("Build one on Quantity Survey once the material rates are set.")}</p>
                 </div>
               ) : (
                 <>
@@ -7090,7 +7105,7 @@ function NewProjectScreen({ token, fetchProjects, setCurrentScreen }) {
                 />
               </div>
               <div className="field">
-                <label htmlFor="project-budget">Budget (ETB)</label>
+                <label htmlFor="project-budget">{tr("Budget (ETB)")}</label>
                 <input id="project-budget" className="input" type="number" min="0" step="0.01" placeholder="0.00" value={budget} onChange={(e) => setBudget(e.target.value)} required />
               </div>
               <div className="field">
@@ -7099,7 +7114,7 @@ function NewProjectScreen({ token, fetchProjects, setCurrentScreen }) {
               </div>
               <div className="field full">
                 <label htmlFor="project-location">Location</label>
-                <input id="project-location" className="input" placeholder="City, sub-city or site name" value={location} onChange={(e) => setLocation(e.target.value)} required />
+                <input id="project-location" className="input" placeholder={tr("City, sub-city or site name")} value={location} onChange={(e) => setLocation(e.target.value)} required />
               </div>
             </div>
             <div className="form-actions">
@@ -7107,7 +7122,7 @@ function NewProjectScreen({ token, fetchProjects, setCurrentScreen }) {
                 <Icon name="plus" size={13} /> {busy ? 'Creating…' : 'Create project'}
               </button>
               <button type="button" className="btn btn-ghost" onClick={() => setCurrentScreen('projects')} disabled={busy}>
-                Cancel
+                {tr("Cancel")}
               </button>
             </div>
           </div>
@@ -7123,11 +7138,11 @@ function NewProjectScreen({ token, fetchProjects, setCurrentScreen }) {
               <div className="step-list">
                 <div className="step-item">
                   <span className="step-number">01</span>
-                  <div><strong>Import the take-off</strong><span>Components become the quantity survey and twin.</span></div>
+                  <div><strong>Import the take-off</strong><span>{tr("Components become the quantity survey and twin.")}</span></div>
                 </div>
                 <div className="step-item">
                   <span className="step-number">02</span>
-                  <div><strong>Attach the site</strong><span>Survey control points and GIS layers locate the work.</span></div>
+                  <div><strong>{tr("Attach the site")}</strong><span>Survey control points and GIS layers locate the work.</span></div>
                 </div>
                 <div className="step-item">
                   <span className="step-number">03</span>
@@ -7139,7 +7154,7 @@ function NewProjectScreen({ token, fetchProjects, setCurrentScreen }) {
 
           <section className="panel">
             <div className="panel-head">
-              <div className="panel-head-copy"><h3>Budget note</h3><p>Used for every cost comparison.</p></div>
+              <div className="panel-head-copy"><h3>{tr("Budget note")}</h3><p>Used for every cost comparison.</p></div>
               <Icon name="calculator" size={14} style={{ color: 'var(--ink-3)' }} />
             </div>
             <div className="panel-body">

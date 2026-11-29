@@ -21,7 +21,7 @@ const crypto = require('crypto');
 const multer = require('multer');
 const { PNG } = require('pngjs');
 const proj4 = require('proj4');
-const { fromFile } = require('geotiff');
+const { fromFile, writeArrayBuffer } = require('geotiff');
 const { polygonsFrom, anyPolygonContains, polygonArea, computeCutFill } = require('./cut-fill');
 const { createStorage, createLocalStorage } = require('./storage');
 
@@ -631,6 +631,235 @@ module.exports = function createTerrainModule({
   }));
 
   // -------------------------------------------------------------------------
+  // Addis Ababa baseline DEM.
+  //
+  // The city-wide Copernicus GLO-30 GeoTIFF lives once in object storage and is clipped on the
+  // server to a small window around the project. Nothing city-sized is downloaded to a browser
+  // and nothing is copied per project beyond the 600 m window that is actually used.
+  // -------------------------------------------------------------------------
+  const ADDIS_BASELINE = {
+    key: process.env.ADDIS_BASELINE_DEM_KEY || 'basemaps/terrain/addis_ababa_cop30.tif',
+    extent: [38.57, 8.835, 38.97, 9.113], // west, south, east, north
+    clipMetres: Number(process.env.ADDIS_BASELINE_CLIP_M || 600),
+    source: 'Addis Ababa baseline (Copernicus GLO-30)',
+    licence: 'Copernicus DEM GLO-30 — © ESA / Airbus, free and open',
+    attribution: 'Copernicus DEM GLO-30, 30 m, distributed by ESA'
+  };
+
+  const METRES_PER_DEGREE_LAT = 110540;
+  const METRES_PER_DEGREE_LON = 111320;
+
+  // A square window in WGS 84 degrees. Longitude is scaled at the latitude so the window is
+  // 600 m on the ground, not 600 m of longitude (those differ by ~1% at Addis Ababa).
+  function addisBaselineBounds(longitude, latitude, sizeMetres = ADDIS_BASELINE.clipMetres) {
+    const half = sizeMetres / 2;
+    const dLat = half / METRES_PER_DEGREE_LAT;
+    const dLon = half / (METRES_PER_DEGREE_LON * Math.cos((latitude * Math.PI) / 180));
+    return [longitude - dLon, latitude - dLat, longitude + dLon, latitude + dLat];
+  }
+
+  function insideAddisExtent(longitude, latitude) {
+    const [west, south, east, north] = ADDIS_BASELINE.extent;
+    return longitude >= west && longitude <= east && latitude >= south && latitude <= north;
+  }
+
+  // The active project's position comes from an explicit pair, then its survey control points.
+  async function resolveProjectPosition(projectId, body) {
+    // Number(null) is 0, so an absent coordinate has to be rejected before conversion; otherwise
+    // a project with no points would be placed at 0°N 0°E and reported as outside Ethiopia.
+    const has = value => value !== undefined && value !== null && value !== '';
+    const lon = has(body.longitude) ? Number(body.longitude) : NaN;
+    const lat = has(body.latitude) ? Number(body.latitude) : NaN;
+    if (Number.isFinite(lon) && Number.isFinite(lat)) {
+      return { longitude: lon, latitude: lat, source: 'request coordinates' };
+    }
+
+    const points = await pool.query(
+      `SELECT AVG(longitude) AS lon, AVG(latitude) AS lat
+         FROM surveying_control_points
+        WHERE project_id = $1 AND longitude IS NOT NULL AND latitude IS NOT NULL`,
+      [projectId]
+    );
+    const row = points.rows[0] || {};
+    const avgLon = row.lon === null || row.lon === undefined ? NaN : Number(row.lon);
+    const avgLat = row.lat === null || row.lat === undefined ? NaN : Number(row.lat);
+    if (Number.isFinite(avgLon) && Number.isFinite(avgLat)) {
+      return { longitude: avgLon, latitude: avgLat, source: 'survey control points' };
+    }
+
+    return null;
+  }
+
+  app.post('/api/terrain/:projectId/baseline', verifyToken, requireProjectAccess(req => req.params.projectId), asyncHandler(async (req, res) => {
+    const projectId = Number(req.projectId);
+    const position = await resolveProjectPosition(projectId, req.body || {});
+    if (!position) {
+      return res.status(422).json({
+        error: 'This project has no coordinates yet. Add a survey control point (or send latitude/longitude) and try again.'
+      });
+    }
+    if (!insideAddisExtent(position.longitude, position.latitude)) {
+      return res.status(422).json({
+        error: `The project lies outside the Addis Ababa baseline extent (38.570°–38.970° E, 8.835°–9.113° N). Upload a GeoTIFF for this site instead.`
+      });
+    }
+
+    let source;
+    try {
+      source = await storage.materialise(ADDIS_BASELINE.key);
+    } catch (err) {
+      const missing = err.notFound || err.code === 'ENOENT';
+      if (!missing) throw err;
+      return res.status(503).json({
+        error: `The Addis Ababa baseline DEM is not stored yet. Upload the Copernicus GLO-30 GeoTIFF to the bucket at ${ADDIS_BASELINE.key}, then try again.`,
+        baselineKey: ADDIS_BASELINE.key
+      });
+    }
+
+    try {
+      let tiff;
+      try {
+        tiff = await fromFile(source.path);
+      } catch (err) {
+        return res.status(422).json({ error: `The baseline GeoTIFF could not be read: ${err.message}` });
+      }
+
+      const image = await tiff.getImage();
+      const geoKeys = image.getGeoKeys() || {};
+      const epsg = Number(geoKeys.ProjectedCSTypeGeoKey) > 0
+        ? Number(geoKeys.ProjectedCSTypeGeoKey)
+        : Number(geoKeys.GeographicTypeGeoKey);
+      if (epsg !== 4326) {
+        return res.status(422).json({
+          error: `The baseline GeoTIFF declares EPSG:${Number.isFinite(epsg) ? epsg : 'unknown'}; this feature expects EPSG:4326 (WGS 84). Reproject the baseline once before storing it.`
+        });
+      }
+
+      const [west, south, east, north] = addisBaselineBounds(position.longitude, position.latitude);
+      const imageBounds = image.getBoundingBox();
+      const pixelX = Math.abs(Number(image.getFileDirectory().ModelPixelScale[0]));
+      const pixelY = Math.abs(Number(image.getFileDirectory().ModelPixelScale[1]));
+      if (!(pixelX > 0) || !(pixelY > 0)) {
+        return res.status(422).json({ error: 'The baseline GeoTIFF has no usable pixel scale.' });
+      }
+
+      if (west < imageBounds[0] || east > imageBounds[2] || south < imageBounds[1] || north > imageBounds[3]) {
+        return res.status(422).json({ error: 'The 600 m window around the project is not fully inside the baseline DEM coverage.' });
+      }
+
+      const width = image.getWidth();
+      const height = image.getHeight();
+      const col0 = Math.max(0, Math.floor((west - imageBounds[0]) / pixelX));
+      const col1 = Math.min(width, Math.ceil((east - imageBounds[0]) / pixelX));
+      const row0 = Math.max(0, Math.floor((imageBounds[3] - north) / pixelY));
+      const row1 = Math.min(height, Math.ceil((imageBounds[3] - south) / pixelY));
+      if (col1 - col0 < 2 || row1 - row0 < 2) {
+        return res.status(422).json({ error: 'The baseline raster is too coarse for a 600 m window (fewer than 2 × 2 cells).' });
+      }
+
+      const [band] = await image.readRasters({
+        window: [col0, row0, col1, row1],
+        samples: [0],
+        interleave: false,
+        resampleMethod: 'nearest'
+      });
+      const clipWidth = col1 - col0;
+      const clipHeight = row1 - row0;
+      const noDataRaw = image.getGDALNoData();
+      const noData = noDataRaw === null || noDataRaw === undefined ? null : Number(noDataRaw);
+
+      const values = new Float32Array(clipWidth * clipHeight);
+      let valid = 0;
+      let sum = 0;
+      let min = Infinity;
+      let max = -Infinity;
+      for (let i = 0; i < values.length; i += 1) {
+        const raw = Number(band[i]);
+        if (Number.isNaN(raw) || (noData !== null && raw === noData)) {
+          values[i] = Number.NaN;
+          continue;
+        }
+        values[i] = raw;
+        valid += 1;
+        sum += raw;
+        if (raw < min) min = raw;
+        if (raw > max) max = raw;
+      }
+      if (valid === 0) {
+        return res.status(422).json({ error: 'Every baseline cell in this window is NoData — the lot may be outside the DEM coverage.' });
+      }
+
+      // The clip is written back as its own GeoTIFF so every existing reader (cut & fill,
+      // benchmarks, contours) works on it unchanged; only its extent is small.
+      const clipBounds = [
+        imageBounds[0] + col0 * pixelX,
+        imageBounds[3] - row1 * pixelY,
+        imageBounds[0] + col1 * pixelX,
+        imageBounds[3] - row0 * pixelY
+      ];
+      const clipBuffer = Buffer.from(await writeArrayBuffer(values, {
+        height: clipHeight,
+        width: clipWidth,
+        ModelPixelScale: [pixelX, pixelY, 0],
+        ModelTiepoint: [0, 0, 0, clipBounds[0], clipBounds[3], 0],
+        GeographicTypeGeoKey: 4326
+      }));
+
+      const key = storage.objectKey({ projectId, category: 'terrain', filename: 'addis-ababa-baseline-600m.tif' });
+      const previewKey = `${key}.preview.f32`;
+
+      const previewWidth = Math.max(2, Math.min(LIMITS.previewMax, clipWidth));
+      const previewHeight = Math.max(2, Math.min(LIMITS.previewMax, clipHeight));
+      const grid = new Float32Array(previewWidth * previewHeight);
+      for (let y = 0; y < previewHeight; y += 1) {
+        for (let x = 0; x < previewWidth; x += 1) {
+          const sx = Math.min(clipWidth - 1, Math.round((x * (clipWidth - 1)) / Math.max(1, previewWidth - 1)));
+          const sy = Math.min(clipHeight - 1, Math.round((y * (clipHeight - 1)) / Math.max(1, previewHeight - 1)));
+          grid[y * previewWidth + x] = values[sy * clipWidth + sx];
+        }
+      }
+      const previewBuffer = Buffer.alloc(grid.length * 4);
+      for (let i = 0; i < grid.length; i += 1) previewBuffer.writeFloatLE(grid[i], i * 4);
+
+      await storage.writeBuffer(clipBuffer, key);
+      await storage.writeBuffer(previewBuffer, previewKey);
+
+      const history = [
+        { at: new Date().toISOString(), action: 'baseline_clip', baselineKey: ADDIS_BASELINE.key, windowMetres: ADDIS_BASELINE.clipMetres, centre: [position.longitude, position.latitude], resolvedFrom: position.source },
+        { at: new Date().toISOString(), action: 'processed', crs: 'EPSG:4326', dimensions: `${clipWidth}×${clipHeight}`, validCells: valid, preview: `${previewWidth}×${previewHeight}`, note: 'Clipped from the stored city-wide baseline; statistics computed on the clip only.' }
+      ];
+
+      const inserted = await pool.query(
+        `INSERT INTO terrain_surveys
+           (project_id, original_name, storage_key, preview_key, file_bytes, crs, epsg, vertical_datum,
+            width, height, pixel_size_x, pixel_size_y, bounds, band_count, data_type, no_data_value,
+            z_min, z_max, z_mean, preview_width, preview_height, status, source, licence, attribution,
+            processing_history)
+         VALUES ($1, $2, $3, $4, $5, 'EPSG:4326', 4326, $6, $7, $8, $9, $10, $11, 1, 'float 32-bit', $12,
+                 $13, $14, $15, $16, $17, 'ready', $18, $19, $20, $21)
+         RETURNING *`,
+        [
+          projectId, 'Addis Ababa baseline · 600 m', key, previewKey, clipBuffer.length,
+          req.body && req.body.verticalDatum ? String(req.body.verticalDatum).slice(0, 80) : null,
+          clipWidth, clipHeight, pixelX, pixelY, JSON.stringify(clipBounds),
+          noData, min, max, Number((sum / valid).toFixed(3)),
+          previewWidth, previewHeight, ADDIS_BASELINE.source, ADDIS_BASELINE.licence, ADDIS_BASELINE.attribution,
+          JSON.stringify(history)
+        ]
+      );
+
+      res.status(201).json({
+        success: true,
+        survey: summary(inserted.rows[0]),
+        centre: { longitude: position.longitude, latitude: position.latitude, resolvedFrom: position.source },
+        note: 'A 600 m window of the Copernicus GLO-30 baseline is attached to this project. It is a 30 m surface for context and slope screening, not a survey.'
+      });
+    } finally {
+      await source.cleanup();
+    }
+  }));
+
+  // -------------------------------------------------------------------------
   // Reads
   // -------------------------------------------------------------------------
   app.get('/api/terrain/:projectId', verifyToken, requireProjectAccess(req => req.params.projectId), asyncHandler(async (req, res) => {
@@ -1140,7 +1369,7 @@ module.exports = function createTerrainModule({
     return next(err);
   });
 
-  return { ensureTerrainSchema, storage, LIMITS };
+  return { ensureTerrainSchema, storage, LIMITS, addisBaselineBounds, ADDIS_BASELINE };
 };
 
 module.exports.createLocalVolumeStorage = createLocalVolumeStorage;

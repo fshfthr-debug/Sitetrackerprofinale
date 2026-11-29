@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Icon from './Icon';
 import Popup from './Popup';
 import { FEATURE_GUIDES, GUIDE_ORDER } from './featureGuides';
+import { tr } from '../i18n/ui';
 
 const SEEN_KEY = 'stp.feature-guides.v1';
 
@@ -122,7 +123,7 @@ export default function FeatureGuidePopup({ screen, trigger = 0, onNavigate }) {
             </label>
             <div className="guide-foot-nav">
               <button type="button" className="btn btn-sm" onClick={() => setShowIndex((value) => !value)}>
-                <Icon name="layers" size={13} /> All features
+                <Icon name="layers" size={13} /> {tr("All features")}
               </button>
               <button type="button" className="btn btn-sm" onClick={() => go(-1)} aria-label="Previous feature">
                 <Icon name="chevronLeft" size={13} />

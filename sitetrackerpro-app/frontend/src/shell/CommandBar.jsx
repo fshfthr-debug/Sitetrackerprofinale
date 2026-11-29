@@ -6,6 +6,7 @@ import Icon from '../ui/Icon';
 import LogoIcon from '../icons/logo-icon';
 import { BASEMAP_CHOICES } from '../gis/basemaps';
 import { getWorkspaceSettings, sendGisCommand, updateWorkspaceSettings } from './workspaceSettings';
+import { tr } from '../i18n/ui';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
 
@@ -393,7 +394,7 @@ export default function CommandBar({
             onClick={() => { setModulesOpen(value => !value); setMenu(null); setProfileOpen(false); setBasemapOpen(false); }}
             aria-haspopup="menu"
             aria-expanded={modulesOpen}
-            title="All modules"
+            title={tr("All modules")}
           >
             <Icon name="menu" size={15} />
           </button>
@@ -451,7 +452,7 @@ export default function CommandBar({
           )}
         </div>
 
-        <nav className="cmd-menubar" aria-label="Application menus">
+        <nav className="cmd-menubar" aria-label={tr("Application menus")}>
           {menus.map(group => (
             <div className="cmd-menu-root" key={group.label}>
               <button
@@ -493,7 +494,7 @@ export default function CommandBar({
               <div className="cmdbar-right">
         <LanguageSwitcher />
 
-        <button type="button" className="cmd-icon" onClick={onOpenCommand} title="Command palette (Ctrl+K)" aria-label="Command palette">
+        <button type="button" className="cmd-icon" onClick={onOpenCommand} title={tr("Command palette (Ctrl+K)")} aria-label={tr("Command palette")}>
           <Icon name="search" size={15} />
           <kbd>⌘K</kbd>
         </button>
@@ -503,7 +504,7 @@ export default function CommandBar({
             type="button"
             className={`cmd-icon${basemapOpen ? ' open' : ''}`}
             onClick={() => { setBasemapOpen(value => !value); setMenu(null); setProfileOpen(false); setModulesOpen(false); }}
-            title="Basemap"
+            title={tr("Basemap")}
             aria-haspopup="menu"
             aria-expanded={basemapOpen}
           >
@@ -511,7 +512,7 @@ export default function CommandBar({
           </button>
           {basemapOpen && (
             <div className="cmd-menu cmd-basemap-menu" role="menu">
-              <div className="cmd-menu-section">Basemap</div>
+              <div className="cmd-menu-section">{tr("Basemap")}</div>
               {BASEMAP_CHOICES.map(choice => (
                 <button
                   key={choice.id}
@@ -561,7 +562,7 @@ export default function CommandBar({
                 <small>{roleLabel} · {activeProject?.name || 'Portfolio'}</small>
               </div>
               <button type="button" role="menuitem" className="cmd-menu-item" onClick={() => { setProfileOpen(false); navigate('account'); }}>
-                <Icon name="key" size={14} /><span>Account &amp; security</span>
+                <Icon name="key" size={14} /><span>{tr("Account &amp; security")}</span>
               </button>
               <button type="button" role="menuitem" className="cmd-menu-item" onClick={() => { setProfileOpen(false); navigate('team'); }}>
                 <Icon name="shield" size={14} /><span>Team &amp; access</span>

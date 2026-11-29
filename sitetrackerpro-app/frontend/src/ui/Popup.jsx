@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import Icon from './Icon';
+import { tr } from '../i18n/ui';
 
 // ============================================================================
 // One pop-up shell for the whole product.
@@ -85,7 +86,7 @@ export default function Popup({
             {kicker && <div className="pop-kicker">{kicker}</div>}
             <h2>{title}</h2>
           </div>
-          <button ref={closeRef} type="button" className="icon-btn" onClick={onClose} aria-label="Close pop-up">
+          <button ref={closeRef} type="button" className="icon-btn" onClick={onClose} aria-label={tr("Close pop-up")}>
             <Icon name="x" size={16} />
           </button>
         </div>
