@@ -422,10 +422,10 @@ function AuthScreen({ setToken, sessionExpired = false, notice = '' }) {
               authenticator app, then type the code it shows.
             </p>
             <div className="field">
-              <label>Setup key for {enrollment.account}</label>
+              <label>{tr('Setup key for')} {enrollment.account}</label>
               <div style={mfaStyles.secretRow}>
                 <code style={mfaStyles.secret}>{enrollment.secret}</code>
-                <button type="button" className="btn btn-sm" onClick={() => copyText(enrollment.secret)}>Copy</button>
+                <button type="button" className="btn btn-sm" onClick={() => copyText(enrollment.secret)}>{tr('Copy')}</button>
               </div>
               <span style={mfaStyles.help}>
                 In Google Authenticator, Authy, 1Password or Microsoft Authenticator choose
@@ -450,7 +450,7 @@ function AuthScreen({ setToken, sessionExpired = false, notice = '' }) {
               </div>
               {error && <div className="auth-error" role="alert">{error}</div>}
               <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>
-                {busy ? 'Checking…' : 'Turn on two-factor'}
+                {busy ? tr('Checking…') : tr('Turn on two-factor')}
               </button>
             </form>
           </div>
@@ -855,7 +855,7 @@ function suggestPassword() {
 }
 
 function roleLabel(role) {
-  return (ROLE_CHOICES.find(choice => choice.value === role) || ROLE_CHOICES[0]).label;
+  return tr((ROLE_CHOICES.find(choice => choice.value === role) || ROLE_CHOICES[0]).label);
 }
 
 // ===================== AUDIT TRAIL =====================
@@ -1235,7 +1235,7 @@ function TeamScreen({ token }) {
       );
       const updated = response.data.user;
       setUsers(list => list.map(item => (item.id === updated.id ? { ...item, ...updated } : item)));
-      const label = (ROLE_CHOICES.find(choice => choice.value === role) || ROLE_CHOICES[0]).label;
+      const label = tr((ROLE_CHOICES.find(choice => choice.value === role) || ROLE_CHOICES[0]).label);
       setNotice(`${updated.full_name || updated.email} is now ${label}.`);
     } catch (err) {
       setError(err.response?.data?.error || 'Could not change that role. Please try again.');
@@ -1308,9 +1308,7 @@ function TeamScreen({ token }) {
           <div className="eyebrow">{tr("Workspace / access control")}</div>
           <h1 className="page-title">{tr("Team & access")}</h1>
           <p className="page-sub">
-            One role per account. Viewers read every record, analysts add and edit project data,
-            admins also delete records and assign roles. The API refuses anything the role does
-            not allow, whatever the screen offers.
+            {tr('One role per account. Viewers read every record, analysts add and edit project data, admins also delete records and assign roles. The API refuses anything the role does not allow, whatever the screen offers.')}
           </p>
         </div>
         <div className="page-actions">
@@ -1318,7 +1316,7 @@ function TeamScreen({ token }) {
             className={showAdd ? 'btn' : 'btn btn-primary'}
             onClick={() => { setShowAdd(!showAdd); setError(''); }}
           >
-            <Icon name={showAdd ? 'minus' : 'plus'} size={14} /> {showAdd ? tr('Cancel') : 'Add member'}
+            <Icon name={showAdd ? 'minus' : 'plus'} size={14} /> {showAdd ? tr('Cancel') : tr('Add member')}
           </button>
         </div>
       </div>
@@ -1356,7 +1354,7 @@ function TeamScreen({ token }) {
                     onChange={event => setDraft(item => ({ ...item, role: event.target.value }))}
                   >
                     {ROLE_CHOICES.map(choice => (
-                      <option key={choice.value} value={choice.value}>{choice.label}</option>
+                      <option key={choice.value} value={choice.value}>{tr(choice.label)}</option>
                     ))}
                   </select>
                 </div>
@@ -1470,13 +1468,13 @@ function TeamScreen({ token }) {
                     style={teamStyles.select}
                   >
                     {ROLE_CHOICES.map(choice => (
-                      <option key={choice.value} value={choice.value}>{choice.label}</option>
+                      <option key={choice.value} value={choice.value}>{tr(choice.label)}</option>
                     ))}
                   </select>
                   <span style={teamStyles.hint}>
                     {isMe
-                      ? 'Your own role cannot be changed here.'
-                      : (ROLE_CHOICES.find(choice => choice.value === user.role) || ROLE_CHOICES[0]).hint}
+                      ? tr('Your own role cannot be changed here.')
+                      : tr((ROLE_CHOICES.find(choice => choice.value === user.role) || ROLE_CHOICES[0]).hint)}
                   </span>
                 </div>
               </div>
@@ -1486,14 +1484,14 @@ function TeamScreen({ token }) {
       )}
 
       {!loading && !error && users.length === 0 && (
-        <p style={teamStyles.helper}>No accounts yet.</p>
+        <p style={teamStyles.helper}>{tr('No accounts yet.')}</p>
       )}
 
       <div style={teamStyles.legend}>
         {ROLE_CHOICES.map(choice => (
           <div key={choice.value} style={teamStyles.legendItem}>
-            <strong>{choice.label}</strong>
-            <span>{choice.hint}</span>
+            <strong>{tr(choice.label)}</strong>
+            <span>{tr(choice.hint)}</span>
           </div>
         ))}
       </div>
@@ -1658,9 +1656,9 @@ function TwoFactorPanel({ token }) {
       <div className="panel-head">
         <div className="panel-head-copy">
           <h3>{tr("Two-factor authentication")}</h3>
-          <p>{status ? (status.enabled ? 'On for this account.' : 'Off.') : 'Checking…'}</p>
+          <p>{status ? (status.enabled ? tr('On for this account.') : tr('Off.')) : tr('Checking…')}</p>
         </div>
-        <span className="panel-eyebrow">{status && status.requiredForRole ? 'Required' : 'Optional'}</span>
+        <span className="panel-eyebrow">{status && status.requiredForRole ? tr('Required') : tr('Optional')}</span>
       </div>
       <div className="panel-body">
         {problem && (
@@ -1676,20 +1674,19 @@ function TwoFactorPanel({ token }) {
 
         {status && status.enabled && (
           <p className="helper" style={{ marginTop: 0 }}>
-            {status.recoveryCodesLeft} recovery code{status.recoveryCodesLeft === 1 ? '' : 's'} left.
-            A code works once, if you lose your phone.
-            {status.requiredForRole ? ' Administrators must keep this on.' : ''}
+            {status.recoveryCodesLeft} {tr('recovery codes left. A code works once, if you lose your phone.')}
+            {status.requiredForRole ? ` ${tr('Administrators must keep this on.')}` : ''}
           </p>
         )}
 
         {codes && (
           <div style={{ marginBottom: 12 }}>
-            <div className="helper" style={{ marginTop: 0 }}>Save these now — they will not be shown again.</div>
+            <div className="helper" style={{ marginTop: 0 }}>{tr('Save these now — they will not be shown again.')}</div>
             <div style={mfaStyles.codes}>
               {codes.map(value => <code key={value} style={mfaStyles.code}>{value}</code>)}
             </div>
             <button type="button" className="btn btn-sm" onClick={() => copyText(codes.join('\n'))}>
-              Copy all codes
+              {tr('Copy all codes')}
             </button>
           </div>
         )}
@@ -1697,10 +1694,10 @@ function TwoFactorPanel({ token }) {
         {enrollment ? (
           <form onSubmit={confirm}>
             <div className="field">
-              <label>Setup key for {enrollment.account}</label>
+              <label>{tr('Setup key for')} {enrollment.account}</label>
               <div style={mfaStyles.secretRow}>
                 <code style={mfaStyles.secret}>{enrollment.secret}</code>
-                <button type="button" className="btn btn-sm" onClick={() => copyText(enrollment.secret)}>Copy</button>
+                <button type="button" className="btn btn-sm" onClick={() => copyText(enrollment.secret)}>{tr('Copy')}</button>
               </div>
               <span style={mfaStyles.help}>
                 {tr("Add it to your authenticator app as a time-based key, then type the 6-digit code here.")}
@@ -1723,7 +1720,7 @@ function TwoFactorPanel({ token }) {
             </div>
             <div className="form-actions">
               <button type="submit" className="btn btn-primary" disabled={busy}>
-                {busy ? 'Checking…' : 'Turn on two-factor'}
+                {busy ? tr('Checking…') : tr('Turn on two-factor')}
               </button>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setEnrollment(null); setProblem(''); }}>
                 {tr("Cancel")}
@@ -1734,9 +1731,9 @@ function TwoFactorPanel({ token }) {
           !codes && (!status || !status.enabled) && (
             <div className="form-actions" style={{ marginTop: 0 }}>
               <button type="button" className="btn btn-primary" onClick={start}>
-                <Icon name="shield" size={13} /> Set up two-factor
+                <Icon name="shield" size={13} /> {tr('Set up two-factor')}
               </button>
-              <span className="toolbar-note">Needs an authenticator app on your phone.</span>
+              <span className="toolbar-note">{tr('Needs an authenticator app on your phone.')}</span>
             </div>
           )
         )}
@@ -1807,10 +1804,9 @@ function AccountScreen({ token }) {
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">{tr("Account / security")}</div>
-          <h1 className="page-title">Account</h1>
+          <h1 className="page-title">{tr('Account')}</h1>
           <p className="page-sub">
-            Manage the credentials for this workspace. Password changes are verified by the server
-            before they are saved.
+            {tr('Manage the credentials for this workspace. Password changes are verified by the server before they are saved.')}
           </p>
         </div>
       </div>
@@ -1841,7 +1837,7 @@ function AccountScreen({ token }) {
                 />
               </div>
               <div className="field full">
-                <label htmlFor="new-password">New password</label>
+                <label htmlFor="new-password">{tr('New password')}</label>
                 <input
                   id="new-password"
                   className="input"
@@ -1856,7 +1852,7 @@ function AccountScreen({ token }) {
                 />
               </div>
               <div className="field full">
-                <label htmlFor="confirm-password">Repeat new password</label>
+                <label htmlFor="confirm-password">{tr('Repeat new password')}</label>
                 <input
                   id="confirm-password"
                   className="input"
@@ -1892,9 +1888,9 @@ function AccountScreen({ token }) {
 
             <div className="form-actions">
               <button type="submit" className="btn btn-primary" disabled={busy}>
-                <Icon name="key" size={13} /> {busy ? 'Saving…' : tr('Change password')}
+                <Icon name="key" size={13} /> {busy ? tr('Saving…') : tr('Change password')}
               </button>
-              <span className="toolbar-note">You stay signed in on this device.</span>
+              <span className="toolbar-note">{tr('You stay signed in on this device.')}</span>
             </div>
           </form>
         </section>
@@ -1904,8 +1900,8 @@ function AccountScreen({ token }) {
 
           <section className="panel">
             <div className="panel-head">
-              <div className="panel-head-copy"><h3>{tr("Password requirements")}</h3><p>{metChecks} of {passwordChecks.length} met.</p></div>
-              <span className="panel-eyebrow">Local check</span>
+              <div className="panel-head-copy"><h3>{tr("Password requirements")}</h3><p>{metChecks} / {passwordChecks.length} {tr('met')}</p></div>
+              <span className="panel-eyebrow">{tr('Local check')}</span>
             </div>
             <div className="panel-body">
               <div className="requirement-list">
@@ -1920,13 +1916,12 @@ function AccountScreen({ token }) {
 
           <section className="panel">
             <div className="panel-head">
-              <div className="panel-head-copy"><h3>{tr("Session")}</h3><p>How this change applies.</p></div>
+              <div className="panel-head-copy"><h3>{tr("Session")}</h3><p>{tr('How this change applies.')}</p></div>
               <Icon name="shield" size={14} style={{ color: 'var(--ink-3)' }} />
             </div>
             <div className="panel-body">
               <p className="helper" style={{ marginTop: 0 }}>
-                You stay signed in here. Other devices already signed in keep their session until it
-                expires (7 days).
+                {tr('You stay signed in here. Other devices already signed in keep their session until it expires (7 days).')}
               </p>
             </div>
           </section>
