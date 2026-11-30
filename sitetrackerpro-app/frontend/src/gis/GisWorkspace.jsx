@@ -380,11 +380,23 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
       cancelled = true;
       markersRef.current.forEach(marker => marker.remove());
       markersRef.current = [];
-      if (mapRef.current) {
-        mapRef.current.remove();
-        mapRef.current = null;
-      }
+      const map = mapRef.current;
+      mapRef.current = null;
       setMapReady(false);
+      if (!map) return;
+      // This effect is declared first, so its cleanup runs before the cleanups of every
+      // other map effect (clash zones, labels, georeferenced model). Those still hold a
+      // reference to this map and call getLayer/removeLayer on it; destroying it here
+      // left them throwing into a commit and the whole screen unmounted. Hand the other
+      // cleanups the live map first, then take it down once the commit has finished.
+      window.setTimeout(() => {
+        try {
+          map.remove();
+        } catch (error) {
+          // The style may already be gone; nothing is left to release.
+          console.warn('Map teardown:', error && error.message ? error.message : error);
+        }
+      }, 0);
     };
   }, []);
 
