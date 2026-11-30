@@ -979,3 +979,9 @@ html[data-gis-theme='light'] .gis-studio {
   .search-field { flex: 1 1 100% !important; min-width: 0 !important; }
   .search-field input { width: 100%; min-width: 0; }
 }
+
+/* The library hint runs longer than the field on a phone; an ellipsis makes the cut read as
+   deliberate rather than as text running off the edge. */
+@media (max-width: 640px) {
+  .search-field input::placeholder { text-overflow: ellipsis; }
+}

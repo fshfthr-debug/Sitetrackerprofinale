@@ -805,7 +805,14 @@ textarea:focus-visible {
 }
 
 @media (max-width: 760px) {
-  .ai-launcher-wrap { right: 12px; bottom: 78px; }
+  /* On a phone the launcher sits in the bottom corner rather than 78px up the page, where it
+     used to land on the library search box and the right edge of whatever was scrolling past.
+     The screens get matching bottom space so the last card is never left behind it. */
+  .ai-launcher-wrap {
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  .page { padding-bottom: 92px; }
   .ai-launcher-bubble { display: none; }
   .drawer.drawer--chat {
     right: 8px;
