@@ -1439,8 +1439,8 @@ function TeamScreen({ token }) {
       {loading && <p style={teamStyles.helper}>Loading accounts…</p>}
 
       {!loading && users.length > 0 && (
-        <div style={teamStyles.card}>
-          <div style={teamStyles.headRow}>
+        <div style={teamStyles.card} className="team-card">
+          <div style={teamStyles.headRow} className="team-headrow">
             <span>{tr('Account')}</span>
             <span>{tr("Projects")}</span>
             <span>{tr('Role')}</span>
@@ -1449,7 +1449,7 @@ function TeamScreen({ token }) {
             const isMe = me && me.id === user.id;
             const saving = savingId === user.id;
             return (
-              <div key={user.id} style={teamStyles.row}>
+              <div key={user.id} style={teamStyles.row} className="team-row">
                 <div style={{ minWidth: 0 }}>
                   <strong style={teamStyles.name}>
                     {user.full_name || user.email.split('@')[0]}
@@ -1458,8 +1458,8 @@ function TeamScreen({ token }) {
                   <span style={teamStyles.email}>{user.email}</span>
                   {user.company && <span style={teamStyles.email}>{user.company}</span>}
                 </div>
-                <div style={teamStyles.count}>{user.project_count}</div>
-                <div>
+                <div style={teamStyles.count} className="team-count">{user.project_count}</div>
+                <div className="team-role">
                   <select
                     aria-label={`Role for ${user.email}`}
                     value={user.role}

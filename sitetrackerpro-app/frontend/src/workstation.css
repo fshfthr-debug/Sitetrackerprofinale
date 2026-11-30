@@ -957,3 +957,25 @@ html[data-gis-theme='light'] .gis-studio {
   .cmd-project { display: none; }
   .cmd-menu-trigger { padding: 6px 8px; }
 }
+
+/* Phone widths. The three-column member grid cannot hold the role picker beside the name
+   once the window is this narrow, so each member becomes a stacked card: name and project
+   count on the first line, the role picker and its explanation across the width below.
+   The desktop menu row is dropped at the same width: its names ran underneath the search
+   and theme buttons. The modules button and the ribbon carry the same screens. */
+@media (max-width: 640px) {
+  .team-headrow { display: none !important; }
+  .team-row {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    row-gap: 9px;
+  }
+  .team-role { grid-column: 1 / -1; }
+  .cmd-menubar { display: none; }
+}
+
+/* The library search box carries a long hint in all three languages; on a phone it takes the
+   whole row rather than sitting beside the display-language chips where the hint was cut. */
+@media (max-width: 640px) {
+  .search-field { flex: 1 1 100% !important; min-width: 0 !important; }
+  .search-field input { width: 100%; min-width: 0; }
+}
