@@ -254,8 +254,10 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
   // Map clicks belong to the active drawing tool, so national coverage
   // features must not intercept them.
   const activeToolRef = useRef('select');
-  const [leftOpen, setLeftOpen] = useState(true);
-  const [inspectorOpen, setInspectorOpen] = useState(true);
+  // Both drawers start closed: the map is the work, so the layer rail and the inspector
+  // pop out on demand from their handles instead of covering the canvas all the time.
+  const [leftOpen, setLeftOpen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   const [measureMode, setMeasureMode] = useState('distance');
   const [drawMode, setDrawMode] = useState('polygon');
   const [units, setUnits] = useState('metric');

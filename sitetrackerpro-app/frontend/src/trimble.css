@@ -848,3 +848,256 @@ textarea:focus-visible {
 .cmdbar-mark.cmdbar-mark--icon {
   padding: 1px;
 }
+
+/* ==========================================================================
+   Immersive 3D and the graded workbars
+
+   The model and the map are the work, so neither screen gives a permanent
+   column away: the digital-twin rail and the BIM level / model panels leave the
+   layout and pop out over the canvas from their own handle. Both screens share
+   one graded bar palette: slate-teal glass, a mint selection with dark ink, and
+   pale secondary labels, so every option in the 3D and take-off tabs reads as
+   belonging to the same surface.
+   ========================================================================== */
+
+/* ------------------------------------------------------ digital twin stage */
+
+.twin-grid { display: block; position: relative; }
+
+.twin-stage .viewer-surface {
+  height: clamp(560px, calc(100vh - 300px), 1200px);
+}
+
+.twin-rail {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  bottom: 10px;
+  width: min(320px, calc(100% - 24px));
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgba(140, 190, 200, 0.18);
+  border-radius: 12px;
+  background: rgba(9, 26, 32, 0.94);
+  box-shadow: 0 22px 46px rgba(0, 0, 0, 0.46);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  backdrop-filter: blur(14px) saturate(1.15);
+  transform: translateX(calc(100% + 20px));
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 220ms var(--ease), opacity 160ms linear;
+}
+.twin-rail.is-open { transform: none; opacity: 1; pointer-events: auto; }
+.twin-rail > .panel { background: rgba(255, 255, 255, 0.05); border-color: rgba(147, 197, 208, 0.14); }
+
+.twin-rail-tab {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 7;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  color: var(--chrome-ink);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(9, 26, 32, 0.9);
+  border: 1px solid rgba(147, 197, 208, 0.24);
+  border-radius: 99px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+}
+.twin-rail-tab:hover { color: var(--white); background: rgba(255, 255, 255, 0.12); }
+.twin-rail-tab.is-open { color: #06231a; background: var(--copper); border-color: var(--copper); }
+
+/* Overlay chrome on the dark twin stage: dark glass, pale ink. */
+.twin-label,
+.viewer-badge {
+  color: var(--chrome-ink);
+  background: rgba(9, 26, 32, 0.84);
+  border-color: rgba(147, 197, 208, 0.22);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  backdrop-filter: blur(10px) saturate(1.15);
+}
+.twin-label .status-dot { background: var(--chrome-success); box-shadow: 0 0 6px rgba(63, 191, 143, 0.75); }
+
+@media (max-width: 900px) {
+  .twin-stage .viewer-surface { height: 62vh; min-height: 380px; }
+  .twin-rail { width: calc(100% - 20px); }
+}
+
+/* ------------------------------------------------------------ BIM viewer */
+
+.bim-stage { border-radius: var(--radius-md); }
+
+.bim-topbar {
+  background: linear-gradient(180deg, var(--surface), var(--surface-2));
+  border-bottom-color: var(--line) !important;
+}
+.bim-open {
+  color: #06231a !important;
+  background: var(--copper) !important;
+  border-color: var(--copper) !important;
+}
+.bim-open:hover { background: #5fe3a3 !important; border-color: #5fe3a3 !important; color: #06231a !important; }
+
+.bim-toolbar {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 7;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 26px rgba(18, 28, 24, 0.12);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  backdrop-filter: blur(12px) saturate(1.15);
+}
+.bim-tool {
+  height: 26px;
+  padding: 0 10px;
+  color: #33474f;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 120ms var(--ease), color 120ms var(--ease);
+}
+.bim-tool:hover { color: #12212a; background: rgba(10, 42, 64, 0.09); }
+.bim-tool.is-on { color: #06231a; background: var(--copper); border-color: var(--copper); }
+
+.bim-drawer-tab {
+  position: absolute;
+  top: 50%;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 82px;
+  padding: 0;
+  color: #33474f;
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--line-strong);
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(18, 28, 24, 0.12);
+  transform: translateY(-50%);
+}
+.bim-drawer-tab.left { left: 0; border-left: 0; border-radius: 0 8px 8px 0; }
+.bim-drawer-tab.right { right: 0; border-right: 0; border-radius: 8px 0 0 8px; }
+.bim-drawer-tab:hover { color: #12212a; background: #ffffff; }
+.bim-drawer-tab[aria-pressed='true'] { color: #06231a; background: var(--copper); border-color: var(--copper); }
+
+@media (max-width: 900px) {
+  .bim-stage { height: 66vh !important; min-height: 420px !important; }
+  .bim-drawer-tab { height: 70px; }
+}
+
+/* --------------------------------------- 3D view modes in both tabs */
+
+.viewer-modes { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.14); }
+.viewer-mode { color: var(--chrome-ink-2); }
+.viewer-mode:hover { color: var(--white); background: rgba(255, 255, 255, 0.1); }
+.viewer-mode.active { color: #06231a; background: var(--copper); box-shadow: none; }
+
+.twin-view-toggle { background: rgba(255, 255, 255, 0.92); border-color: rgba(10, 42, 64, 0.16); }
+.twin-view-toggle .viewer-mode { color: #33474f; }
+.twin-view-toggle .viewer-mode:hover { color: #12212a; background: rgba(10, 42, 64, 0.08); }
+.twin-view-toggle .viewer-mode.active { color: #06231a; background: var(--copper); }
+
+/* ------------------------------------------------- GIS workbars grading */
+
+.tool-dock,
+.gis-studio .map-subbar,
+.gis-studio .map-search,
+.gis-studio .map-badge,
+.gis-studio .map-geolocate,
+.gis-studio .map-search-results {
+  background: linear-gradient(180deg, rgba(22, 48, 56, 0.94), rgba(8, 24, 30, 0.9));
+  border-color: rgba(147, 197, 208, 0.26);
+  box-shadow: 0 14px 32px rgba(2, 10, 14, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+
+/* A closed inspector no longer reserves its column, so the search row reclaims it. */
+.gis-stage:has(.gis-inspector.collapsed) .map-top { right: 64px; }
+
+/* The rail is a drawer now, so nothing inside it may push it sideways. */
+.gis-rail.gis-glass { overflow-x: hidden; }
+.gis-rail.gis-glass .btn {
+  height: auto;
+  min-height: 30px;
+  padding: 6px 10px;
+  line-height: 1.35;
+  text-align: left;
+  justify-content: flex-start;
+  white-space: normal;
+}
+.gis-rail.gis-glass .gis-tabs { flex-wrap: wrap; overflow-x: hidden; }
+
+.tool-btn { color: var(--chrome-ink-2); }
+.tool-btn:hover { color: var(--white); background: rgba(255, 255, 255, 0.12); }
+.tool-btn.active {
+  color: #06231a;
+  background: var(--copper);
+  border-color: var(--copper);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+}
+
+.gis-studio .map-subbar { color: var(--chrome-ink-2); }
+.subbar-seg { background: rgba(255, 255, 255, 0.08); }
+.subbar-seg button { color: var(--chrome-ink-2); }
+.subbar-seg button:hover { color: var(--white); }
+.subbar-seg button.active { color: #06231a; background: var(--copper); }
+.subbar-action { color: var(--chrome-ink); background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.2); }
+.subbar-action:hover { background: rgba(255, 255, 255, 0.16); }
+.subbar-action.primary { color: #06231a; background: var(--copper); border-color: var(--copper); }
+.subbar-tool { color: var(--gold-400); }
+
+.drawer-tab {
+  background: linear-gradient(180deg, rgba(14, 34, 40, 0.94), rgba(6, 18, 23, 0.9));
+  border-color: rgba(147, 197, 208, 0.24);
+  color: var(--chrome-ink);
+}
+.drawer-tab:hover { background: rgba(255, 255, 255, 0.12); color: var(--white); }
+
+html[data-gis-theme='light'] .tool-dock,
+html[data-gis-theme='light'] .gis-studio .map-subbar,
+html[data-gis-theme='light'] .gis-studio .map-search,
+html[data-gis-theme='light'] .gis-studio .map-badge,
+html[data-gis-theme='light'] .gis-studio .map-geolocate,
+html[data-gis-theme='light'] .gis-studio .map-search-results,
+html[data-gis-theme='light'] .drawer-tab {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: var(--line-strong);
+  box-shadow: 0 10px 26px rgba(10, 42, 64, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+html[data-gis-theme='light'] .tool-btn.active,
+html[data-gis-theme='light'] .subbar-seg button.active { color: var(--white); background: var(--basalt); }
+html[data-gis-theme='light'] .subbar-action.primary { color: var(--white); background: var(--copper); }

@@ -29,10 +29,14 @@ const styles = {
   toggle: { display: 'flex', gap: '6px', marginLeft: 'auto' },
   tab: { padding: '7px 12px', borderRadius: '7px', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink-2)', fontWeight: 600, fontSize: '11px', cursor: 'pointer' },
   tabOn: { padding: '7px 12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--copper)', background: 'var(--copper)', color: '#ffffff', fontWeight: 600, fontSize: '11px', cursor: 'pointer' },
-  body: { display: 'grid', gridTemplateColumns: '232px minmax(0, 1fr) 360px', minHeight: '540px' },
-  side: { padding: '14px', borderRight: '1px solid var(--line)', overflow: 'auto', maxHeight: '620px', minWidth: 0 },
-  sideRight: { padding: '14px', borderLeft: '1px solid var(--line)', overflow: 'auto', maxHeight: '620px', minWidth: 0 },
-  stage: { position: 'relative', minWidth: 0, minHeight: '540px', background: 'var(--surface-2)' },
+  // The model is the work, so it owns the frame: the level and model panels are drawers
+  // that slide over the canvas instead of taking two permanent columns beside it.
+  body: { position: 'relative', minHeight: '560px' },
+  drawer: { position: 'absolute', top: '58px', bottom: '10px', width: '262px', zIndex: 6, padding: '14px', overflow: 'auto', minWidth: 0, borderRadius: '12px', border: '1px solid var(--line-strong)', background: 'rgba(255,255,255,0.96)', boxShadow: '0 22px 46px rgba(18,28,24,0.18)', backdropFilter: 'blur(12px)', transition: 'transform 220ms cubic-bezier(.2,.7,.3,1), opacity 160ms linear' },
+  side: { left: '10px', transform: 'translateX(calc(-100% - 18px))', opacity: 0, pointerEvents: 'none' },
+  sideRight: { right: '10px', transform: 'translateX(calc(100% + 18px))', opacity: 0, pointerEvents: 'none' },
+  drawerOpen: { transform: 'none', opacity: 1, pointerEvents: 'auto' },
+  stage: { position: 'relative', minWidth: 0, height: 'clamp(560px, calc(100vh - 330px), 1200px)', minHeight: '560px', background: 'var(--surface-2)', borderRadius: 'var(--radius-md)', overflow: 'hidden' },
   canvasHost: { position: 'absolute', inset: 0 },
   toolbar: { position: 'absolute', top: '8px', left: '8px', right: '8px', display: 'flex', gap: '5px', flexWrap: 'wrap' },
   tool: { padding: '6px 9px', fontSize: '10px', fontWeight: 600, border: '1px solid var(--line)', borderRadius: 'var(--radius-sm)', background: 'rgba(255,255,255,0.95)', color: 'var(--ink-2)', cursor: 'pointer' },
@@ -127,6 +131,8 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
   const [wireframe, setWireframe] = useState(false);
   const [ghost, setGhost] = useState(false);
   const [edges, setEdges] = useState(false);
+  const [leftOpen, setLeftOpen] = useState(false);
+  const [rightOpen, setRightOpen] = useState(false);
   // One project for the whole app: the one selected in the command bar. The take-off follows it
   // instead of asking again here.
   const activeId = activeProject?.id ?? projectId;
@@ -1019,8 +1025,8 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
   // ------------------------------------------------------------------ UI -----
   return (
     <div className="bim-viewer" style={styles.shell}>
-      <div style={styles.topBar}>
-        <label style={{ ...styles.tab, display: 'inline-block' }}>
+      <div className="bim-topbar" style={styles.topBar}>
+        <label className="bim-open" style={{ ...styles.tab, display: 'inline-block' }}>
           Open IFC / GLB / glTF
           <input
             id="bim-file"
@@ -1044,7 +1050,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
       {warning && <div style={styles.warning}>{warning}</div>}
 
       <div className="bim-body" style={styles.body}>
-        <div className="bim-side" style={styles.side}>
+        <div className="bim-side" style={{ ...styles.drawer, ...styles.side, ...(leftOpen ? styles.drawerOpen : {}) }} aria-hidden={!leftOpen}>
           <h4 style={styles.h4}>Levels</h4>
           {storeys.length === 0 ? (
             <p style={styles.hint}>Load an IFC model to see its storeys.</p>
@@ -1115,18 +1121,38 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
 
         <div className="bim-stage" style={styles.stage}>
           <div ref={hostRef} id="bim-canvas" style={styles.canvasHost} />
-          <div style={styles.toolbar}>
-            <button type="button" style={styles.tool} onClick={() => setView('iso')}>Fit</button>
-            <button type="button" style={styles.tool} onClick={() => setView('front')}>Front</button>
-            <button type="button" style={styles.tool} onClick={() => setView('side')}>Side</button>
-            <button type="button" style={styles.tool} onClick={() => setView('top')}>Top</button>
-            <button type="button" style={mode === 'select' ? styles.toolOn : styles.tool} onClick={() => setViewerMode('select')}>Select</button>
-            <button type="button" style={mode === 'measure' ? styles.toolOn : styles.tool} onClick={() => setViewerMode('measure')}>Measure</button>
-            <button type="button" style={styles.tool} onClick={clearMeasures}>Clear</button>
-            <button type="button" style={wireframe ? styles.toolOn : styles.tool} onClick={toggleWireframe}>Wireframe</button>
-            <button type="button" style={edges ? styles.toolOn : styles.tool} onClick={toggleEdges}>Edges</button>
-            <button type="button" style={ghost ? styles.toolOn : styles.tool} onClick={toggleGhost}>Ghost</button>
+          <div className="bim-toolbar">
+            <button type="button" className="bim-tool" onClick={() => setView('iso')}>Fit</button>
+            <button type="button" className="bim-tool" onClick={() => setView('front')}>Front</button>
+            <button type="button" className="bim-tool" onClick={() => setView('side')}>Side</button>
+            <button type="button" className="bim-tool" onClick={() => setView('top')}>Top</button>
+            <button type="button" className={mode === 'select' ? 'bim-tool is-on' : 'bim-tool'} onClick={() => setViewerMode('select')}>Select</button>
+            <button type="button" className={mode === 'measure' ? 'bim-tool is-on' : 'bim-tool'} onClick={() => setViewerMode('measure')}>Measure</button>
+            <button type="button" className="bim-tool" onClick={clearMeasures}>Clear</button>
+            <button type="button" className={wireframe ? 'bim-tool is-on' : 'bim-tool'} onClick={toggleWireframe}>Wireframe</button>
+            <button type="button" className={edges ? 'bim-tool is-on' : 'bim-tool'} onClick={toggleEdges}>Edges</button>
+            <button type="button" className={ghost ? 'bim-tool is-on' : 'bim-tool'} onClick={toggleGhost}>Ghost</button>
           </div>
+          <button
+            type="button"
+            className="bim-drawer-tab left"
+            onClick={() => setLeftOpen(open => !open)}
+            aria-pressed={leftOpen}
+            aria-label={leftOpen ? 'Close the levels and element filters' : 'Open the levels and element filters'}
+            title="Levels, element types and section"
+          >
+            Levels
+          </button>
+          <button
+            type="button"
+            className="bim-drawer-tab right"
+            onClick={() => setRightOpen(open => !open)}
+            aria-pressed={rightOpen}
+            aria-label={rightOpen ? 'Close the model and properties panel' : 'Open the model and properties panel'}
+            title="Model, properties and take-off"
+          >
+            Model
+          </button>
           <div style={styles.status}>
             <span id="bim-status" style={busy ? styles.chipWarn : styles.chip}>{busy ? 'Working…' : status}</span>
             {selected && (
@@ -1135,7 +1161,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
           </div>
         </div>
 
-        <div className="bim-side-right" style={styles.sideRight}>
+        <div className="bim-side-right" style={{ ...styles.drawer, ...styles.sideRight, ...(rightOpen ? styles.drawerOpen : {}) }} aria-hidden={!rightOpen}>
           <h4 style={styles.h4}>Model</h4>
           {!summary ? (
             <p style={styles.hint}>No model loaded.</p>

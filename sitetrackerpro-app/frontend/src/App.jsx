@@ -3878,6 +3878,8 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
   // quantity blocks stay available as their own view.
   const [twinView, setTwinView] = useState('model');
   const [twinModel, setTwinModel] = useState({ state: 'idle', message: '', warning: '' });
+  // The twin panels pop out over the model instead of holding a column beside it.
+  const [railOpen, setRailOpen] = useState(false);
 
   // DEM terrain layer (optional; the component blocks are unchanged).
   const [terrainSurveys, setTerrainSurveys] = useState([]);
@@ -4653,6 +4655,15 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                         : (twinModel.message || 'Loading the building model…')
                     : `${components.length} blocks · ${phases.length} phase${phases.length === 1 ? '' : 's'}${terrain && terrainVisible ? ' · DEM terrain' : ''} · drag to rotate, scroll to zoom`}
                 </div>
+                <button
+                  type="button"
+                  className={`twin-rail-tab${railOpen ? ' is-open' : ''}`}
+                  onClick={() => setRailOpen(open => !open)}
+                  aria-expanded={railOpen}
+                  aria-controls="twin-rail-panels"
+                >
+                  {railOpen ? 'Hide twin panels' : 'Twin panels'}
+                </button>
                 {showModel && twinModel.state === 'converting' && (
                   <div className="twin-model-note is-warning"><Icon name="refresh" size={12} /> {twinModel.message}</div>
                 )}
@@ -4667,7 +4678,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                 )}
               </div>
 
-              <aside className="twin-rail">
+              <aside id="twin-rail-panels" className={`twin-rail${railOpen ? ' is-open' : ''}`} aria-hidden={!railOpen}>
                 <section className="panel health-card">
                   <div className="panel-head" style={{ padding: '0 0 12px', border: 0 }}>
                     <div className="panel-head-copy">
