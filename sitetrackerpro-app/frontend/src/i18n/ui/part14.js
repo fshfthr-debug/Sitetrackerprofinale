@@ -9,6 +9,8 @@ export default [
   ['Adds and edits project data, runs analysis and imports.', 'የፕሮጀክት ውሂብ ይጨምራልና ያርትዓል፣ ትንተና ያካሂዳል፣ ያስገባልም።', 'Daataa pirojektii dabalu fi gulaala, xiinxala fi galchuu raawwata.'],
   ['Admin', 'አስተዳዳሪ', 'Bulchaa'],
   ['Also deletes records and manages team access.', 'መዝገቦችንም ይሰርዛል፣ የቡድን መዳረሻንም ያስተዳድራል።', 'Galmees haqa, hayyama garees bulcha.'],
+  ['Role', 'ሚና', 'Gahee'],
+  ['What can I help you with?', 'በምን ልርዳዎት?', "Maal si gargaaruu danda'a?"],
   ['Your own role cannot be changed here.', 'የራስዎን ሚና እዚህ መቀየር አይቻልም።', "Gaheen kee asitti jijjiiramuu hin danda'u."],
   ['Account', 'መለያ', 'Herrega'],
   ['Manage the credentials for this workspace. Password changes are verified by the server before they are saved.', 'የዚህን የሥራ ቦታ መረጃዎች ያስተዳድሩ። የይለፍ ቃል ለውጦች ከመቀመጣቸው በፊት በሰርቨሩ ይረጋገጣሉ።', "Raawwii iddoo hojii kanaa bulchi. Jijjiiramni jecha darbii osoo hin kuufamin dura sarvariin mirkanaa'a."],

@@ -393,7 +393,7 @@ function IntelligenceDock({ open, onClose, token, projects, activeProject, onNav
           <div className="ai-greeting">
             <span className="ai-greeting-avatar"><Icon name="sparkles" size={15} /></span>
             <div className="ai-greeting-copy">
-              <strong>What can I help you with?</strong>
+              <strong>{tr('What can I help you with?')}</strong>
               <p>{tr("Ask about progress, quantities, risk, a take-off or the records behind them.")}</p>
             </div>
           </div>
@@ -657,7 +657,7 @@ export default function AppShell({
 
       {!aiOpen && (
         <div className="ai-launcher-wrap">
-          <div className="ai-launcher-bubble" role="status">What can I help you with?</div>
+          <div className="ai-launcher-bubble" role="status">{tr('What can I help you with?')}</div>
           <button
             type="button"
             className="ai-launcher"

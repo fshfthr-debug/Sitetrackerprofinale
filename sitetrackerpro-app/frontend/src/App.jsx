@@ -1441,9 +1441,9 @@ function TeamScreen({ token }) {
       {!loading && users.length > 0 && (
         <div style={teamStyles.card}>
           <div style={teamStyles.headRow}>
-            <span>Account</span>
+            <span>{tr('Account')}</span>
             <span>{tr("Projects")}</span>
-            <span>Role</span>
+            <span>{tr('Role')}</span>
           </div>
           {users.map(user => {
             const isMe = me && me.id === user.id;
