@@ -101,9 +101,9 @@ export default function FeatureGuidePopup({ screen, trigger = 0, onNavigate }) {
   };
 
   const markers = [
-    { id: 'guide', label: 'Why this screen' },
-    { id: 'steps', label: 'How to use it' },
-    { id: 'tips', label: 'Watch out for' }
+    { id: 'guide', label: tr('Why this screen') },
+    { id: 'steps', label: tr('How to use it') },
+    { id: 'tips', label: tr('Watch out for') }
   ];
 
   return (
@@ -111,27 +111,27 @@ export default function FeatureGuidePopup({ screen, trigger = 0, onNavigate }) {
       <Popup
         open={open}
         onClose={close}
-        kicker={`Feature guide ${index + 1} of ${guideCount}`}
-        title={current.title}
+        kicker={`${tr('Feature guide')} ${index + 1}/${guideCount}`}
+        title={tr(current.title)}
         icon={current.icon || 'panel'}
         size="lg"
         footer={
           <div className="guide-foot">
             <label className="guide-auto">
               <input type="checkbox" checked={auto} onChange={toggleAuto} />
-              <span>Open automatically on first visit</span>
+              <span>{tr('Open automatically on first visit')}</span>
             </label>
             <div className="guide-foot-nav">
               <button type="button" className="btn btn-sm" onClick={() => setShowIndex((value) => !value)}>
                 <Icon name="layers" size={13} /> {tr("All features")}
               </button>
-              <button type="button" className="btn btn-sm" onClick={() => go(-1)} aria-label="Previous feature">
+              <button type="button" className="btn btn-sm" onClick={() => go(-1)} aria-label={tr('Previous feature')}>
                 <Icon name="chevronLeft" size={13} />
               </button>
-              <button type="button" className="btn btn-sm" onClick={() => go(1)} aria-label="Next feature">
-                Next <Icon name="chevronRight" size={13} />
+              <button type="button" className="btn btn-sm" onClick={() => go(1)} aria-label={tr('Next feature')}>
+                {tr('Next')} <Icon name="chevronRight" size={13} />
               </button>
-              <button type="button" className="btn btn-primary btn-sm" onClick={close}>Got it</button>
+              <button type="button" className="btn btn-primary btn-sm" onClick={close}>{tr('Got it')}</button>
             </div>
           </div>
         }
@@ -147,16 +147,16 @@ export default function FeatureGuidePopup({ screen, trigger = 0, onNavigate }) {
               >
                 <Icon name={FEATURE_GUIDES[id].icon || 'panel'} size={14} />
                 <span>
-                  <strong>{FEATURE_GUIDES[id].title}</strong>
-                  <small>{FEATURE_GUIDES[id].kicker}</small>
+                  <strong>{tr(FEATURE_GUIDES[id].title)}</strong>
+                  <small>{tr(FEATURE_GUIDES[id].kicker)}</small>
                 </span>
-                {id === screen && <span className="guide-here">here</span>}
+                {id === screen && <span className="guide-here">{tr('here')}</span>}
               </button>
             ))}
           </div>
         ) : (
           <>
-            <p className="guide-summary">{current.summary}</p>
+            <p className="guide-summary">{tr(current.summary)}</p>
 
             <div className="guide-markers" aria-hidden="true">
               {markers.map(marker => <span key={marker.id}>{marker.label}</span>)}
@@ -167,8 +167,8 @@ export default function FeatureGuidePopup({ screen, trigger = 0, onNavigate }) {
                 <li key={step.title}>
                   <span className="guide-step-num">{position + 1}</span>
                   <div>
-                    <strong>{step.title}</strong>
-                    <p>{step.body}</p>
+                    <strong>{tr(step.title)}</strong>
+                    <p>{tr(step.body)}</p>
                   </div>
                 </li>
               ))}
@@ -176,22 +176,22 @@ export default function FeatureGuidePopup({ screen, trigger = 0, onNavigate }) {
 
             {current.tips?.length > 0 && (
               <div className="guide-tips">
-                <div className="guide-tips-label"><Icon name="alert" size={12} /> Watch out for</div>
+                <div className="guide-tips-label"><Icon name="alert" size={12} /> {tr('Watch out for')}</div>
                 <ul>
-                  {current.tips.map(tip => <li key={tip}>{tip}</li>)}
+                  {current.tips.map(tip => <li key={tip}>{tr(tip)}</li>)}
                 </ul>
               </div>
             )}
 
             {current.related?.length > 0 && (
               <div className="guide-related">
-                <span>Related features</span>
+                <span>{tr('Related features')}</span>
                 <div>
                   {current.related.map(id => (
                     FEATURE_GUIDES[id] ? (
                       <button key={id} type="button" onClick={() => openRelated(id)}>
                         <Icon name={FEATURE_GUIDES[id].icon || 'panel'} size={12} />
-                        {FEATURE_GUIDES[id].title.split(' — ')[0]}
+                        {tr(FEATURE_GUIDES[id].title).split(' — ')[0]}
                       </button>
                     ) : null
                   ))}
@@ -205,13 +205,13 @@ export default function FeatureGuidePopup({ screen, trigger = 0, onNavigate }) {
                 className="guide-goto"
                 onClick={() => { onNavigate(currentId); close(); }}
               >
-                Open this feature <Icon name="arrowRight" size={13} />
+                {tr('Open this feature')} <Icon name="arrowRight" size={13} />
               </button>
             )}
 
             <p className="guide-note">
-              Guides explain the screen; the server still enforces roles and validates every record.
-              Press <kbd>?</kbd> at any time to reopen this guide.
+              {tr('Guides explain the screen; the server still enforces roles and validates every record. Press')}{' '}
+              <kbd>?</kbd> {tr('at any time to reopen this guide.')}
             </p>
           </>
         )}

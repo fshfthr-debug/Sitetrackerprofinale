@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { tr } from '../i18n/ui';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import Icon from '../ui/Icon';
@@ -168,7 +169,7 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
 
         {result && (
           <div className="cutfill-result">
-            <div className="balance-bar" title="Cut = red, fill = blue">
+            <div className="balance-bar" title={tr("Cut = red, fill = blue")}>
               <span className="balance-cut" style={{ width: `${cutPct}%` }} />
               <span className="balance-fill" style={{ width: `${100 - cutPct}%` }} />
             </div>

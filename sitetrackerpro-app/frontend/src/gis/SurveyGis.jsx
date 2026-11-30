@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { tr } from '../i18n/ui';
 import axios from 'axios';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
@@ -93,7 +94,7 @@ export default function SurveyGis({
   return (
     <div style={{ marginTop: '12px' }}>
       <div style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: '8px', padding: '14px' }}>
-        <h3 style={{ marginTop: 0 }}>Survey GIS</h3>
+        <h3 style={{ marginTop: 0 }}>{tr("Survey GIS")}</h3>
         <p style={{ ...styles.helper, marginTop: 0 }}>
           Control points are stored as longitude/latitude and elevations exactly as recorded.
           A benchmark is a point with a known elevation used to check the DEM.
@@ -152,13 +153,13 @@ export default function SurveyGis({
       </div>
 
       <div style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: '8px', padding: '14px', marginTop: '12px' }}>
-        <h3 style={{ marginTop: 0 }}>DEM vs benchmarks</h3>
+        <h3 style={{ marginTop: 0 }}>{tr("DEM vs benchmarks")}</h3>
         <p style={{ ...styles.helper, marginTop: 0 }}>
           Samples the DEM at each control point and reports the difference. It never shifts or
           corrects either dataset.
         </p>
         {readyTerrains.length === 0 ? (
-          <p style={styles.helper}>No processed DEM for this project. Upload one in the 3D viewer's terrain card.</p>
+          <p style={styles.helper}>{tr("No processed DEM for this project. Upload one in the 3D viewer's terrain card.")}</p>
         ) : (
           <>
             <div style={{ display: 'flex', gap: '6px' }}>

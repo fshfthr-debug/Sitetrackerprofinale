@@ -1,4 +1,5 @@
 import React from 'react';
+import { tr } from '../i18n/ui';
 
 const PAPER_ASPECTS = { A4: 297 / 210, A3: 420 / 297, Letter: 11 / 8.5 };
 
@@ -96,12 +97,12 @@ export default function MapPrintLayout({ snapshot, settings, setSettings, onClos
         <div style={{ background: '#f4f7fa', borderRadius: '10px', padding: '16px', marginBottom: '12px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', alignItems: 'center' }}>
             <div>
-              <h3 style={{ margin: 0 }}>Print layout</h3>
+              <h3 style={{ margin: 0 }}>{tr("Print layout")}</h3>
               <p style={{ margin: '4px 0 0', color: '#5b6773', fontSize: '13px' }}>
                 Captures the current map view. The scale bar is calculated from that view.
               </p>
             </div>
-            <button onClick={onClose} style={{ padding: '8px 12px', border: '1px solid #ccd6df', background: 'white', borderRadius: '5px', cursor: 'pointer' }}>Close</button>
+            <button onClick={onClose} style={{ padding: '8px 12px', border: '1px solid #ccd6df', background: 'white', borderRadius: '5px', cursor: 'pointer' }}>{tr("Close")}</button>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', marginTop: '12px' }}>

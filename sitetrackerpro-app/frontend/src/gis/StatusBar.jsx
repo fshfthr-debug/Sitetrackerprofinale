@@ -57,7 +57,7 @@ export default function StatusBar({ cursor, zoom, elevation, workingCrs, layers 
         {easting ? easting.y.toFixed(2) : '—'}
       </span>
       <span className="tel-item">
-        <span className="tel-key">ELEV</span>
+        <span className="tel-key">{tr("ELEV")}</span>
         {Number.isFinite(elevation) ? `${elevation.toFixed(1)} m` : '—'}
       </span>
       <span className="tel-item">
@@ -80,8 +80,8 @@ export default function StatusBar({ cursor, zoom, elevation, workingCrs, layers 
         <span className="tel-key">{tr("BASE")}</span>
         {basemap || 'Esri raster'}
       </span>
-      <span className="tel-item tel-theme">{theme === 'light' ? 'Light GIS' : 'Dark GIS'}</span>
-      <span className="tel-badge" title="Working coordinate reference system">{workingCrs || 'EPSG:4326'}</span>
+      <span className="tel-item tel-theme">{theme === 'light' ? 'Light GIS' : tr('Dark GIS')}</span>
+      <span className="tel-badge" title={tr("Working coordinate reference system")}>{workingCrs || tr('EPSG:4326')}</span>
     </footer>
   );
 }

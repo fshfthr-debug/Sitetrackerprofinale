@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { tr } from '../i18n/ui';
 import axios from 'axios';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
@@ -193,7 +194,7 @@ export default function OsmExplorer({
 
   return (
     <div style={{ marginTop: '12px', background: '#fff', border: '1px solid #e3e9ef', borderRadius: '8px', padding: '14px' }}>
-      <h3 style={{ marginTop: 0 }}>OSM Data Explorer</h3>
+      <h3 style={{ marginTop: 0 }}>{tr("OSM Data Explorer")}</h3>
       <p style={{ ...styles.helper, marginTop: 0 }}>
         Preview OpenStreetMap features for an area, then save them as a project dataset or keep
         the query for later. OSM is contextual: it is not a survey measurement.

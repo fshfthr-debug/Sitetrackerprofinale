@@ -1,4 +1,5 @@
 import React from 'react';
+import { tr } from '../i18n/ui';
 import Icon from '../ui/Icon';
 import { ETHIOPIA_REGIONS } from './ethiopia';
 
@@ -32,7 +33,7 @@ export default function EthiopiaCoveragePanel({
     <section className="eth-panel" aria-label="Ethiopia coverage">
       <div className="eth-head">
         <div>
-          <h4>Ethiopia coverage</h4>
+          <h4>{tr("Ethiopia coverage")}</h4>
           <p>National regions, place search and where the portfolio sits.</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Close Ethiopia coverage">

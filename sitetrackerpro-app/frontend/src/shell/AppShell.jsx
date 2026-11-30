@@ -179,7 +179,7 @@ function CommandPalette({ open, onClose, currentScreen, projects, onNavigate, on
                     <span className="command-item-title">{item.label}</span>
                     <span className="command-item-sub">{item.section}</span>
                   </span>
-                  {currentScreen === item.id && <span className="project-status neutral">Current</span>}
+                  {currentScreen === item.id && <span className="project-status neutral">{tr("Current")}</span>}
                 </button>
               ))}
             </>
@@ -187,13 +187,13 @@ function CommandPalette({ open, onClose, currentScreen, projects, onNavigate, on
 
           {projectResults.length > 0 && (
             <>
-              <div className="command-section">Projects</div>
+              <div className="command-section">{tr("Projects")}</div>
               {projectResults.slice(0, 6).map(project => (
                 <button key={project.id} className="command-item" onClick={() => onSelectProject(project)}>
                   <Icon name="building" size={15} />
                   <span className="command-item-copy">
                     <span className="command-item-title">{project.name}</span>
-                    <span className="command-item-sub">{project.location || 'No location'} · ETB {compactMoney(project.budget)}</span>
+                    <span className="command-item-sub">{project.location || tr('No location')} · ETB {compactMoney(project.budget)}</span>
                   </span>
                 </button>
               ))}
@@ -213,7 +213,7 @@ function CommandPalette({ open, onClose, currentScreen, projects, onNavigate, on
               <button className="command-item" onClick={() => onNavigate('new-project')}>
                 <Icon name="plus" size={15} />
                 <span className="command-item-copy">
-                  <span className="command-item-title">Create a project</span>
+                  <span className="command-item-title">{tr("Create a project")}</span>
                   <span className="command-item-sub">Set budget, location and delivery window</span>
                 </span>
               </button>
@@ -223,7 +223,7 @@ function CommandPalette({ open, onClose, currentScreen, projects, onNavigate, on
           {navResults.length === 0 && projectResults.length === 0 && (
             <div className="empty" style={{ margin: 8 }}>
               <div className="empty-icon"><Icon name="search" /></div>
-              <h4>Nothing matched</h4>
+              <h4>{tr("Nothing matched")}</h4>
               <p>Try a module name, a project name or a location.</p>
             </div>
           )}
@@ -663,7 +663,7 @@ export default function AppShell({
             className="ai-launcher"
             onClick={() => setAiOpen(true)}
             aria-label="Open Site AI chat"
-            title="Site AI (Ctrl+J)"
+            title={tr("Site AI (Ctrl+J)")}
           >
             <Icon name="sparkles" size={22} />
           </button>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { tr } from '../i18n/ui';
 import Icon from '../ui/Icon';
 
 // Primary map tools. Shortcuts are single keys, advertised in the tooltip and the sub-toolbar.
@@ -8,9 +9,9 @@ export const MAP_TOOLS = [
   { id: 'select', group: 'navigate', label: 'Select / Inspect', icon: 'cursor', key: 'V', hint: 'Click a feature to inspect it' },
   { id: 'pan', group: 'navigate', label: 'Pan', icon: 'pan', key: 'H', hint: 'Drag to pan the map' },
   { id: 'measure', group: 'measure', label: 'Measure Distance / Area', icon: 'ruler', key: 'M', hint: 'Click to add points, double-click to finish' },
-  { id: 'draw', group: 'measure', label: 'Draw Polygon / Point', icon: 'pen', key: 'D', hint: 'Click vertices, double-click to close the polygon' },
+  { id: 'draw', group: 'measure', label: tr('Draw Polygon / Point'), icon: 'pen', key: 'D', hint: 'Click vertices, double-click to close the polygon' },
   { id: 'cut-fill', group: 'earthworks', label: 'Cut / Fill Volume', icon: 'cutfill', key: 'C', hint: 'Draw a polygon and compute volumes against a DEM' },
-  { id: 'clash', group: 'earthworks', label: 'Clash Check', icon: 'clash', key: 'K', hint: 'Check clearance between layers or slope hazards' },
+  { id: 'clash', group: 'earthworks', label: tr('Clash Check'), icon: 'clash', key: 'K', hint: 'Check clearance between layers or slope hazards' },
   { id: 'georef', group: 'georeference', label: 'Georeference', icon: 'georef', key: 'G', hint: 'Fit a raster or drawing to survey control' }
 ];
 
@@ -43,8 +44,8 @@ export function ToolDock({ activeTool, onTool, collapsed = false }) {
 }
 
 const MEASURE_MODES = [
-  { id: 'distance', label: 'Distance' },
-  { id: 'area', label: 'Area' }
+  { id: 'distance', label: tr('Distance') },
+  { id: 'area', label: tr('Area') }
 ];
 
 const DRAW_MODES = [
@@ -139,7 +140,7 @@ export function ContextToolbar({
         <button type="button" className="subbar-action" onClick={onClear}>Clear</button>
       )}
       {canFinish && onFinish && (
-        <button type="button" className="subbar-action primary" onClick={onFinish}>Finish</button>
+        <button type="button" className="subbar-action primary" onClick={onFinish}>{tr("Finish")}</button>
       )}
       <span className="subbar-hint">{tool.hint}</span>
     </div>

@@ -251,25 +251,25 @@ export default function CommandBar({
           icon: 'upload',
           submenu: [
             { label: 'Import GeoJSON / CSV / DXF', icon: 'upload', run: () => goGis('panel:import') },
-            { label: 'Export active layer (GeoJSON)', icon: 'download', run: () => goGis('export:geojson') },
-            { label: 'Export attribute table (CSV)', icon: 'download', run: () => goGis('export:csv') },
-            { label: 'BIM / IFC import', icon: 'cube', run: () => navigate('bim-import') }
+            { label: tr('Export active layer (GeoJSON)'), icon: 'download', run: () => goGis('export:geojson') },
+            { label: tr('Export attribute table (CSV)'), icon: 'download', run: () => goGis('export:csv') },
+            { label: tr('BIM / IFC import'), icon: 'cube', run: () => navigate('bim-import') }
           ]
         },
-        { label: 'Print layout', icon: 'print', hint: 'P', run: () => goGis('map:print') },
+        { label: tr('Print layout'), icon: 'print', hint: 'P', run: () => goGis('map:print') },
         { divider: true },
-        { label: 'Account & security', icon: 'key', run: () => navigate('account') },
-        { label: 'Team & access', icon: 'shield', run: () => navigate('team') }
+        { label: tr('Account & security'), icon: 'key', run: () => navigate('account') },
+        { label: tr('Team & access'), icon: 'shield', run: () => navigate('team') }
       ]
     },
     {
       label: 'Layers',
       items: [
         { label: 'Toggle layer & asset tree', icon: 'layers', hint: 'L', run: () => goGis('panel:layers') },
-        { label: 'Attribute table', icon: 'table', run: () => goGis('panel:table') },
-        { label: 'Ethiopia coverage', icon: 'globe', run: () => goGis('panel:ethiopia') },
+        { label: tr('Attribute table'), icon: 'table', run: () => goGis('panel:table') },
+        { label: tr('Ethiopia coverage'), icon: 'globe', run: () => goGis('panel:ethiopia') },
         { label: 'Survey control points', icon: 'compass', run: () => navigate('surveying') },
-        { label: 'Georeferencing', icon: 'georef', run: () => goGis('panel:georef') }
+        { label: tr('Georeferencing'), icon: 'georef', run: () => goGis('panel:georef') }
       ]
     },
     {
@@ -277,10 +277,10 @@ export default function CommandBar({
       items: [
         { label: 'Measure distance', icon: 'ruler', hint: 'M', run: () => goGis('tool:measure-distance') },
         { label: 'Measure area', icon: 'ruler', run: () => goGis('tool:measure-area') },
-        { label: 'Buffer / clip / intersect', icon: 'buffer', run: () => goGis('panel:analysis') },
+        { label: tr('Buffer / clip / intersect'), icon: 'buffer', run: () => goGis('panel:analysis') },
         { divider: true },
-        { label: 'Cut & fill volumes', icon: 'cutfill', hint: 'C', run: () => goGis('tool:cut-fill') },
-        { label: 'Clash & encroachment', icon: 'clash', hint: 'K', run: () => goGis('tool:clash') },
+        { label: tr('Cut & fill volumes'), icon: 'cutfill', hint: 'C', run: () => goGis('tool:cut-fill') },
+        { label: tr('Clash & encroachment'), icon: 'clash', hint: 'K', run: () => goGis('tool:clash') },
         { label: 'Slope hazards', icon: 'slope', run: () => goGis('tool:clash-slope') }
       ]
     },
@@ -300,7 +300,7 @@ export default function CommandBar({
         { divider: true },
         { label: 'Toggle left panel', icon: 'panel', run: () => goGis('panel:layers') },
         { label: 'Toggle inspector', icon: 'panel', run: () => goGis('panel:inspector') },
-        { label: 'Fit project extent', icon: 'maximize', hint: 'F', run: () => goGis('map:fit') }
+        { label: tr('Fit project extent'), icon: 'maximize', hint: 'F', run: () => goGis('map:fit') }
       ]
     },
     {
@@ -309,28 +309,28 @@ export default function CommandBar({
         { label: 'Import BIM / IFC model', icon: 'cube', run: () => navigate('bim-import') },
         { label: 'Open digital twin', icon: 'cube', run: () => navigate('3d-viewer') },
         { divider: true },
-        { label: 'Export layer to DXF', icon: 'download', hint: '⌘D', run: () => goGis('export:dxf') },
-        { label: 'Export layer to KML', icon: 'globe', run: () => goGis('export:kml') },
-        { label: 'Export layer to Shapefile', icon: 'layers', run: () => goGis('export:shp') },
+        { label: tr('Export layer to DXF'), icon: 'download', hint: '⌘D', run: () => goGis('export:dxf') },
+        { label: tr('Export layer to KML'), icon: 'globe', run: () => goGis('export:kml') },
+        { label: tr('Export layer to Shapefile'), icon: 'layers', run: () => goGis('export:shp') },
         { label: 'Import DXF / KML / Shapefile', icon: 'upload', run: () => goGis('panel:import') }
       ]
     },
     {
       label: 'Reports',
       items: [
-        { label: 'Progress & budget', icon: 'chart', run: () => navigate('project-dashboard') },
-        { label: 'Quantity survey', icon: 'clipboard', run: () => navigate('quantity-survey') },
-        { label: 'Risk & fraud', icon: 'shield', run: () => navigate('fraud') },
-        { label: 'Print layout', icon: 'file', hint: 'P', run: () => goGis('map:print') }
+        { label: tr('Progress & budget'), icon: 'chart', run: () => navigate('project-dashboard') },
+        { label: tr('Quantity survey'), icon: 'clipboard', run: () => navigate('quantity-survey') },
+        { label: tr('Risk & fraud'), icon: 'shield', run: () => navigate('fraud') },
+        { label: tr('Print layout'), icon: 'file', hint: 'P', run: () => goGis('map:print') }
       ]
     },
     {
       label: 'Team',
       items: [
-        { label: 'Team & access', icon: 'shield', run: () => navigate('team') },
-        { label: 'Account & security', icon: 'key', run: () => navigate('account') },
+        { label: tr('Team & access'), icon: 'shield', run: () => navigate('team') },
+        { label: tr('Account & security'), icon: 'key', run: () => navigate('account') },
         { divider: true },
-        { label: 'Feature guide', icon: 'help', hint: '?', run: () => onOpenGuide?.() },
+        { label: tr('Feature guide'), icon: 'help', hint: '?', run: () => onOpenGuide?.() },
         { label: 'Site AI', icon: 'sparkles', hint: '⌘J', run: () => onOpenAI?.() }
       ]
     }
@@ -344,15 +344,15 @@ export default function CommandBar({
   const ribbonActions = {
     overview: [
       { label: 'New project', icon: 'plus', run: () => navigate('new-project') },
-      { label: 'Projects', icon: 'projects', run: () => navigate('projects') },
+      { label: tr('Projects'), icon: 'projects', run: () => navigate('projects') },
       { label: 'Progress', icon: 'chart', run: () => navigate('project-dashboard') }
     ],
     map: [
       { label: 'Fit', icon: 'maximize', run: () => goGis('map:fit') },
-      { label: 'Layers', icon: 'layers', run: () => goGis('panel:layers') },
-      { label: 'Inspector', icon: 'panel', run: () => goGis('panel:inspector') },
+      { label: tr('Layers'), icon: 'layers', run: () => goGis('panel:layers') },
+      { label: tr('Inspector'), icon: 'panel', run: () => goGis('panel:inspector') },
       { label: 'Import', icon: 'upload', run: () => goGis('panel:import') },
-      { label: 'Export DXF', icon: 'download', run: () => goGis('export:dxf') },
+      { label: tr('Export DXF'), icon: 'download', run: () => goGis('export:dxf') },
       { label: 'Print', icon: 'file', run: () => goGis('map:print') }
     ],
     bim: [
@@ -362,19 +362,19 @@ export default function CommandBar({
     ],
     terrain: [
       { label: 'Cut & fill', icon: 'mountain', run: () => goGis('tool:cut-fill') },
-      { label: 'Clash check', icon: 'alert', run: () => goGis('tool:clash') },
+      { label: tr('Clash check'), icon: 'alert', run: () => goGis('tool:clash') },
       { label: 'Slope hazards', icon: 'activity', run: () => goGis('tool:clash-slope') },
-      { label: 'Export DXF', icon: 'download', run: () => goGis('export:dxf') }
+      { label: tr('Export DXF'), icon: 'download', run: () => goGis('export:dxf') }
     ],
     cost: [
-      { label: 'Quantity survey', icon: 'clipboard', run: () => navigate('quantity-survey') },
+      { label: tr('Quantity survey'), icon: 'clipboard', run: () => navigate('quantity-survey') },
       { label: 'Materials', icon: 'box', run: () => navigate('materials') },
-      { label: 'Export DXF', icon: 'download', run: () => goGis('export:dxf') }
+      { label: tr('Export DXF'), icon: 'download', run: () => goGis('export:dxf') }
     ],
     payment: [
       { label: 'Progress report', icon: 'chart', run: () => navigate('project-dashboard') },
       { label: 'Risk register', icon: 'shield', run: () => navigate('fraud') },
-      { label: 'Audit trail', icon: 'receipt', run: () => navigate('audit') }
+      { label: tr('Audit trail'), icon: 'receipt', run: () => navigate('audit') }
     ]
   }[activeTab] || [];
 
@@ -414,7 +414,7 @@ export default function CommandBar({
                     >
                       <Icon name={item.icon} size={14} />
                       <span>{item.label}</span>
-                      {currentScreen === item.id && <span className="cmd-menu-current">Current</span>}
+                      {currentScreen === item.id && <span className="cmd-menu-current">{tr("Current")}</span>}
                     </button>
                   ))}
                 </React.Fragment>
@@ -432,7 +432,7 @@ export default function CommandBar({
               type="button"
               className="cmd-project-empty"
               onClick={() => navigate('new-project')}
-              title="There are no projects yet. Create one to open the workspaces."
+              title={tr("There are no projects yet. Create one to open the workspaces.")}
             >
               <Icon name="plus" size={11} />
               <span className="cmd-project-empty-label">No projects yet — create one</span>
@@ -540,7 +540,7 @@ export default function CommandBar({
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={15} />
         </button>
 
-        <span className={`cmd-role role-${role || 'member'}`} title="Your access level">
+        <span className={`cmd-role role-${role || 'member'}`} title={tr("Your access level")}>
           {roleLabel}
         </span>
 
@@ -551,7 +551,7 @@ export default function CommandBar({
             onClick={() => { setProfileOpen(value => !value); setMenu(null); setBasemapOpen(false); setModulesOpen(false); }}
             aria-haspopup="menu"
             aria-expanded={profileOpen}
-            title="Profile menu"
+            title={tr("Profile menu")}
           >
             {initials(activeProject?.name || 'Operator')}
           </button>
@@ -562,13 +562,13 @@ export default function CommandBar({
                 <small>{roleLabel} · {activeProject?.name || 'Portfolio'}</small>
               </div>
               <button type="button" role="menuitem" className="cmd-menu-item" onClick={() => { setProfileOpen(false); navigate('account'); }}>
-                <Icon name="key" size={14} /><span>{tr("Account &amp; security")}</span>
+                <Icon name="key" size={14} /><span>{tr("Account & security")}</span>
               </button>
               <button type="button" role="menuitem" className="cmd-menu-item" onClick={() => { setProfileOpen(false); navigate('team'); }}>
-                <Icon name="shield" size={14} /><span>Team &amp; access</span>
+                <Icon name="shield" size={14} /><span>{tr("Team & access")}</span>
               </button>
               <button type="button" role="menuitem" className="cmd-menu-item" onClick={() => { setProfileOpen(false); onOpenGuide?.(); }}>
-                <Icon name="help" size={14} /><span>Feature guide</span><kbd>?</kbd>
+                <Icon name="help" size={14} /><span>{tr("Feature guide")}</span><kbd>?</kbd>
               </button>
               <button type="button" role="menuitem" className="cmd-menu-item" onClick={() => { setProfileOpen(false); onOpenAI?.(); }}>
                 <Icon name="sparkles" size={14} /><span>Site AI</span><kbd>⌘J</kbd>

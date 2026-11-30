@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { tr } from '../i18n/ui';
 import axios from 'axios';
 import AlignmentPreviewMap from './AlignmentPreviewMap';
 
@@ -321,7 +322,7 @@ export default function Georeferencing({
   return (
     <div>
       <div style={styles.card}>
-        <h3 style={{ marginTop: 0 }}>Survey georeferencing</h3>
+        <h3 style={{ marginTop: 0 }}>{tr("Survey georeferencing")}</h3>
         <p style={{ ...styles.helper, marginTop: 0 }}>
           Relates model coordinates to survey control points. A fit is only a proposal until you
           apply it; neither the survey points nor any GIS layer is moved.
@@ -405,7 +406,7 @@ export default function Georeferencing({
 
       <div style={styles.card} id="alignment-preview">
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
-          <h3 style={{ margin: 0, flex: 1 }}>Map preview</h3>
+          <h3 style={{ margin: 0, flex: 1 }}>{tr("Map preview")}</h3>
           <button
             id="preview-refresh"
             onClick={() => setPreviewNonce(value => value + 1)}
@@ -461,7 +462,7 @@ export default function Georeferencing({
       </div>
 
       <div style={styles.card} id="model-placement">
-        <h3 style={{ marginTop: 0 }}>3D model on the map</h3>
+        <h3 style={{ marginTop: 0 }}>{tr("3D model on the map")}</h3>
         <p style={{ ...styles.helper, marginTop: 0 }}>
           Places the project's IFC (up to 25 MB, read in the browser) or GLB (up to 100 MB, including
           Draco- and Meshopt-compressed exports) at its anchor on the main map, sharing pan, zoom and pitch with the
@@ -535,7 +536,7 @@ export default function Georeferencing({
       </div>
 
       <div style={styles.card}>
-        <h3 style={{ marginTop: 0 }}>Alignment pairs</h3>
+        <h3 style={{ marginTop: 0 }}>{tr("Alignment pairs")}</h3>
         <p style={{ ...styles.helper, marginTop: 0 }}>
           Each pair gives the same point in model easting/northing and as a survey control point.
           At least three pairs are needed; more pairs make the residuals meaningful.
@@ -543,7 +544,7 @@ export default function Georeferencing({
         {availableControls.length === 0 ? (
           <p style={styles.helper}>
             {controls.length === 0
-              ? 'No survey control points yet. Import them in the Survey GIS tab.'
+              ? tr('No survey control points yet. Import them in the Survey GIS tab.')
               : 'Every survey control point already has an alignment pair.'}
           </p>
         ) : (
@@ -622,7 +623,7 @@ export default function Georeferencing({
 
       {fit && (
         <div style={styles.card} id="alignment-result">
-          <h3 style={{ marginTop: 0 }}>Fit result</h3>
+          <h3 style={{ marginTop: 0 }}>{tr("Fit result")}</h3>
           <div style={styles.summary}>
             <div style={styles.metric}>
               <div style={styles.metricValue}>{fit.pairCount}</div>

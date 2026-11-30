@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { tr } from '../i18n/ui';
 import axios from 'axios';
 import Icon from '../ui/Icon';
 
@@ -128,7 +129,7 @@ export default function ClashPanel({
       {error && <div className="float-error" role="alert">{error}</div>}
 
       <button type="button" className="btn btn-primary btn-sm float-run" onClick={run} disabled={busy}>
-        {busy ? 'Checking…' : 'Run clash check'}
+        {busy ? 'Checking…' : tr('Run clash check')}
       </button>
 
       {result && (
@@ -151,7 +152,7 @@ export default function ClashPanel({
           <ul className="clash-list">
             {(result.clashes || []).map(clash => (
               <li key={clash.id}>
-                <button type="button" onClick={() => onFlyTo(clash)} title="Fly to this conflict">
+                <button type="button" onClick={() => onFlyTo(clash)} title={tr("Fly to this conflict")}>
                   <span className={`clash-dot ${clash.severity}`} />
                   <span className="clash-copy">
                     <strong>{clash.layerLabel}</strong>

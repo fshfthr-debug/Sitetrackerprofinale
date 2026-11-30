@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { tr } from './i18n/ui';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
 import { colourForType, geometryFromPlacedGeometry } from './bim/ifcGeometry';
@@ -116,7 +117,7 @@ const quantitiesFromPsets = (psets) => {
 export default function BimViewer({ token, projects = [], projectId, activeProject }) {
   const hostRef = useRef(null);
   const engineRef = useRef(null);
-  const [status, setStatus] = useState('Open an IFC, GLB or glTF file to view the model');
+  const [status, setStatus] = useState(tr('Open an IFC, GLB or glTF file to view the model'));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [warning, setWarning] = useState('');
@@ -1051,9 +1052,9 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
 
       <div className="bim-body" style={styles.body}>
         <div className="bim-side" style={{ ...styles.drawer, ...styles.side, ...(leftOpen ? styles.drawerOpen : {}) }} aria-hidden={!leftOpen}>
-          <h4 style={styles.h4}>Levels</h4>
+          <h4 style={styles.h4}>{tr("Levels")}</h4>
           {storeys.length === 0 ? (
-            <p style={styles.hint}>Load an IFC model to see its storeys.</p>
+            <p style={styles.hint}>{tr('Load an IFC model to see its storeys.')}</p>
           ) : (
             <>
               <div id="bim-levels">
@@ -1072,7 +1073,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
             </>
           )}
 
-          <h4 style={{ ...styles.h4, marginTop: '16px' }}>Element types</h4>
+          <h4 style={{ ...styles.h4, marginTop: '16px' }}>{tr("Element types")}</h4>
           {types.length === 0 ? (
             <p style={styles.hint}>—</p>
           ) : (
@@ -1087,7 +1088,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
             </div>
           )}
 
-          <h4 style={{ ...styles.h4, marginTop: '16px' }}>Section</h4>
+          <h4 style={{ ...styles.h4, marginTop: '16px' }}>{tr("Section")}</h4>
           <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
             {['x', 'y', 'z'].map((axis) => (
               <button
@@ -1139,7 +1140,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
             onClick={() => setLeftOpen(open => !open)}
             aria-pressed={leftOpen}
             aria-label={leftOpen ? 'Close the levels and element filters' : 'Open the levels and element filters'}
-            title="Levels, element types and section"
+            title={tr("Levels, element types and section")}
           >
             Levels
           </button>
@@ -1149,7 +1150,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
             onClick={() => setRightOpen(open => !open)}
             aria-pressed={rightOpen}
             aria-label={rightOpen ? 'Close the model and properties panel' : 'Open the model and properties panel'}
-            title="Model, properties and take-off"
+            title={tr("Model, properties and take-off")}
           >
             Model
           </button>
@@ -1162,12 +1163,12 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
         </div>
 
         <div className="bim-side-right" style={{ ...styles.drawer, ...styles.sideRight, ...(rightOpen ? styles.drawerOpen : {}) }} aria-hidden={!rightOpen}>
-          <h4 style={styles.h4}>Model</h4>
+          <h4 style={styles.h4}>{tr("Model")}</h4>
           {!summary ? (
-            <p style={styles.hint}>No model loaded.</p>
+            <p style={styles.hint}>{tr('No model loaded.')}</p>
           ) : (
             <dl style={styles.kv}>
-              <dt style={styles.dt}>File</dt><dd style={styles.dd}>{summary.fileName}</dd>
+              <dt style={styles.dt}>{tr("File")}</dt><dd style={styles.dd}>{summary.fileName}</dd>
               <dt style={styles.dt}>Schema</dt><dd style={styles.dd}>{summary.schema}</dd>
               <dt style={styles.dt}>Size</dt><dd style={styles.dd}>{summary.kilobytes} KB</dd>
               <dt style={styles.dt}>Elements</dt><dd style={styles.dd}>{summary.elements}</dd>
@@ -1178,10 +1179,10 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
             </dl>
           )}
 
-          <h4 style={{ ...styles.h4, marginTop: '16px' }}>Properties</h4>
+          <h4 style={{ ...styles.h4, marginTop: '16px' }}>{tr("Properties")}</h4>
           <div id="bim-props">
             {!selected ? (
-              <p style={styles.hint}>Click an element in the 3D view.</p>
+              <p style={styles.hint}>{tr('Click an element in the 3D view.')}</p>
             ) : (
               <>
                 <dl style={styles.kv}>
@@ -1198,7 +1199,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
                     <tbody>
                       <tr><td style={styles.th} colSpan={2}>Quantities {selected.qty.source === 'qto' ? '(from Qto)' : ''}</td></tr>
                       {selected.qty.volume ? <tr><td style={styles.td}>Volume</td><td style={styles.td}>{selected.qty.volume.toFixed(2)} m³</td></tr> : null}
-                      {selected.qty.area ? <tr><td style={styles.td}>Area</td><td style={styles.td}>{selected.qty.area.toFixed(2)} m²</td></tr> : null}
+                      {selected.qty.area ? <tr><td style={styles.td}>{tr("Area")}</td><td style={styles.td}>{selected.qty.area.toFixed(2)} m²</td></tr> : null}
                       {selected.qty.length ? <tr><td style={styles.td}>Length</td><td style={styles.td}>{selected.qty.length.toFixed(2)} m</td></tr> : null}
                       {selected.qty.weight ? <tr><td style={styles.td}>Weight</td><td style={styles.td}>{selected.qty.weight.toFixed(1)} kg</td></tr> : null}
                     </tbody>
@@ -1220,7 +1221,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
             )}
           </div>
 
-          <h4 style={{ ...styles.h4, marginTop: '16px' }}>Quantities → Quantity Survey</h4>
+          <h4 style={{ ...styles.h4, marginTop: '16px' }}>{tr("Quantities → Quantity Survey")}</h4>
           <p style={styles.hint}>
             Read from the model's own <code>Qto_*</code> sets; anything measured from geometry is marked ≈.
             Nothing is invented.
@@ -1233,7 +1234,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
           )}
           <div id="bim-qty">
             {takeoff.length === 0 ? (
-              <p style={styles.hint}>Load an IFC model to build a take-off.</p>
+              <p style={styles.hint}>{tr('Load an IFC model to build a take-off.')}</p>
             ) : (
               <table style={styles.table}>
                 <colgroup><col style={{ width: '45%' }} /><col style={{ width: '23%' }} /><col style={{ width: '18%' }} /><col style={{ width: '14%' }} /></colgroup>
@@ -1255,7 +1256,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
             {takeoff.length > 10 && <p style={styles.hint}>+ {takeoff.length - 10} more lines in the CSV.</p>}
           </div>
           <div style={{ display: 'flex', gap: '6px', marginTop: '8px', flexWrap: 'wrap' }}>
-            <button type="button" style={styles.tool} onClick={downloadCsv}>Download take-off CSV</button>
+            <button type="button" style={styles.tool} onClick={downloadCsv}>{tr('Download take-off CSV')}</button>
             <button
               type="button"
               style={styles.tool}
@@ -1263,7 +1264,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
               disabled={sending || !projectIdInput}
               title={projectIdInput ? 'Send these quantities to the active project' : 'Choose a project in the top bar first'}
             >
-              {sending ? 'Sending…' : 'Send to app'}
+              {sending ? 'Sending…' : tr('Send to app')}
             </button>
           </div>
           <p style={{ ...styles.hint, marginTop: '6px' }}>
@@ -1273,7 +1274,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
           </p>
           {sendResult && <p style={styles.hint}>{sendResult}</p>}
 
-          <h4 style={{ ...styles.h4, marginTop: '16px' }}>Measurements</h4>
+          <h4 style={{ ...styles.h4, marginTop: '16px' }}>{tr("Measurements")}</h4>
           {measures.length === 0 ? (
             <p style={styles.hint}>None yet. Use Measure, then click two points.</p>
           ) : (
