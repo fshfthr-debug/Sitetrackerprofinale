@@ -32,7 +32,7 @@ const styles = {
   // The model is the work, so it owns the frame: the level and model panels are drawers
   // that slide over the canvas instead of taking two permanent columns beside it.
   body: { position: 'relative', minHeight: '560px' },
-  drawer: { position: 'absolute', top: '58px', bottom: '10px', width: '262px', zIndex: 6, padding: '14px', overflow: 'auto', minWidth: 0, borderRadius: '12px', border: '1px solid var(--line-strong)', background: 'rgba(255,255,255,0.96)', boxShadow: '0 22px 46px rgba(18,28,24,0.18)', backdropFilter: 'blur(12px)', transition: 'transform 220ms cubic-bezier(.2,.7,.3,1), opacity 160ms linear' },
+  drawer: { position: 'absolute', top: '58px', bottom: '10px', width: '262px', zIndex: 6, padding: '14px', overflow: 'auto', minWidth: 0, borderRadius: '12px', border: '1px solid rgba(147, 180, 190, 0.4)', background: 'rgba(255,255,255,0.72)', boxShadow: '0 22px 46px rgba(18,28,24,0.16)', backdropFilter: 'blur(24px) saturate(1.35)', transition: 'transform 220ms cubic-bezier(.2,.7,.3,1), opacity 160ms linear' },
   side: { left: '10px', transform: 'translateX(calc(-100% - 18px))', opacity: 0, pointerEvents: 'none' },
   sideRight: { right: '10px', transform: 'translateX(calc(100% + 18px))', opacity: 0, pointerEvents: 'none' },
   drawerOpen: { transform: 'none', opacity: 1, pointerEvents: 'auto' },

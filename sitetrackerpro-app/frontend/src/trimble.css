@@ -881,12 +881,12 @@ textarea:focus-visible {
   padding: 12px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 1px solid rgba(140, 190, 200, 0.18);
+  border: 1px solid rgba(140, 190, 200, 0.2);
   border-radius: 12px;
-  background: rgba(9, 26, 32, 0.94);
-  box-shadow: 0 22px 46px rgba(0, 0, 0, 0.46);
-  -webkit-backdrop-filter: blur(14px) saturate(1.15);
-  backdrop-filter: blur(14px) saturate(1.15);
+  background: rgba(9, 26, 32, 0.55);
+  box-shadow: 0 22px 46px rgba(0, 0, 0, 0.38);
+  -webkit-backdrop-filter: blur(26px) saturate(1.4);
+  backdrop-filter: blur(26px) saturate(1.4);
   transform: translateX(calc(100% + 20px));
   opacity: 0;
   pointer-events: none;
@@ -1048,6 +1048,17 @@ textarea:focus-visible {
 /* A closed inspector no longer reserves its column, so the search row reclaims it. */
 .gis-stage:has(.gis-inspector.collapsed) .map-top { right: 64px; }
 
+/* Pop-out drawers read as glass over the work: the map and model show through,
+   and the blur keeps the labels legible on both. */
+.gis-rail.gis-glass,
+.gis-inspector.gis-glass {
+  background: rgb(var(--navy-rgb) / 0.55);
+  -webkit-backdrop-filter: blur(26px) saturate(1.4);
+  backdrop-filter: blur(26px) saturate(1.4);
+}
+/* The map now shows through, so the quieter labels get a step brighter. */
+.gis-rail.gis-glass { --ink-3: #b9cbd0; --muted: #a9bdc3; }
+
 /* The rail is a drawer now, so nothing inside it may push it sideways. */
 .gis-rail.gis-glass { overflow-x: hidden; }
 .gis-rail.gis-glass .btn {
@@ -1098,6 +1109,8 @@ html[data-gis-theme='light'] .drawer-tab {
   border-color: var(--line-strong);
   box-shadow: 0 10px 26px rgba(10, 42, 64, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
+html[data-gis-theme='light'] .gis-rail.gis-glass,
+html[data-gis-theme='light'] .gis-inspector.gis-glass { background: rgba(255, 255, 255, 0.74); }
 html[data-gis-theme='light'] .tool-btn.active,
 html[data-gis-theme='light'] .subbar-seg button.active { color: var(--white); background: var(--basalt); }
 html[data-gis-theme='light'] .subbar-action.primary { color: var(--white); background: var(--copper); }
