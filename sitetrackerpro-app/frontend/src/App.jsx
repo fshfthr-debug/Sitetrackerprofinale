@@ -5315,24 +5315,23 @@ function LiveRegionalMarketFeed({ token }) {
       <div className="panel-head">
         <div className="panel-head-copy">
           <h3>{tr("Live regional market feed")}</h3>
-          <p>Supplier quotes from the field and the daily Conmart index, priced net of VAT.</p>
+          <p>{tr('Supplier quotes from the field and the daily Conmart index, priced net of VAT.')}</p>
         </div>
         <Icon name="activity" size={14} style={{ color: 'var(--copper)' }} />
       </div>
       <div className="panel-body flush">
         {error ? (
-          <p className="helper" style={{ padding: 16, margin: 0 }}>Market feed unavailable: {error}</p>
+          <p className="helper" style={{ padding: 16, margin: 0 }}>{tr('Market feed unavailable:')} {error}</p>
         ) : loading ? (
           <p className="helper" style={{ padding: 16, margin: 0 }}>{tr("Reading the latest prices…")}</p>
         ) : prices.length === 0 ? (
           <p className="helper" style={{ padding: 16, margin: 0 }}>
-            No market prices yet. Send supplier quotes from the KoboToolbox form, or run the Conmart
-            sync once, and the benchmark fills in from there.
+            {tr('No market prices yet. Send supplier quotes from the KoboToolbox form, or run the Conmart sync once, and the benchmark fills in from there.')}
           </p>
         ) : (
           <div className="table-wrap">
             <table className="data-table">
-              <thead><tr><th>Material</th><th>Market zone</th><th>Source</th><th className="num">Price excl. VAT</th><th className="num">14-day median</th></tr></thead>
+              <thead><tr><th>{tr('Material')}</th><th>{tr('Market zone')}</th><th>{tr('Source')}</th><th className="num">{tr('Price excl. VAT')}</th><th className="num">{tr('14-day median')}</th></tr></thead>
               <tbody>
                 {prices.map(row => {
                   const verified = row.source_type === 'KOBO';
@@ -5345,7 +5344,7 @@ function LiveRegionalMarketFeed({ token }) {
                       <td>{row.regionLabel || row.region_zone}</td>
                       <td>
                         <span className={`project-status ${verified ? '' : 'neutral'}`}>
-                          {verified ? 'Verified Supplier' : 'Conmart Index'}
+                          {verified ? tr('Verified Supplier') : tr('Conmart Index')}
                         </span>
                       </td>
                       <td className="num">{money(price)}</td>
@@ -5452,8 +5451,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
           <div className="eyebrow">{tr("Reference / Ethiopian standards")}</div>
           <h1 className="page-title">{t('materials.title')}</h1>
           <p className="page-sub">
-            Standard material costs and quantities for Ethiopian construction, with project-specific
-            additions for local suppliers and non-standard specifications.
+            {tr('Standard material costs and quantities for Ethiopian construction, with project-specific additions for local suppliers and non-standard specifications.')}
           </p>
         </div>
         <div className="page-actions">
@@ -5471,21 +5469,21 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
       <div className="kpi-grid">
         <div className="kpi">
           <div className="kpi-label"><Icon name="layers" size={12} /> {tr("Category")}</div>
-          <div className="kpi-value" style={{ fontSize: isMachinery ? 18 : 24 }}>{category}</div>
-          <div className="kpi-meta">{isMachinery ? 'Four plant categories' : 'Ethiopian standard library'}</div>
+          <div className="kpi-value" style={{ fontSize: isMachinery ? 18 : 24 }}>{tr(category)}</div>
+          <div className="kpi-meta">{isMachinery ? tr('Four plant categories') : tr('Ethiopian standard library')}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label"><Icon name={isMachinery ? 'route' : 'box'} size={12} /> {isMachinery ? 'Machines' : 'Materials'}</div>
+          <div className="kpi-label"><Icon name={isMachinery ? 'route' : 'box'} size={12} /> {isMachinery ? tr('Machines') : tr('Materials')}</div>
           <div className="kpi-value">{isMachinery ? machineryRows.length : materials.length}</div>
-          <div className="kpi-meta">{isMachinery ? 'With rates and fuel burn' : 'In this category'}</div>
+          <div className="kpi-meta">{isMachinery ? tr('With rates and fuel burn') : tr('In this category')}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label"><Icon name="plus" size={12} /> Custom</div>
+          <div className="kpi-label"><Icon name="plus" size={12} /> {tr('Custom')}</div>
           <div className="kpi-value">{customMaterials.length}</div>
-          <div className="kpi-meta">{projectId ? 'Added to this project' : 'Select a project to add'}</div>
+          <div className="kpi-meta">{projectId ? tr('Added to this project') : tr('Select a project to add')}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label"><Icon name="database" size={12} /> Library</div>
+          <div className="kpi-label"><Icon name="database" size={12} /> {tr('Library')}</div>
           <div className="kpi-value">80<small>+</small></div>
           <div className="kpi-meta">{tr("Across seven categories, in three languages")}</div>
         </div>
@@ -5502,11 +5500,11 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
                   className={`category-tab ${category === cat ? 'active' : ''}`}
                   onClick={() => { setCategory(cat); setError(''); setNotice(''); }}
                 >
-                  {cat}
+                  {tr(cat)}
                 </button>
               ))}
             </div>
-            <span className="panel-eyebrow">{isMachinery ? `${machineryRows.length} machines` : `${materials.length} records`}</span>
+            <span className="panel-eyebrow">{isMachinery ? `${machineryRows.length} ${tr('machines')}` : `${materials.length} ${tr('records')}`}</span>
           </div>
 
           <div className="toolbar-row" style={{ justifyContent: 'space-between', gap: 12, marginTop: 12 }}>
@@ -5516,8 +5514,8 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
                 type="search"
                 value={search}
                 onChange={event => setSearch(event.target.value)}
-                placeholder={isMachinery ? 'Search machines in English, አማርኛ or Afaan Oromoo' : 'Search materials in English, አማርኛ or Afaan Oromoo'}
-                aria-label="Search the library"
+                placeholder={isMachinery ? tr('Search machines in English, አማርኛ or Afaan Oromoo') : tr('Search materials in English, አማርኛ or Afaan Oromoo')}
+                aria-label={tr('Search the library')}
               />
             </label>
             <div className="category-tabs" role="group" aria-label="Display language">
@@ -5541,10 +5539,10 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
         <section className="panel">
           <div className="panel-head">
             <div className="panel-head-copy">
-              <h3>{isMachinery ? 'Ethiopian machinery & fleet' : `${category} materials`}</h3>
+              <h3>{isMachinery ? 'Ethiopian machinery & fleet' : `${tr(category)} ${tr('materials')}`}</h3>
               <p>{isMachinery
                 ? 'Benchmark hourly and daily rental rates with standard fuel burn, by category. Rates are reference figures for pricing and for checking a hire invoice.'
-                : 'Standard quantity and cost assumptions, editable through the project record.'}</p>
+                : tr('Standard quantity and cost assumptions, editable through the project record.')}</p>
             </div>
             <span className="panel-eyebrow">ETB</span>
           </div>
@@ -5589,11 +5587,11 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
             ) : (
             <div className="table-wrap">
               <table className="data-table">
-                <thead><tr><th>Material</th><th>Unit</th><th className="num">Standard qty</th><th className="num">{tr("Cost (ETB)")}</th><th>Notes</th></tr></thead>
+                <thead><tr><th>{tr('Material')}</th><th>{tr('Unit')}</th><th className="num">{tr('Standard qty')}</th><th className="num">{tr("Cost (ETB)")}</th><th>{tr('Notes')}</th></tr></thead>
                 <tbody>
                   {materials.length === 0 ? (
                     <tr><td colSpan="5" className="muted" style={{ padding: 18, textAlign: 'center' }}>
-                      {loading ? 'Searching…' : tr('No materials match this category and search. Clear the search or try another category.')}
+                      {loading ? tr('Searching…') : tr('No materials match this category and search. Clear the search or try another category.')}
                     </td></tr>
                   ) : (
                     materials.map((mat, idx) => (
@@ -5647,7 +5645,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
             <div className="panel-head">
               <div className="panel-head-copy">
                 <h3>{tr("Add custom material")}</h3>
-                <p>{projectId ? 'Saved against the selected project.' : 'Choose a project in the top bar to enable this form.'}</p>
+                <p>{projectId ? tr('Saved against the selected project.') : 'Choose a project in the top bar to enable this form.'}</p>
               </div>
               <Icon name="plus" size={14} style={{ color: 'var(--copper)' }} />
             </div>
@@ -5663,7 +5661,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
               <form onSubmit={handleAddCustom} className="panel-body">
                 <div className="form-grid">
                   <div className="field full">
-                    <label htmlFor="custom-type">Material type</label>
+                    <label htmlFor="custom-type">{tr('Material type')}</label>
                     <input
                       id="custom-type" className="input" placeholder="e.g. Hollow concrete block"
                       value={newMaterial.materialType}
@@ -5671,7 +5669,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
                     />
                   </div>
                   <div className="field">
-                    <label htmlFor="custom-unit">Unit</label>
+                    <label htmlFor="custom-unit">{tr('Unit')}</label>
                     <input
                       id="custom-unit" className="input" placeholder="m², kg, pcs"
                       value={newMaterial.unit}
@@ -5679,7 +5677,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
                     />
                   </div>
                   <div className="field">
-                    <label htmlFor="custom-qty">Quantity</label>
+                    <label htmlFor="custom-qty">{tr('Quantity')}</label>
                     <input
                       id="custom-qty" className="input" type="number" placeholder="0"
                       value={newMaterial.quantity}
@@ -5697,7 +5695,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
                 </div>
                 <div className="form-actions">
                   <button type="submit" className="btn btn-primary btn-sm">
-                    <Icon name="plus" size={12} /> Add to {category}
+                    <Icon name="plus" size={12} /> {tr(`Add to ${category}`)}
                   </button>
                 </div>
               </form>
@@ -5724,7 +5722,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
 
           <section className="panel">
             <div className="panel-head">
-              <div className="panel-head-copy"><h3>{tr("Standards coverage")}</h3><p>Pre-loaded assumptions for common site work.</p></div>
+              <div className="panel-head-copy"><h3>{tr("Standards coverage")}</h3><p>{tr('Pre-loaded assumptions for common site work.')}</p></div>
               <Icon name="database" size={14} style={{ color: 'var(--ink-3)' }} />
             </div>
             <div className="panel-body">
