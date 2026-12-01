@@ -204,6 +204,15 @@ const tigrinya = [
   ['Custom materials for', 'ብዝተወሰኑ ቁሳቁስ ን'],
   ['Add custom material', 'ዝተወሰነ ቁሳቁስ ወስኽ'],
   ['Across seven categories, in three languages', 'ኣብ ሸውዓተ ምድባት፣ ብሰለስተ ቋንቋታት'],
+  ['Account / security', 'ሕሳብ / ጸጥታ'],
+  ['Add it to your authenticator app as a time-based key, then type the 6-digit code here.', 'ከም ናይ ግዜ መፍትሕ ኣብ ናይ መረጋገጺ ኣፕኻ ወስኻ፣ ደሓር እቲ 6 ኣሃዝ ኮድ ኣብዚ ጽሓፍ።'],
+  ['At least 12 characters', 'እንውሓቱ 12 ፊደላት'],
+  ['Change password', 'መሕለፊ ቃል ቀይር'],
+  ['Choose a password you do not use anywhere else.', 'ኣብ ካልእ ቦታ ዘይትጥቀመሉ መሕለፊ ቃል ምረጽ።'],
+  ['Code from the app', 'ካብ ኣፑ ዝመጸ ኮድ'],
+  ['Confirmation matches', 'ምስንዳእ ይሰማማዕ'],
+  ['Current password', 'ህሉው መሕለፊ ቃል'],
+  ['Different from current password', 'ካብ ህሉው መሕለፊ ቃል ዝተፈለየ'],
 ];
 
 export default tigrinya;
