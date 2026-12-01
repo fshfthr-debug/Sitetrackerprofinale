@@ -5,10 +5,13 @@
 // rather than word for word, because a supervisor or a storekeeper has to recognise them at a
 // glance. Loanwords that are genuinely standard on site (BIM, ETB, DEM, CSV) are left as they are.
 
+import ti from './ti';
+
 export const LANGUAGES = [
   { code: 'en', label: 'EN', name: 'English' },
   { code: 'am', label: 'አማ', name: 'አማርኛ' },
-  { code: 'om', label: 'ORO', name: 'Afaan Oromoo' }
+  { code: 'om', label: 'ORO', name: 'Afaan Oromoo' },
+  { code: 'ti', label: 'ትግ', name: 'ትግርኛ' }
 ];
 
 export const translations = {
@@ -526,7 +529,9 @@ export const translations = {
     'materials.allThree': 'Sadeen hunda',
     'materials.trilingualHint': 'Maqaa Ingiliffaa, Amaariffaa fi Afaan Oromoo waliin agarsiisi',
     'materials.marketFeed': 'Odeeffannoo gabaa naannoo kallattii'
-  }
+  },
+
+  ti
 };
 
 export default translations;

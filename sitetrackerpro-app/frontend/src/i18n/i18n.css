@@ -35,7 +35,7 @@ html[lang='am'] body {
 html[lang='am'] :where(
   button, .btn, .cmd-tab, .cmd-ribbon-btn, .cmd-menu-item, .category-tab, .project-status,
   .chip, .tag, .kpi-label, .panel-eyebrow, .data-table th, .data-table td, .brand-sub,
-  .cmd-role, .lang-switch-option, .search-field input, .input, .field label, .toolbar-note
+  .cmd-role, .lang-switch-btn, .lang-switch-item, .search-field input, .input, .field label, .toolbar-note
 ) {
   line-height: 1.5;
 }
@@ -49,59 +49,111 @@ html[lang='am'] :where(.project-status, .chip, .tag, .cmd-role) {
   padding-bottom: 2px;
 }
 
-/* ------------------------------------------------------------- language pill --- */
+/* --------------------------------------------------------- language switcher --- */
 
+/* One button: the language in use, plus a caret that opens the whole list. */
 .lang-switch {
+  position: relative;
   display: inline-flex;
-  align-items: center;
-  gap: 1px;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
   flex: none;
 }
 
-.lang-switch-option {
-  border: 0;
-  background: transparent;
+.lang-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
   color: var(--ink-3);
   font-family: inherit;
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.04em;
   line-height: 1.4;
-  padding: 2px 7px;
-  border-radius: 999px;
+  padding: 3px 8px;
   cursor: pointer;
   transition: background 120ms ease, color 120ms ease;
 }
 
-.lang-switch-option:hover {
+.lang-switch-btn:hover,
+.lang-switch-btn[aria-expanded='true'] {
   color: var(--ink);
   background: var(--surface-2);
 }
 
-.lang-switch-option.active {
-  color: var(--white, #fff);
-  background: var(--copper-strong, var(--copper));
-}
-
-.lang-switch-option:focus-visible {
+.lang-switch-btn:focus-visible {
   outline: 2px solid var(--copper);
   outline-offset: 1px;
 }
 
-.lang-switch[data-lang='am'] .lang-switch-option,
-.lang-switch-option[lang='am'] {
-  font-size: 11px;
+.lang-switch-btn .lang-switch-code[lang='am'],
+.lang-switch-btn .lang-switch-code[lang='ti'] {
+  font-size: 12px;
   letter-spacing: 0;
 }
 
-@media (max-width: 900px) {
-  .lang-switch {
-    display: none;
-  }
+.lang-switch-caret {
+  font-size: 9px;
+  opacity: 0.7;
+}
+
+/* Fixed and placed from the button's own rectangle, so no bar can clip it. */
+.lang-switch-menu {
+  position: fixed;
+  z-index: 460;
+  min-width: 190px;
+  padding: 4px;
+  display: grid;
+  gap: 1px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38);
+}
+
+.lang-switch-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2, var(--ink));
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  padding: 7px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.lang-switch-item:hover,
+.lang-switch-item.active {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.lang-switch-item.active {
+  font-weight: 600;
+}
+
+.lang-switch-item:focus-visible {
+  outline: 2px solid var(--copper);
+  outline-offset: -2px;
+}
+
+.lang-switch-item-code {
+  color: var(--ink-3);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.lang-switch-item[lang='am'] .lang-switch-item-code,
+.lang-switch-item[lang='ti'] .lang-switch-item-code {
+  font-size: 12px;
+  letter-spacing: 0;
 }
 
 /* The mobile bottom bar still switches language, because the pill is hidden on small screens. */
