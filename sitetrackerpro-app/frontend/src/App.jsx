@@ -2987,7 +2987,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
             <div className="kpi">
               <div className="kpi-label"><Icon name="activity" size={12} /> {t('progress.spent')}</div>
               <div className="kpi-value">{compactValue(spent)} <small>ETB</small></div>
-              <div className="kpi-meta">{fmt(spentPct, 1)}% of budget</div>
+              <div className="kpi-meta">{fmt(spentPct, 1)}% {tr('of budget')}</div>
             </div>
             <div className="kpi">
               <div className="kpi-label"><Icon name="database" size={12} /> {t('progress.remaining')}</div>
@@ -3152,7 +3152,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
 
               <section className="panel">
                 <div className="panel-head">
-                  <div className="panel-head-copy"><h3>{tr("Fraud alerts")}</h3><p>{alerts.length} checks · {blockedAlerts} blocked payment.</p></div>
+                  <div className="panel-head-copy"><h3>{tr("Fraud alerts")}</h3><p>{alerts.length} checks · {blockedAlerts} {tr('blocked payment')}.</p></div>
                   <Icon name="shield" size={14} style={{ color: blockedAlerts ? 'var(--danger)' : 'var(--signal)' }} />
                 </div>
                 <div className="panel-body flush">
@@ -6738,7 +6738,7 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
         <div className="empty">
           <div className="empty-icon"><Icon name="projects" /></div>
           <h4>{tr("No project selected")}</h4>
-          <p>Open the portfolio and choose a site to see its take-off, BOM, progress, risk and earthworks.</p>
+          <p>{tr("Open the portfolio and choose a site to see its take-off, BOM, progress, risk and earthworks.")}</p>
           <button className="btn btn-primary btn-sm" onClick={() => setCurrentScreen('projects')}>
             <Icon name="chevronLeft" size={12} /> {tr("Back to portfolio")}
           </button>
@@ -6776,30 +6776,30 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
       <div className="page-head">
         <div className="page-head-copy">
           <button className="btn btn-ghost btn-sm" onClick={() => setCurrentScreen('projects')} style={{ alignSelf: 'flex-start', marginBottom: 6, paddingLeft: 0 }}>
-            <Icon name="chevronLeft" size={12} /> Portfolio
+            <Icon name="chevronLeft" size={12} /> {tr("Portfolio")}
           </button>
-          <div className="eyebrow">Project record / {project.location || tr('No location')}</div>
+          <div className="eyebrow">{tr("Project record")} / {project.location || tr('No location')}</div>
           <h1 className="page-title">{project.name}</h1>
           <p className="page-sub">
-            {project.description || 'The single record for field evidence, quantities, spend and payment risk on this site.'}
+            {project.description || tr("The single record for field evidence, quantities, spend and payment risk on this site.")}
           </p>
           <div className="context-line" style={{ marginTop: 8 }}>
             <span><Icon name="mapPin" size={11} style={{ verticalAlign: -1 }} /> {project.location || tr('No location')}</span>
             <span>·</span>
-            <span>{project.timeline ? `${project.timeline} months` : 'No timeline'}</span>
+            <span>{project.timeline ? `${project.timeline} ${tr('months')}` : tr('No timeline')}</span>
             <span>·</span>
-            <span>Created {project.created_at ? new Date(project.created_at).toLocaleDateString() : 'unknown'}</span>
+            <span>{tr('Created')} {project.created_at ? new Date(project.created_at).toLocaleDateString() : tr('unknown')}</span>
           </div>
         </div>
         <div className="page-actions">
           <button className="btn" onClick={startEdit}>
-            <Icon name="settings" size={13} /> Edit project
+            <Icon name="settings" size={13} /> {tr("Edit project")}
           </button>
           <button className="btn" onClick={() => setCurrentScreen('gis')}>
-            <Icon name="map" size={13} /> Open map
+            <Icon name="map" size={13} /> {tr("Open map")}
           </button>
           <button className="btn btn-primary" onClick={() => setCurrentScreen('3d-viewer')}>
-            <Icon name="cube" size={13} /> Digital twin
+            <Icon name="cube" size={13} /> {tr("Digital twin")}
           </button>
           <button className="btn" onClick={handleDelete} style={{ color: 'var(--danger)' }}>{tr("Delete")}</button>
         </div>
@@ -6810,14 +6810,14 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
           <div className="panel-head">
             <div className="panel-head-copy">
               <h3>{tr("Edit project")}</h3>
-              <p>Correct the name, site or commercial envelope. Take-off, survey and map records stay attached.</p>
+              <p>{tr("Correct the name, site or commercial envelope. Take-off, survey and map records stay attached.")}</p>
             </div>
             <span className="panel-eyebrow">{tr("Editing")}</span>
           </div>
           <form className="panel-body" onSubmit={handleSave}>
             <div className="form-grid">
               <div className="field full">
-                <label htmlFor="edit-project-name">Project name</label>
+                <label htmlFor="edit-project-name">{tr("Project name")}</label>
                 <input id="edit-project-name" className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
               </div>
               <div className="field full">
@@ -6835,16 +6835,16 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
                 <input id="edit-project-budget" className="input" type="number" min="0" step="0.01" value={form.budget} onChange={(e) => setForm({ ...form, budget: e.target.value })} />
               </div>
               <div className="field">
-                <label htmlFor="edit-project-timeline">Timeline (months)</label>
+                <label htmlFor="edit-project-timeline">{tr("Timeline (months)")}</label>
                 <input id="edit-project-timeline" className="input" type="number" min="0" step="1" value={form.timeline} onChange={(e) => setForm({ ...form, timeline: e.target.value })} />
               </div>
               <div className="field full">
-                <label htmlFor="edit-project-location">Location</label>
+                <label htmlFor="edit-project-location">{tr("Location")}</label>
                 <input id="edit-project-location" className="input" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
               </div>
             </div>
             <div className="toolbar-row" style={{ marginTop: 12 }}>
-              <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? tr('Saving…') : tr('Save changes')}</button>
               <button type="button" className="btn" onClick={() => setEditing(false)} disabled={saving}>{tr("Cancel")}</button>
             </div>
           </form>
@@ -6853,28 +6853,28 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
 
       {actionError && <div className="section-note" role="alert" style={{ color: 'var(--danger)', background: 'var(--danger-soft)', borderColor: '#ecc9c4' }}><Icon name="alert" size={13} /> {actionError}</div>}
       {error && <div className="section-note" style={{ color: 'var(--danger)', background: 'var(--danger-soft)', borderColor: '#ecc9c4' }}><Icon name="alert" size={13} /> {error}</div>}
-      {loading && <div className="section-note"><Icon name="refresh" size={12} /> Loading connected project records…</div>}
+      {loading && <div className="section-note"><Icon name="refresh" size={12} /> {tr("Loading connected project records…")}</div>}
 
       <div className="kpi-grid">
         <div className="kpi">
-          <div className="kpi-label"><Icon name="database" size={12} /> Budget</div>
+          <div className="kpi-label"><Icon name="database" size={12} /> {tr("Budget")}</div>
           <div className="kpi-value">{compactValue(budget)} <small>ETB</small></div>
           <div className="kpi-meta">{tr("Approved envelope")}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label"><Icon name="activity" size={12} /> Spent</div>
+          <div className="kpi-label"><Icon name="activity" size={12} /> {tr("Spent")}</div>
           <div className="kpi-value">{compactValue(spent)} <small>ETB</small></div>
-          <div className="kpi-meta">{fmt(spentPct, 1)}% of budget</div>
+          <div className="kpi-meta">{fmt(spentPct, 1)}% {tr('of budget')}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label"><Icon name="database" size={12} /> Remaining</div>
+          <div className="kpi-label"><Icon name="database" size={12} /> {tr("Remaining")}</div>
           <div className="kpi-value" style={{ color: remaining < 0 ? 'var(--danger)' : 'var(--ink)' }}>{compactValue(remaining)} <small>ETB</small></div>
-          <div className={`kpi-meta ${remaining < 0 ? 'warn' : ''}`}>{remaining < 0 ? 'Over budget' : 'Left to spend'}</div>
+          <div className={`kpi-meta ${remaining < 0 ? 'warn' : ''}`}>{tr(remaining < 0 ? 'Over budget' : 'Left to spend')}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label"><Icon name="checkCircle" size={12} /> Progress</div>
+          <div className="kpi-label"><Icon name="checkCircle" size={12} /> {tr("Progress")}</div>
           <div className="kpi-value">{progress ? `${fmt(progressPct, 1)}%` : '—'}</div>
-          <div className="kpi-meta">{progress ? `Recorded ${new Date(progress.created_at).toLocaleDateString()}` : 'Not recorded yet'}</div>
+          <div className="kpi-meta">{progress ? `${tr('Recorded')} ${new Date(progress.created_at).toLocaleDateString()}` : tr('Not recorded yet')}</div>
         </div>
       </div>
 
@@ -6883,28 +6883,28 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
           <section className="panel">
             <div className="panel-head">
               <div className="panel-head-copy">
-                <h3>Take-off</h3>
-                <p>Largest material lines by cost, then quantity.</p>
+                <h3>{tr("Take-off")}</h3>
+                <p>{tr("Largest material lines by cost, then quantity.")}</p>
               </div>
-              <span className="panel-eyebrow">{survey?.totalComponents ?? 0} components</span>
+              <span className="panel-eyebrow">{survey?.totalComponents ?? 0} {tr('components')}</span>
             </div>
             <div className="panel-body flush">
               {lines.length === 0 ? (
                 <div className="empty" style={{ margin: 14 }}>
                   <div className="empty-icon"><Icon name="upload" /></div>
                   <h4>{tr("No take-off imported")}</h4>
-                  <p>Import components on BIM Import and the survey, BOM and twin will use them.</p>
+                  <p>{tr("Import components on BIM Import and the survey, BOM and twin will use them.")}</p>
                 </div>
               ) : (
                 <>
                   <div className="panel-body">
                     <div className="context-line">
-                      <strong>{lines.length}</strong> material lines · <strong>{ratedTotal > 0 ? `${money(ratedTotal)} ETB` : 'no rates set'}</strong>
+                      <strong>{lines.length}</strong> {tr('material lines')} · <strong>{ratedTotal > 0 ? `${money(ratedTotal)} ETB` : tr('no rates set')}</strong>
                     </div>
                   </div>
                   <div className="table-wrap">
                     <table className="data-table">
-                      <thead><tr><th>Material</th><th className="num">Quantity</th><th className="num">{tr("Amount (ETB)")}</th></tr></thead>
+                      <thead><tr><th>{tr("Material")}</th><th className="num">{tr("Quantity")}</th><th className="num">{tr("Amount (ETB)")}</th></tr></thead>
                       <tbody>
                         {topLines.map((line, index) => (
                           <tr key={index}>
@@ -6919,7 +6919,7 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
                   {ratesMissing(lines) && (
                     <div className="panel-body" style={{ borderTop: '1px solid var(--line)' }}>
                       <div className="section-note" style={{ background: 'var(--amber-soft)', borderColor: '#e8d4ae', color: '#7b4a0d' }}>
-                        <Icon name="alert" size={12} /> Some material lines have no rate yet, so the rated total is incomplete.
+                        <Icon name="alert" size={12} /> {tr("Some material lines have no rate yet, so the rated total is incomplete.")}
                       </div>
                     </div>
                   )}
@@ -6930,7 +6930,7 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
 
           <section className="panel">
             <div className="panel-head">
-              <div className="panel-head-copy"><h3>{tr("Latest bill of materials")}</h3><p>The priced procurement position.</p></div>
+              <div className="panel-head-copy"><h3>{tr("Latest bill of materials")}</h3><p>{tr("The priced procurement position.")}</p></div>
               <Icon name="receipt" size={14} style={{ color: 'var(--ink-3)' }} />
             </div>
             <div className="panel-body">
@@ -6944,10 +6944,10 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
                 <>
                   <div className="bom-total">{money(num(bom.totalAmount))} <small>ETB</small></div>
                   <div className="context-line" style={{ marginTop: 7 }}>
-                    <strong>{bomLines.length}</strong> lines · generated {bom.created_at ? new Date(bom.created_at).toLocaleString() : 'previously'}
+                    <strong>{bomLines.length}</strong> {tr('lines')} · {tr('generated')} {bom.created_at ? new Date(bom.created_at).toLocaleString() : tr('previously')}
                   </div>
                   {Number.isFinite(num(bom.storedTotal)) && Math.abs(num(bom.storedTotal) - num(bom.totalAmount)) > 0.009 && (
-                    <p className="helper">Re-priced with current rates; the saved total was {money(num(bom.storedTotal))} ETB.</p>
+                    <p className="helper">{tr("Re-priced with current rates; the saved total was")} {money(num(bom.storedTotal))} ETB.</p>
                   )}
                 </>
               )}
@@ -6958,8 +6958,8 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
         <div className="stack">
           <section className="panel">
             <div className="panel-head">
-              <div className="panel-head-copy"><h3>{tr("Latest progress")}</h3><p>Physical completion and spend.</p></div>
-              <span className={`project-status ${!progress ? 'neutral' : ''}`}>{progress ? 'Recorded' : tr('No entry')}</span>
+              <div className="panel-head-copy"><h3>{tr("Latest progress")}</h3><p>{tr("Physical completion and spend.")}</p></div>
+              <span className={`project-status ${!progress ? 'neutral' : ''}`}>{progress ? tr('Recorded') : tr('No entry')}</span>
             </div>
             <div className="panel-body">
               {!progress ? (
@@ -6967,12 +6967,12 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
               ) : (
                 <>
                   <div className="meter-block" style={{ paddingTop: 0, borderTop: 0 }}>
-                    <div className="meter-head"><span>Work complete</span><strong>{fmt(progressPct, 1)}%</strong></div>
+                    <div className="meter-head"><span>{tr("Work complete")}</span><strong>{fmt(progressPct, 1)}%</strong></div>
                     <div className="meter-track"><div className="meter-fill" style={{ width: `${Math.max(0, Math.min(100, progressPct))}%` }} /></div>
                   </div>
-                  <p className="helper" style={{ color: 'var(--ink-2)', fontSize: 10.5 }}>{money(spent)} ETB spent</p>
+                  <p className="helper" style={{ color: 'var(--ink-2)', fontSize: 10.5 }}>{money(spent)} {tr('ETB spent')}</p>
                   <p className="helper">{progress.notes ? progress.notes : tr('No notes on this entry.')}</p>
-                  <p className="helper">Saved {new Date(progress.created_at).toLocaleString()}</p>
+                  <p className="helper">{tr("Saved")} {new Date(progress.created_at).toLocaleString()}</p>
                 </>
               )}
             </div>
@@ -6980,7 +6980,7 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
 
           <section className="panel">
             <div className="panel-head">
-              <div className="panel-head-copy"><h3>{tr("Payment risk")}</h3><p>Fraud checks recorded against this project.</p></div>
+              <div className="panel-head-copy"><h3>{tr("Payment risk")}</h3><p>{tr("Fraud checks recorded against this project.")}</p></div>
               <Icon name="shield" size={14} style={{ color: blockedAlerts ? 'var(--danger)' : 'var(--signal)' }} />
             </div>
             <div className="panel-body">
@@ -6989,11 +6989,11 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
               ) : (
                 <>
                   <div className="toolbar-row" style={{ marginBottom: 8 }}>
-                    <span className="context-line"><strong>{alerts.length}</strong> {alerts.length === 1 ? 'check' : 'checks'}</span>
-                    <span className={`project-status ${blockedAlerts ? 'attention' : ''}`}>{blockedAlerts} blocked payment</span>
+                    <span className="context-line"><strong>{alerts.length}</strong> {tr(alerts.length === 1 ? 'check' : 'checks')}</span>
+                    <span className={`project-status ${blockedAlerts ? 'attention' : ''}`}>{blockedAlerts} {tr('blocked payment')}</span>
                   </div>
                   <p className="helper" style={{ marginTop: 0 }}>
-                    Most recent: {fmt(alerts[0].fraud_score, 1)}% · {String(alerts[0].recommendation).toUpperCase() === 'BLOCK_PAYMENT' ? 'Block payment' : 'Approve'} · {new Date(alerts[0].created_at).toLocaleDateString()}
+                    {tr('Most recent:')} {fmt(alerts[0].fraud_score, 1)}% · {tr(String(alerts[0].recommendation).toUpperCase() === 'BLOCK_PAYMENT' ? 'Block payment' : 'Approve')} · {new Date(alerts[0].created_at).toLocaleDateString()}
                   </p>
                 </>
               )}
@@ -7024,7 +7024,7 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
                       <div className="kpi-value" style={{ fontSize: 18 }}>{fmt(num(earthworks.net_volume))} <small>m³</small></div>
                     </div>
                   </div>
-                  <p className="helper">{num(earthworks.net_volume) > 0 ? 'Import required' : 'Surplus to export'}.</p>
+                  <p className="helper">{tr(num(earthworks.net_volume) > 0 ? 'Import required' : 'Surplus to export')}.</p>
                 </>
               )}
             </div>
