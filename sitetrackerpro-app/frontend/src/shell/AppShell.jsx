@@ -157,8 +157,8 @@ function CommandPalette({ open, onClose, currentScreen, projects, onNavigate, on
               if (event.key === 'Enter' && navResults[0]) onNavigate(navResults[0].id);
               if (event.key === 'Enter' && !navResults[0] && projectResults[0]) onSelectProject(projectResults[0]);
             }}
-            placeholder="Go to a screen, project or action…"
-            aria-label="Search screens and projects"
+            placeholder={tr('Go to a screen, project or action…')}
+            aria-label={tr('Search screens and projects')}
           />
           <kbd>ESC</kbd>
         </div>
@@ -166,7 +166,7 @@ function CommandPalette({ open, onClose, currentScreen, projects, onNavigate, on
         <div className="command-list">
           {navResults.length > 0 && (
             <>
-              <div className="command-section">Navigate</div>
+              <div className="command-section">{tr('Navigate')}</div>
               {navResults.map(item => (
                 <button
                   key={item.id}
@@ -214,7 +214,7 @@ function CommandPalette({ open, onClose, currentScreen, projects, onNavigate, on
                 <Icon name="plus" size={15} />
                 <span className="command-item-copy">
                   <span className="command-item-title">{tr("Create a project")}</span>
-                  <span className="command-item-sub">Set budget, location and delivery window</span>
+                  <span className="command-item-sub">{tr('Set budget, location and delivery window')}</span>
                 </span>
               </button>
             </>
@@ -224,15 +224,15 @@ function CommandPalette({ open, onClose, currentScreen, projects, onNavigate, on
             <div className="empty" style={{ margin: 8 }}>
               <div className="empty-icon"><Icon name="search" /></div>
               <h4>{tr("Nothing matched")}</h4>
-              <p>Try a module name, a project name or a location.</p>
+              <p>{tr('Try a module name, a project name or a location.')}</p>
             </div>
           )}
         </div>
 
         <div className="command-footer">
-          <span><kbd>↵</kbd> open</span>
-          <span><kbd>ESC</kbd> close</span>
-          <span style={{ marginLeft: 'auto' }}>Search across the workspace</span>
+          <span><kbd>↵</kbd> {tr('open')}</span>
+          <span><kbd>ESC</kbd> {tr('close')}</span>
+          <span style={{ marginLeft: 'auto' }}>{tr('Search across the workspace')}</span>
         </div>
       </div>
     </div>
@@ -384,7 +384,7 @@ function IntelligenceDock({ open, onClose, token, projects, activeProject, onNav
           </div>
           <div className="drawer-head-copy">
             <h3>Site AI</h3>
-            <div className="drawer-sub"><span className="status-dot" /> Grounded records · hosted AI for open questions</div>
+            <div className="drawer-sub"><span className="status-dot" /> {tr('Grounded records · hosted AI for open questions')}</div>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label={tr("Close assistant")}><Icon name="x" /></button>
         </div>
@@ -399,12 +399,12 @@ function IntelligenceDock({ open, onClose, token, projects, activeProject, onNav
           </div>
 
           <div className="ai-context">
-            <div className="ai-context-label"><Icon name="sparkles" size={12} /> Operational context</div>
-            <p>{project ? `${project.name} is active. Ask for progress, quantities, risk or an engineering take-off.` : 'No project is active yet. Ask about the workspace or create your first project.'}</p>
+            <div className="ai-context-label"><Icon name="sparkles" size={12} /> {tr('Operational context')}</div>
+            <p>{project ? `${project.name} — ${tr('is active. Ask for progress, quantities, risk or an engineering take-off.')}` : tr('No project is active yet. Ask about the workspace or create your first project.')}</p>
             <div className="ai-context-meta">
-              <span className="chip">{projects.length} project{projects.length === 1 ? '' : 's'}</span>
+              <span className="chip">{projects.length} {tr(projects.length === 1 ? 'project' : 'projects')}</span>
               <span className="chip">ETB {compactMoney(totalBudget)}</span>
-              <span className="chip">{alertCount} risk flag{alertCount === 1 ? '' : 's'}</span>
+              <span className="chip">{alertCount} {tr(alertCount === 1 ? 'risk flag' : 'risk flags')}</span>
             </div>
           </div>
 
@@ -415,8 +415,8 @@ function IntelligenceDock({ open, onClose, token, projects, activeProject, onNav
               onChange={event => setShareContext(event.target.checked)}
             />
             <span>
-              <strong>Share project summary</strong>
-              <small>Progress notes are never sent. Turn this off to send only your question and no chat history.</small>
+              <strong>{tr('Share project summary')}</strong>
+              <small>{tr('Progress notes are never sent. Turn this off to send only your question and no chat history.')}</small>
             </span>
           </label>
 
@@ -438,18 +438,18 @@ function IntelligenceDock({ open, onClose, token, projects, activeProject, onNav
               </div>
 
               <div className="ai-signals">
-                <div className="ai-signals-label">Live signals</div>
+                <div className="ai-signals-label">{tr('Live signals')}</div>
                 <div className="ai-signal">
                   <span className="twin-row-icon done"><Icon name="database" size={12} /></span>
-                  <span className="twin-row-copy"><strong>Portfolio value</strong><span>ETB {totalBudget.toLocaleString(undefined, { maximumFractionDigits: 0 })} across active budgets</span></span>
+                  <span className="twin-row-copy"><strong>{tr('Portfolio value')}</strong><span>ETB {totalBudget.toLocaleString(undefined, { maximumFractionDigits: 0 })} {tr('across active budgets')}</span></span>
                 </div>
                 <div className="ai-signal">
                   <span className="twin-row-icon"><Icon name="mapPin" size={12} /></span>
-                  <span className="twin-row-copy"><strong>Site context</strong><span>{projects.filter(project => project.location).length} of {projects.length} projects have a location</span></span>
+                  <span className="twin-row-copy"><strong>{tr('Site context')}</strong><span>{projects.filter(project => project.location).length} {tr('of')} {projects.length} {tr('projects have a location')}</span></span>
                 </div>
                 <div className="ai-signal">
                   <span className={`twin-row-icon ${alertCount > 0 ? '' : 'done'}`}><Icon name={alertCount > 0 ? 'alert' : 'shield'} size={12} /></span>
-                  <span className="twin-row-copy"><strong>Payment assurance</strong><span>{alertCount > 0 ? `${alertCount} risk flags need review` : 'No open payment risk flags'}</span></span>
+                  <span className="twin-row-copy"><strong>{tr('Payment assurance')}</strong><span>{alertCount > 0 ? `${alertCount} ${tr('risk flags need review')}` : tr('No open payment risk flags')}</span></span>
                 </div>
               </div>
             </>
@@ -501,12 +501,12 @@ function IntelligenceDock({ open, onClose, token, projects, activeProject, onNav
           />
           <button type="submit" className="ai-send" disabled={!input.trim() || thinking} aria-label="Send message"><Icon name="arrowRight" size={16} /></button>
         </form>
-        <div className="ai-disclaimer">Grounded in workspace records, with hosted AI for open questions. Progress notes stay out of hosted requests. Verify before acting or certifying work.</div>
+        <div className="ai-disclaimer">{tr('Grounded in workspace records, with hosted AI for open questions. Progress notes stay out of hosted requests. Verify before acting or certifying work.')}</div>
 
         {!project && (
           <div style={{ padding: '0 14px 12px' }}>
             <button className="btn btn-primary btn-sm" style={{ width: '100%' }} onClick={() => { onClose(); onNavigate('new-project'); }}>
-              <Icon name="plus" size={13} /> Create a project
+              <Icon name="plus" size={13} /> {tr('Create a project')}
             </button>
           </div>
         )}
@@ -637,7 +637,7 @@ export default function AppShell({
 
       <main className={`app-main${currentScreen === 'gis' ? ' app-main--gis' : ''}`}>{children}</main>
 
-      <nav className="mobile-bottom" aria-label="Field navigation">
+      <nav className="mobile-bottom" aria-label={tr('Field navigation')}>
         {[
           ['dashboard', t('nav.dashboard'), 'overview'],
           ['gis', t('nav.map'), 'map'],
@@ -651,7 +651,7 @@ export default function AppShell({
         ))}
         <button className="mobile-tab" onClick={() => setAiOpen(true)}>
           <Icon name="sparkles" size={18} />
-          Site AI
+          {tr('Site AI')}
         </button>
       </nav>
 

@@ -243,14 +243,14 @@ export default function CommandBar({
 
   const menus = useMemo(() => ([
     {
-      label: 'File',
+      label: tr('File'),
       items: [
-        { label: 'New project', icon: 'plus', hint: 'N', run: () => navigate('new-project') },
+        { label: tr('New project'), icon: 'plus', hint: 'N', run: () => navigate('new-project') },
         {
-          label: 'Import / Export',
+          label: tr('Import / Export'),
           icon: 'upload',
           submenu: [
-            { label: 'Import GeoJSON / CSV / DXF', icon: 'upload', run: () => goGis('panel:import') },
+            { label: tr('Import GeoJSON / CSV / DXF'), icon: 'upload', run: () => goGis('panel:import') },
             { label: tr('Export active layer (GeoJSON)'), icon: 'download', run: () => goGis('export:geojson') },
             { label: tr('Export attribute table (CSV)'), icon: 'download', run: () => goGis('export:csv') },
             { label: tr('BIM / IFC import'), icon: 'cube', run: () => navigate('bim-import') }
@@ -263,60 +263,60 @@ export default function CommandBar({
       ]
     },
     {
-      label: 'Layers',
+      label: tr('Layers'),
       items: [
-        { label: 'Toggle layer & asset tree', icon: 'layers', hint: 'L', run: () => goGis('panel:layers') },
+        { label: tr('Toggle layer & asset tree'), icon: 'layers', hint: 'L', run: () => goGis('panel:layers') },
         { label: tr('Attribute table'), icon: 'table', run: () => goGis('panel:table') },
         { label: tr('Ethiopia coverage'), icon: 'globe', run: () => goGis('panel:ethiopia') },
-        { label: 'Survey control points', icon: 'compass', run: () => navigate('surveying') },
+        { label: tr('Survey control points'), icon: 'compass', run: () => navigate('surveying') },
         { label: tr('Georeferencing'), icon: 'georef', run: () => goGis('panel:georef') }
       ]
     },
     {
-      label: 'Analysis',
+      label: tr('Analysis'),
       items: [
-        { label: 'Measure distance', icon: 'ruler', hint: 'M', run: () => goGis('tool:measure-distance') },
-        { label: 'Measure area', icon: 'ruler', run: () => goGis('tool:measure-area') },
+        { label: tr('Measure distance'), icon: 'ruler', hint: 'M', run: () => goGis('tool:measure-distance') },
+        { label: tr('Measure area'), icon: 'ruler', run: () => goGis('tool:measure-area') },
         { label: tr('Buffer / clip / intersect'), icon: 'buffer', run: () => goGis('panel:analysis') },
         { divider: true },
         { label: tr('Cut & fill volumes'), icon: 'cutfill', hint: 'C', run: () => goGis('tool:cut-fill') },
         { label: tr('Clash & encroachment'), icon: 'clash', hint: 'K', run: () => goGis('tool:clash') },
-        { label: 'Slope hazards', icon: 'slope', run: () => goGis('tool:clash-slope') }
+        { label: tr('Slope hazards'), icon: 'slope', run: () => goGis('tool:clash-slope') }
       ]
     },
     {
-      label: 'View',
+      label: tr('View'),
       items: [
-        { label: theme === 'dark' ? 'Light GIS theme' : 'Dark GIS theme', icon: theme === 'dark' ? 'sun' : 'moon', run: onToggleTheme },
+        { label: tr(theme === 'dark' ? 'Light GIS theme' : 'Dark GIS theme'), icon: theme === 'dark' ? 'sun' : 'moon', run: onToggleTheme },
         {
-          label: 'Basemap',
+          label: tr('Basemap'),
           icon: 'map',
           submenu: BASEMAP_CHOICES.filter(choice => !choice.local).map(choice => ({
-            label: choice.label,
+            label: tr(choice.label),
             icon: 'map',
             run: () => chooseBasemap(choice.id)
           }))
         },
         { divider: true },
-        { label: 'Toggle left panel', icon: 'panel', run: () => goGis('panel:layers') },
-        { label: 'Toggle inspector', icon: 'panel', run: () => goGis('panel:inspector') },
+        { label: tr('Toggle left panel'), icon: 'panel', run: () => goGis('panel:layers') },
+        { label: tr('Toggle inspector'), icon: 'panel', run: () => goGis('panel:inspector') },
         { label: tr('Fit project extent'), icon: 'maximize', hint: 'F', run: () => goGis('map:fit') }
       ]
     },
     {
-      label: 'CAD / BIM',
+      label: tr('CAD / BIM'),
       items: [
-        { label: 'Import BIM / IFC model', icon: 'cube', run: () => navigate('bim-import') },
-        { label: 'Open digital twin', icon: 'cube', run: () => navigate('3d-viewer') },
+        { label: tr('Import BIM / IFC model'), icon: 'cube', run: () => navigate('bim-import') },
+        { label: tr('Open digital twin'), icon: 'cube', run: () => navigate('3d-viewer') },
         { divider: true },
         { label: tr('Export layer to DXF'), icon: 'download', hint: '⌘D', run: () => goGis('export:dxf') },
         { label: tr('Export layer to KML'), icon: 'globe', run: () => goGis('export:kml') },
         { label: tr('Export layer to Shapefile'), icon: 'layers', run: () => goGis('export:shp') },
-        { label: 'Import DXF / KML / Shapefile', icon: 'upload', run: () => goGis('panel:import') }
+        { label: tr('Import DXF / KML / Shapefile'), icon: 'upload', run: () => goGis('panel:import') }
       ]
     },
     {
-      label: 'Reports',
+      label: tr('Reports'),
       items: [
         { label: tr('Progress & budget'), icon: 'chart', run: () => navigate('project-dashboard') },
         { label: tr('Quantity survey'), icon: 'clipboard', run: () => navigate('quantity-survey') },
@@ -325,7 +325,7 @@ export default function CommandBar({
       ]
     },
     {
-      label: 'Team',
+      label: tr('Team'),
       items: [
         { label: tr('Team & access'), icon: 'shield', run: () => navigate('team') },
         { label: tr('Account & security'), icon: 'key', run: () => navigate('account') },
@@ -335,45 +335,45 @@ export default function CommandBar({
       ]
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ]), [theme, currentScreen]);
+  ]), [theme, currentScreen, t]);
 
-  const roleLabel = ROLE_LABELS[role] || 'Member';
+  const roleLabel = tr(ROLE_LABELS[role] || 'Member');
 
   // Tier 2 is the contextual ribbon: the same 40px strip swaps its actions with the active mode,
   // the way ArcGIS Pro's ribbon tabs and AutoCAD Web's contextual panels do.
   const ribbonActions = {
     overview: [
-      { label: 'New project', icon: 'plus', run: () => navigate('new-project') },
+      { label: tr('New project'), icon: 'plus', run: () => navigate('new-project') },
       { label: tr('Projects'), icon: 'projects', run: () => navigate('projects') },
-      { label: 'Progress', icon: 'chart', run: () => navigate('project-dashboard') }
+      { label: tr('Progress'), icon: 'chart', run: () => navigate('project-dashboard') }
     ],
     map: [
-      { label: 'Fit', icon: 'maximize', run: () => goGis('map:fit') },
+      { label: tr('Fit'), icon: 'maximize', run: () => goGis('map:fit') },
       { label: tr('Layers'), icon: 'layers', run: () => goGis('panel:layers') },
       { label: tr('Inspector'), icon: 'panel', run: () => goGis('panel:inspector') },
-      { label: 'Import', icon: 'upload', run: () => goGis('panel:import') },
+      { label: tr('Import'), icon: 'upload', run: () => goGis('panel:import') },
       { label: tr('Export DXF'), icon: 'download', run: () => goGis('export:dxf') },
-      { label: 'Print', icon: 'file', run: () => goGis('map:print') }
+      { label: tr('Print'), icon: 'file', run: () => goGis('map:print') }
     ],
     bim: [
-      { label: 'Import model', icon: 'upload', run: () => navigate('bim-import') },
-      { label: 'Open twin', icon: 'cube', run: () => navigate('3d-viewer') },
-      { label: 'Place on map', icon: 'target', run: () => goGis('panel:georef') }
+      { label: tr('Import model'), icon: 'upload', run: () => navigate('bim-import') },
+      { label: tr('Open twin'), icon: 'cube', run: () => navigate('3d-viewer') },
+      { label: tr('Place on map'), icon: 'target', run: () => goGis('panel:georef') }
     ],
     terrain: [
-      { label: 'Cut & fill', icon: 'mountain', run: () => goGis('tool:cut-fill') },
+      { label: tr('Cut & fill'), icon: 'mountain', run: () => goGis('tool:cut-fill') },
       { label: tr('Clash check'), icon: 'alert', run: () => goGis('tool:clash') },
-      { label: 'Slope hazards', icon: 'activity', run: () => goGis('tool:clash-slope') },
+      { label: tr('Slope hazards'), icon: 'activity', run: () => goGis('tool:clash-slope') },
       { label: tr('Export DXF'), icon: 'download', run: () => goGis('export:dxf') }
     ],
     cost: [
       { label: tr('Quantity survey'), icon: 'clipboard', run: () => navigate('quantity-survey') },
-      { label: 'Materials', icon: 'box', run: () => navigate('materials') },
+      { label: tr('Materials'), icon: 'box', run: () => navigate('materials') },
       { label: tr('Export DXF'), icon: 'download', run: () => goGis('export:dxf') }
     ],
     payment: [
-      { label: 'Progress report', icon: 'chart', run: () => navigate('project-dashboard') },
-      { label: 'Risk register', icon: 'shield', run: () => navigate('fraud') },
+      { label: tr('Progress report'), icon: 'chart', run: () => navigate('project-dashboard') },
+      { label: tr('Risk register'), icon: 'shield', run: () => navigate('fraud') },
       { label: tr('Audit trail'), icon: 'receipt', run: () => navigate('audit') }
     ]
   }[activeTab] || [];
@@ -425,7 +425,7 @@ export default function CommandBar({
 
         <div className="cmd-project">
           <label className="cmd-project-label" htmlFor={projects.length ? 'cmd-project-select' : undefined}>
-            <Icon name="building" size={12} /> Project
+            <Icon name="building" size={12} /> {tr('Project')}
           </label>
           {projects.length === 0 ? (
             <button
@@ -435,7 +435,7 @@ export default function CommandBar({
               title={tr("There are no projects yet. Create one to open the workspaces.")}
             >
               <Icon name="plus" size={11} />
-              <span className="cmd-project-empty-label">No projects yet — create one</span>
+              <span className="cmd-project-empty-label">{tr('No projects yet — create one')}</span>
             </button>
           ) : (
             <select
@@ -446,7 +446,7 @@ export default function CommandBar({
                 if (project) { onSelectProject(project); navigate('project-details'); }
               }}
             >
-              <option value="">Portfolio · all projects</option>
+              <option value="">{tr('Portfolio · all projects')}</option>
               {projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
             </select>
           )}
@@ -485,7 +485,7 @@ export default function CommandBar({
 
       <div className="cmdbar-center">
         <span className="cmd-breadcrumb" aria-label="Location">
-          <span className="cmd-crumb-parent">{activeProject?.name || 'Portfolio'}</span>
+          <span className="cmd-crumb-parent">{activeProject?.name || tr('Portfolio')}</span>
           <span className="cmd-crumb-sep">›</span>
           <strong>{meta?.label || 'Overview'}</strong>
         </span>
@@ -523,20 +523,20 @@ export default function CommandBar({
                   onClick={() => chooseBasemap(choice.id)}
                 >
                   <Icon name="map" size={14} />
-                  <span>{choice.label}</span>
+                  <span>{tr(choice.label)}</span>
                   {basemap === choice.id && <Icon name="check" size={13} />}
                 </button>
               ))}
               <div className="cmd-menu-divider" role="separator" />
               <button type="button" role="menuitem" className="cmd-menu-item" onClick={() => { onToggleTheme(); setBasemapOpen(false); }}>
                 <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />
-                <span>{theme === 'dark' ? 'Light GIS theme' : 'Dark GIS theme'}</span>
+                <span>{tr(theme === 'dark' ? 'Light GIS theme' : 'Dark GIS theme')}</span>
               </button>
             </div>
           )}
         </div>
 
-        <button type="button" className="cmd-icon" onClick={onToggleTheme} title={`${theme === 'dark' ? 'Light' : 'Dark'} GIS theme`} aria-label="Toggle GIS theme">
+                  <button type="button" className="cmd-icon" onClick={onToggleTheme} title={tr(theme === 'dark' ? 'Light GIS theme' : 'Dark GIS theme')} aria-label={tr('Toggle GIS theme')}>
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={15} />
         </button>
 
@@ -558,8 +558,8 @@ export default function CommandBar({
           {profileOpen && (
             <div className="cmd-menu cmd-profile-menu" role="menu">
               <div className="cmd-profile-head">
-                <strong>Workspace operator</strong>
-                <small>{roleLabel} · {activeProject?.name || 'Portfolio'}</small>
+                <strong>{tr('Workspace operator')}</strong>
+                <small>{roleLabel} · {activeProject?.name || tr('Portfolio')}</small>
               </div>
               <button type="button" role="menuitem" className="cmd-menu-item" onClick={() => { setProfileOpen(false); navigate('account'); }}>
                 <Icon name="key" size={14} /><span>{tr("Account & security")}</span>
@@ -575,7 +575,7 @@ export default function CommandBar({
               </button>
               <div className="cmd-menu-divider" role="separator" />
               <button type="button" role="menuitem" className="cmd-menu-item danger" onClick={onLogout}>
-                <Icon name="logout" size={14} /><span>Log out</span>
+                <Icon name="logout" size={14} /><span>{tr('Log out')}</span>
               </button>
             </div>
           )}
@@ -620,8 +620,8 @@ export default function CommandBar({
               const forward = tabEdges.right;
               strip.scrollBy({ left: (forward ? 1 : -1) * Math.max(140, Math.round(strip.clientWidth * 0.6)), behavior: 'smooth' });
             }}
-            title={tabEdges.right ? 'More modes' : 'Earlier modes'}
-            aria-label={tabEdges.right ? 'Show more modes' : 'Show earlier modes'}
+            title={tr(tabEdges.right ? 'More modes' : 'Earlier modes')}
+            aria-label={tr(tabEdges.right ? 'Show more modes' : 'Show earlier modes')}
           >
             <Icon name={tabEdges.right ? 'chevronRight' : 'chevronLeft'} size={14} />
           </button>
