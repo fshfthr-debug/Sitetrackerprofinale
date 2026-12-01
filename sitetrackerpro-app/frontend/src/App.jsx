@@ -2072,17 +2072,17 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
           <div className="eyebrow">{tr("Operations / live portfolio")}</div>
           <h1 className="page-title">{tr("Infrastructure overview")}</h1>
           <p className="page-sub">
-            One operating picture across field evidence, spatial records and commercial control.
+            {tr("One operating picture across field evidence, spatial records and commercial control.")}
             {' '}
             {new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
           </p>
         </div>
         <div className="page-actions">
           <button className="btn" onClick={() => setCurrentScreen('gis')}>
-            <Icon name="map" size={14} /> Open map
+            <Icon name="map" size={14} /> {tr("Open map")}
           </button>
           <button className="btn btn-primary" onClick={() => setCurrentScreen('new-project')}>
-            <Icon name="plus" size={14} /> New project
+            <Icon name="plus" size={14} /> {tr("New project")}
           </button>
         </div>
       </div>
@@ -2091,35 +2091,34 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
         <div className="kpi">
           <div className="kpi-label"><Icon name="building" size={12} /> {tr("Active projects")}</div>
           <div className="kpi-value">{projects.length}</div>
-          <div className="kpi-meta"><strong>{projects.filter(project => project.location).length}</strong> with site context</div>
+          <div className="kpi-meta"><strong>{projects.filter(project => project.location).length}</strong> {tr("with site context")}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label"><Icon name="database" size={12} /> Portfolio value</div>
+          <div className="kpi-label"><Icon name="database" size={12} /> {tr("Portfolio value")}</div>
           <div className="kpi-value">{compactValue(totalBudget)} <small>ETB</small></div>
-          <div className="kpi-meta">{totalBudget > 0 ? 'Across active budgets' : 'No budgets recorded'}</div>
+          <div className="kpi-meta">{totalBudget > 0 ? tr('Across active budgets') : tr('No budgets recorded')}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label"><Icon name="shield" size={12} /> Open risk flags</div>
+          <div className="kpi-label"><Icon name="shield" size={12} /> {tr("Open risk flags")}</div>
           <div className="kpi-value">{alertCount}</div>
           <div className={`kpi-meta ${alertCount > 0 ? 'warn' : ''}`}>
-            <span className={alertCount > 0 ? 'warn' : 'good'}>{alertCount > 0 ? 'Review required' : 'All clear'}</span>
-            {alertCount > 0 ? ' · payment assurance' : ' · no payment blocks'}
+            <span className={alertCount > 0 ? 'warn' : 'good'}>{alertCount > 0 ? tr('Review required') : tr('All clear')}</span>
+            {alertCount > 0 ? ` · ${tr('payment assurance')}` : ` · ${tr('no payment blocks')}`}
           </div>
         </div>
         <div className="kpi">
-          <div className="kpi-label"><Icon name="activity" size={12} /> Field reporting</div>
+          <div className="kpi-label"><Icon name="activity" size={12} /> {tr("Field reporting")}</div>
           <div className="kpi-value">{coverage}<small>%</small></div>
-          <div className="kpi-meta"><strong>{reported}</strong> of {projects.length} projects reporting</div>
+          <div className="kpi-meta"><strong>{reported}</strong> {tr("of")} {projects.length} {tr("projects reporting")}</div>
         </div>
       </div>
 
       <section className="module-band">
         <div className="module-band-head">
-          <div className="eyebrow">Modules</div>
+          <div className="eyebrow">{tr("Modules")}</div>
           <h2 className="module-band-title">{tr("One platform, every stage of the site")}</h2>
           <p className="module-band-sub">
-            Capture, georeference, model and certify in one connected record. Open a module to see the
-            workspace behind the numbers above.
+            {tr("Capture, georeference, model and certify in one connected record. Open a module to see the workspace behind the numbers above.")}
           </p>
         </div>
         <div className="module-tiles">
@@ -2133,10 +2132,10 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
                 <img src={module.photo} alt={module.title} loading="lazy" />
                 <span className="module-tile-icon"><Icon name={module.icon} size={19} /></span>
               </button>
-              <h3 className="module-tile-title">{module.title}</h3>
-              <p className="module-tile-copy">{module.copy}</p>
+              <h3 className="module-tile-title">{tr(module.title)}</h3>
+              <p className="module-tile-copy">{tr(module.copy)}</p>
               <button className="module-tile-link" onClick={() => setCurrentScreen(module.screen)}>
-                Learn more <Icon name="chevronRight" size={11} />
+                {tr("Learn more")} <Icon name="chevronRight" size={11} />
               </button>
             </article>
           ))}
@@ -2149,10 +2148,10 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
             <div className="panel-head">
               <div className="panel-head-copy">
                 <h3>{tr("Needs attention")}</h3>
-                <p>What changed, what is missing and what to do next.</p>
+                <p>{tr("What changed, what is missing and what to do next.")}</p>
               </div>
               <button className="panel-action" onClick={() => setCurrentScreen('fraud')}>
-                Risk register <Icon name="chevronRight" size={12} />
+                {tr("Risk register")} <Icon name="chevronRight" size={12} />
               </button>
             </div>
             <div className="panel-body">
@@ -2160,8 +2159,8 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
                 <div className="attention-item">
                   <div className="attention-icon"><Icon name="clock" size={14} /></div>
                   <div className="attention-copy">
-                    <div className="attention-title">Reading field and commercial records…</div>
-                    <div className="attention-detail">The attention list will update as records load.</div>
+                    <div className="attention-title">{tr("Reading field and commercial records…")}</div>
+                    <div className="attention-detail">{tr("The attention list will update as records load.")}</div>
                   </div>
                 </div>
               ) : attention.length === 0 ? (
@@ -2170,7 +2169,7 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
                   <h4>{tr("No active projects yet")}</h4>
                   <p>{tr("Create a project to start an evidence chain from field capture to payment assurance.")}</p>
                   <button className="btn btn-primary btn-sm" onClick={() => setCurrentScreen('new-project')}>
-                    <Icon name="plus" size={13} /> Create project
+                    <Icon name="plus" size={13} /> {tr("Create project")}
                   </button>
                 </div>
               ) : (
@@ -2181,8 +2180,8 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
                         <Icon name={item.icon} size={14} />
                       </div>
                       <div className="attention-copy">
-                        <div className="attention-title">{item.title}</div>
-                        <div className="attention-detail">{item.detail}</div>
+                        <div className="attention-title">{tr(item.title)}</div>
+                        <div className="attention-detail">{tr(item.detail)}</div>
                       </div>
                       <button
                         className="attention-action"
@@ -2191,7 +2190,7 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
                           setCurrentScreen(item.screen);
                         }}
                       >
-                        {item.action}
+                        {tr(item.action)}
                       </button>
                     </div>
                   ))}
@@ -2204,10 +2203,10 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
             <div className="panel-head">
               <div className="panel-head-copy">
                 <h3>{tr("Project portfolio")}</h3>
-                <p>Operational status, value and the next action for each site.</p>
+                <p>{tr("Operational status, value and the next action for each site.")}</p>
               </div>
               <button className="panel-action" onClick={() => setCurrentScreen('projects')}>
-                View all <Icon name="chevronRight" size={12} />
+                {tr("View all")} <Icon name="chevronRight" size={12} />
               </button>
             </div>
             <div className="panel-body flush">
@@ -2235,9 +2234,9 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
                         <div style={{ minWidth: 0 }}>
                           <div className="project-name">{project.name}</div>
                           <div className="project-meta">
-                            <span>{project.location || 'Location missing'}</span>
+                            <span>{project.location || tr('Location missing')}</span>
                             <span>·</span>
-                            <span>{pct === null ? 'Progress not recorded' : `${fmt(pct, 0)}% complete`}</span>
+                            <span>{pct === null ? tr('Progress not recorded') : `${fmt(pct, 0)}${tr('% complete')}`}</span>
                           </div>
                         </div>
                         <div className="project-money">
@@ -2246,7 +2245,7 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
                         </div>
                         <span className={`project-status ${needsAttention ? 'attention' : ''}`}>
                           <span className="status-dot" style={{ width: 4, height: 4, boxShadow: 'none', background: needsAttention ? 'currentColor' : undefined }} />
-                          {needsAttention ? 'Attention' : 'On track'}
+                          {needsAttention ? tr('Attention') : tr('On track')}
                         </span>
                         <Icon name="chevronRight" size={15} className="project-arrow" />
                       </button>
@@ -2261,29 +2260,29 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
             <div className="panel-head">
               <div className="panel-head-copy">
                 <h3>{tr("Commercial control")}</h3>
-                <p>Physical progress against recorded spend{leadProject ? ` · ${leadProject.name}` : ''}.</p>
+                <p>{tr("Physical progress against recorded spend")}{leadProject ? ` · ${leadProject.name}` : ''}.</p>
               </div>
               <button className="panel-action" onClick={() => setCurrentScreen('project-dashboard')}>
-                Open ledger <Icon name="chevronRight" size={12} />
+                {tr("Open ledger")} <Icon name="chevronRight" size={12} />
               </button>
             </div>
             <div className="panel-body">
               <div className="meter-block">
-                <div className="meter-head"><span>Physical progress</span><strong>{leadPct === null ? 'Not recorded' : `${fmt(leadPct, 1)}%`}</strong></div>
+                <div className="meter-head"><span>{tr("Physical progress")}</span><strong>{leadPct === null ? tr('Not recorded') : `${fmt(leadPct, 1)}%`}</strong></div>
                 <div className="meter-track"><div className="meter-fill" style={{ width: `${leadPct || 0}%` }} /></div>
               </div>
               <div className="meter-block">
-                <div className="meter-head"><span>Budget used</span><strong>{leadBudget > 0 ? `${fmt(leadSpendPct, 1)}%` : 'No budget'}</strong></div>
+                <div className="meter-head"><span>{tr("Budget used")}</span><strong>{leadBudget > 0 ? `${fmt(leadSpendPct, 1)}%` : tr('No budget')}</strong></div>
                 <div className="meter-track"><div className={`meter-fill ${leadSpendPct > (leadPct || 0) ? 'warn' : 'copper'}`} style={{ width: `${leadSpendPct}%` }} /></div>
               </div>
               <div className={`commercial-note ${leadPct === null || leadBurnGap < -1 ? 'warn' : ''}`}>
                 <Icon name={leadPct === null ? 'alert' : leadBurnGap < -1 ? 'alert' : 'checkCircle'} size={12} />
                 <span>
                   {leadPct === null
-                    ? 'No physical progress has been recorded, so cost performance cannot be certified.'
+                    ? tr('No physical progress has been recorded, so cost performance cannot be certified.')
                     : leadBurnGap < -1
-                      ? `Spend is ${fmt(Math.abs(leadBurnGap), 1)} points ahead of physical progress. Review before certification.`
-                      : 'Physical progress and recorded spend are broadly aligned.'}
+                      ? `${tr('Spend is')} ${fmt(Math.abs(leadBurnGap), 1)} ${tr('points ahead of physical progress. Review before certification.')}`
+                      : tr('Physical progress and recorded spend are broadly aligned.')}
                 </span>
               </div>
             </div>
@@ -2295,45 +2294,45 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
             <div className="panel-head">
               <div className="panel-head-copy">
                 <h3>{tr("Operational brief")}</h3>
-                <p>Site AI · grounded in current records</p>
+                <p>{tr("Site AI · grounded in current records")}</p>
               </div>
-              <div className="brief-label"><span className="brief-live" /> Live</div>
+              <div className="brief-label"><span className="brief-live" /> {tr("Live")}</div>
             </div>
             <div className="panel-body">
               <div className="brief-copy">
                 {leadProject ? (
                   <>
-                    <em>{leadProject.name}</em> is the active site.
+                    <em>{leadProject.name}</em> {tr("is the active site.")}
                     {leadPct === null
-                      ? ' Field progress is not recorded yet, so cost performance cannot be certified.'
-                      : ` Work is ${fmt(leadPct, 0)}% complete and the evidence chain is available for review.`}
+                      ? ` ${tr('Field progress is not recorded yet, so cost performance cannot be certified.')}`
+                      : ` ${tr('Work is')} ${fmt(leadPct, 0)}${tr('% complete and the evidence chain is available for review.')}`}
                   </>
                 ) : (
-                  <>The workspace is ready. Add a project to begin the evidence chain from ground control to payment assurance.</>
+                  <>{tr("The workspace is ready. Add a project to begin the evidence chain from ground control to payment assurance.")}</>
                 )}
               </div>
 
               <div className="brief-checks">
                 <div className={`brief-check ${alertCount > 0 ? 'warn' : ''}`}>
                   <Icon name={alertCount > 0 ? 'alert' : 'checkCircle'} size={13} />
-                  <span><strong>{alertCount > 0 ? `${alertCount} risk flag${alertCount === 1 ? '' : 's'}` : 'Payment assurance'}</strong> {alertCount > 0 ? 'need review before the next certificate.' : 'is clear across the active portfolio.'}</span>
+                  <span><strong>{alertCount > 0 ? `${alertCount} risk flag${alertCount === 1 ? '' : 's'}` : tr('Payment assurance')}</strong> {alertCount > 0 ? tr('need review before the next certificate.') : tr('is clear across the active portfolio.')}</span>
                 </div>
                 <div className={`brief-check ${reported < projects.length ? 'warn' : ''}`}>
                   <Icon name={reported < projects.length ? 'clock' : 'checkCircle'} size={13} />
-                  <span><strong>{tr("Field reporting")}</strong> {reported < projects.length ? `is missing on ${projects.length - reported} project${projects.length - reported === 1 ? '' : 's'}.` : 'is current for every active project.'}</span>
+                  <span><strong>{tr("Field reporting")}</strong> {reported < projects.length ? `is missing on ${projects.length - reported} project${projects.length - reported === 1 ? '' : 's'}.` : tr('is current for every active project.')}</span>
                 </div>
                 <div className="brief-check">
                   <Icon name="map" size={13} />
-                  <span><strong>Spatial evidence</strong> {projects.some(project => project.location) ? 'has a site anchor in the portfolio.' : 'needs a site location before maps can be trusted.'}</span>
+                  <span><strong>{tr("Spatial evidence")}</strong> {projects.some(project => project.location) ? tr('has a site anchor in the portfolio.') : tr('needs a site location before maps can be trusted.')}</span>
                 </div>
               </div>
 
               <div className="brief-actions">
                 <button className="btn btn-light btn-sm" onClick={() => setCurrentScreen(leadProject ? 'project-dashboard' : 'new-project')}>
-                  {leadProject ? 'Review progress' : tr('Create project')} <Icon name="arrowRight" size={12} />
+                  {leadProject ? tr('Review progress') : tr('Create project')} <Icon name="arrowRight" size={12} />
                 </button>
                 <button className="btn btn-dark btn-sm" onClick={() => setCurrentScreen('fraud')}>
-                  Review risk
+                  {tr("Review risk")}
                 </button>
               </div>
             </div>
@@ -2356,7 +2355,7 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
                 ].map(([screen, icon, title, copy]) => (
                   <button className="twin-row" key={screen} onClick={() => setCurrentScreen(screen)} style={{ background: 'none', borderWidth: 0, borderRight: 0, borderBottom: 0, borderLeft: 0, textAlign: 'left', width: '100%' }}>
                     <span className="twin-row-icon"><Icon name={icon} size={12} /></span>
-                    <span className="twin-row-copy"><strong>{title}</strong><span>{copy}</span></span>
+                    <span className="twin-row-copy"><strong>{tr(title)}</strong><span>{tr(copy)}</span></span>
                     <Icon name="chevronRight" size={12} style={{ color: 'var(--line-strong)' }} />
                   </button>
                 ))}
@@ -2383,8 +2382,8 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
             ].map(([number, title, copy]) => (
               <div className="stage" key={number}>
                 <div className="stage-number">{number}</div>
-                <div className="stage-title">{title}</div>
-                <div className="stage-copy">{copy}</div>
+                <div className="stage-title">{tr(title)}</div>
+                <div className="stage-copy">{tr(copy)}</div>
               </div>
             ))}
           </div>
@@ -6543,13 +6542,13 @@ function ProjectsScreen({ token, projects, projectsError, fetchProjects, setSele
     <div className="page">
       <div className="page-head">
         <div className="page-head-copy">
-          <div className="eyebrow">Portfolio / project records</div>
+          <div className="eyebrow">{tr("Portfolio / project records")}</div>
           <h1 className="page-title">{tr("Projects")}</h1>
           <p className="page-sub">{tr("Every site, its commercial envelope and the records that support it.")}</p>
         </div>
         <div className="page-actions">
           <button className="btn btn-primary" onClick={() => setCurrentScreen('new-project')}>
-            <Icon name="plus" size={14} /> New project
+            <Icon name="plus" size={14} /> {tr("New project")}
           </button>
         </div>
       </div>
@@ -6558,7 +6557,7 @@ function ProjectsScreen({ token, projects, projectsError, fetchProjects, setSele
         <div className="section-note" role="alert" style={{ color: 'var(--danger)', background: 'var(--danger-soft)', borderColor: '#ecc9c4' }}>
           <Icon name="alert" size={13} /> {projectsError}
           <button className="btn btn-sm" style={{ marginLeft: 'auto' }} onClick={() => fetchProjects && fetchProjects()}>
-            <Icon name="refresh" size={12} /> Try again
+            <Icon name="refresh" size={12} /> {tr("Try again")}
           </button>
         </div>
       )}
@@ -6585,18 +6584,18 @@ function ProjectsScreen({ token, projects, projectsError, fetchProjects, setSele
                 <span className="project-status"><span className="status-dot" style={{ width: 4, height: 4, boxShadow: 'none' }} /> {tr("Active")}</span>
               </div>
               <h3>{project.name}</h3>
-              <div className="portfolio-location"><Icon name="mapPin" size={11} /> {project.location || 'Location not set'}</div>
+              <div className="portfolio-location"><Icon name="mapPin" size={11} /> {project.location || tr('Location not set')}</div>
               <div className="portfolio-metrics">
                 <div className="portfolio-metric">
-                  <span>Budget</span>
+                  <span>{tr("Budget")}</span>
                   <strong>{project.budget == null ? '—' : `ETB ${compactValue(project.budget)}`}</strong>
                 </div>
                 <div className="portfolio-metric">
-                  <span>Timeline</span>
-                  <strong>{project.timeline ? `${project.timeline} months` : 'Not set'}</strong>
+                  <span>{tr("Timeline")}</span>
+                  <strong>{project.timeline ? `${project.timeline} ${tr('months')}` : tr('Not set')}</strong>
                 </div>
               </div>
-              <div className="portfolio-open">Open project record <Icon name="arrowRight" size={12} /></div>
+              <div className="portfolio-open">{tr("Open project record")} <Icon name="arrowRight" size={12} /></div>
             </button>
           ))}
         </div>
