@@ -530,28 +530,27 @@ function AuthScreen({ setToken, sessionExpired = false, notice = '' }) {
         </div>
 
         <div className="auth-copy">
-          <div className="auth-kicker">Infrastructure intelligence platform</div>
-          <h1>Ground truth,<br />meet <em>operational clarity.</em></h1>
+          <div className="auth-kicker">{tr("Infrastructure intelligence platform")}</div>
+          <h1>{tr("Ground truth,")}<br />{tr("meet")} <em>{tr("operational clarity.")}</em></h1>
           <p>
-            One command surface for field evidence, geospatial records, digital twins and
-            commercial assurance. Built for teams accountable for what happens on site.
+            {tr("One command surface for field evidence, geospatial records, digital twins and commercial assurance. Built for teams accountable for what happens on site.")}
           </p>
           <div className="auth-proof">
             <div><strong>{tr("Field")}</strong><span>{tr("Control points, observations and evidence capture")}</span></div>
-            <div><strong>Spatial</strong><span>Georeferenced layers, terrain and map workflows</span></div>
-            <div><strong>{tr("Control")}</strong><span>Quantities, progress and payment risk in one chain</span></div>
+            <div><strong>{tr("Spatial")}</strong><span>{tr("Georeferenced layers, terrain and map workflows")}</span></div>
+            <div><strong>{tr("Control")}</strong><span>{tr("Quantities, progress and payment risk in one chain")}</span></div>
           </div>
         </div>
 
-        <div className="auth-foot">SiteTrackerPro · Addis Ababa · Infrastructure operations</div>
+        <div className="auth-foot">{tr("SiteTrackerPro · Addis Ababa · Infrastructure operations")}</div>
       </section>
 
       <section className="auth-panel">
         <div className="auth-form">
           <Brand size={42} />
-          <h2>{isLogin ? 'Welcome back' : 'Create your workspace'}</h2>
+          <h2>{isLogin ? tr('Welcome back') : tr('Create your workspace')}</h2>
           <p className="auth-form-sub">
-            {isLogin ? 'Sign in to the operating picture.' : 'Start with a project, then bring your field data into context.'}
+            {isLogin ? tr('Sign in to the operating picture.') : tr('Start with a project, then bring your field data into context.')}
           </p>
 
           {notice && !error && (
@@ -562,14 +561,14 @@ function AuthScreen({ setToken, sessionExpired = false, notice = '' }) {
 
           {sessionExpired && !error && (
             <div className="section-note" style={{ background: 'var(--amber-soft)', borderColor: '#e8d4ae', color: '#7b4a0d' }} role="status">
-              <Icon name="clock" size={13} /> Your session expired. Sign in again to continue where you left off.
+              <Icon name="clock" size={13} /> {tr("Your session expired. Sign in again to continue where you left off.")}
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="auth-fields">
             {!isLogin && (
               <div className="field">
-                <label htmlFor="auth-name">Full name</label>
+                <label htmlFor="auth-name">{tr("Full name")}</label>
                 <input
                   id="auth-name"
                   className="input"
@@ -596,7 +595,7 @@ function AuthScreen({ setToken, sessionExpired = false, notice = '' }) {
               </div>
             )}
             <div className="field">
-              <label htmlFor="auth-email">Work email</label>
+              <label htmlFor="auth-email">{tr("Work email")}</label>
               <input
                 id="auth-email"
                 className="input"
@@ -610,7 +609,7 @@ function AuthScreen({ setToken, sessionExpired = false, notice = '' }) {
               />
             </div>
             <div className="field">
-              <label htmlFor="auth-password">Password</label>
+              <label htmlFor="auth-password">{tr("Password")}</label>
               <input
                 id="auth-password"
                 className="input"
@@ -634,25 +633,25 @@ function AuthScreen({ setToken, sessionExpired = false, notice = '' }) {
             {error && <div className="auth-error" role="alert">{error}</div>}
 
             <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>
-              {busy ? 'Connecting…' : isLogin ? 'Enter workspace' : 'Create workspace'}
+              {busy ? tr('Connecting…') : isLogin ? tr('Enter workspace') : tr('Create workspace')}
               {!busy && <Icon name="arrowRight" size={14} />}
             </button>
           </form>
 
           <div className="auth-switch">
-            {isLogin ? "Don't have a workspace? " : 'Already have a workspace? '}
+            {isLogin ? tr("Don't have a workspace? ") : tr('Already have a workspace? ')}
             <button onClick={() => { setIsLogin(!isLogin); setError(''); }}>
-              {isLogin ? 'Create one' : 'Sign in'}
+              {isLogin ? tr('Create one') : tr('Sign in')}
             </button>
           </div>
 
           {isLogin && (
             <div className="auth-switch" style={{ marginTop: 6 }}>
-              <button onClick={() => { setForgot(true); setError(''); }}>Forgot your password?</button>
+              <button onClick={() => { setForgot(true); setError(''); }}>{tr("Forgot your password?")}</button>
             </div>
           )}
 
-          <p className="auth-legal">Access is logged. Survey observations and commercial records remain the authoritative source.</p>
+          <p className="auth-legal">{tr("Access is logged. Survey observations and commercial records remain the authoritative source.")}</p>
         </div>
       </section>
     </div>
