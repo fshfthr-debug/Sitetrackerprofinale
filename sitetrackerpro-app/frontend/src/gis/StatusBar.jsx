@@ -38,8 +38,8 @@ export default function StatusBar({ cursor, zoom, elevation, workingCrs, layers 
     : '—';
 
   return (
-    <footer className="telemetry" aria-label="Map telemetry">
-      <span className="tel-item tel-brand"><span className="tel-dot" />{projectName || 'No project'}</span>
+    <footer className="telemetry" aria-label={tr('Map telemetry')}>
+      <span className="tel-item tel-brand"><span className="tel-dot" />{projectName || tr('No project')}</span>
       <span className="tel-item">
         <span className="tel-key">LAT</span>
         {cursor ? cursor.lat.toFixed(6) : '—'}
@@ -61,26 +61,26 @@ export default function StatusBar({ cursor, zoom, elevation, workingCrs, layers 
         {Number.isFinite(elevation) ? `${elevation.toFixed(1)} m` : '—'}
       </span>
       <span className="tel-item">
-        <span className="tel-key">ZOOM</span>
+        <span className="tel-key">{tr('ZOOM')}</span>
         {zoom.toFixed(2)}
       </span>
       <span className="tel-item">
-        <span className="tel-key">SCALE</span>
+        <span className="tel-key">{tr('SCALE')}</span>
         {scaleLabel}
       </span>
       <span className="tel-item">
-        <span className="tel-key">LAYERS</span>
+        <span className="tel-key">{tr('LAYERS')}</span>
         {layers}
       </span>
       <span className="tel-item tel-spacer" />
       <span
         className={`tel-item tel-basemap${basemapNote ? ' is-fallback' : ''}`}
-        title={basemapNote || `Basemap source: ${basemap || 'Esri raster'}`}
+        title={basemapNote || `Basemap source: ${basemap || tr('Esri raster')}`}
       >
         <span className="tel-key">{tr("BASE")}</span>
-        {basemap || 'Esri raster'}
+        {basemap || tr('Esri raster')}
       </span>
-      <span className="tel-item tel-theme">{theme === 'light' ? 'Light GIS' : tr('Dark GIS')}</span>
+      <span className="tel-item tel-theme">{theme === 'light' ? tr('Light GIS') : tr('Dark GIS')}</span>
       <span className="tel-badge" title={tr("Working coordinate reference system")}>{workingCrs || tr('EPSG:4326')}</span>
     </footer>
   );

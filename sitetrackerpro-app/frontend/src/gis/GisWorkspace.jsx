@@ -411,7 +411,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
     if (!map || !mapReady || !model3d) return undefined;
     let cancelled = false;
     let handle = null;
-    setModel3dStatus({ state: 'loading', message: 'Preparing the 3D layer…' });
+    setModel3dStatus({ state: 'loading', message: tr('Preparing the 3D layer…') });
     attachGeoreferencedModel(map, {
       placement: model3d,
       url: `${API_URL}${model3d.model.fileUrl}`,
@@ -1742,7 +1742,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
     if (activeTool === 'draw') {
       return drawMode === 'point' ? `${sketch.length} point${sketch.length === 1 ? '' : 's'}` : `${formatSurface(sketchArea)} · ${formatLength(sketchLength)}`;
     }
-    if (activeTool === 'clash') return clashResult ? `${clashResult.clashCount} conflicts` : 'Run a check in the inspector';
+    if (activeTool === 'clash') return clashResult ? `${clashResult.clashCount} conflicts` : tr('Run a check in the inspector');
     return null;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTool, measureMode, drawMode, sketch, sketchArea, sketchLength, units, clashResult]);
@@ -2085,26 +2085,26 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
             {error && (
               <div className="gis-toast error" role="alert">
                 <Icon name="alert" size={13} /> <span>{error}</span>
-                <button type="button" onClick={() => setError('')} aria-label="Dismiss"><Icon name="x" size={11} /></button>
+                <button type="button" onClick={() => setError('')} aria-label={tr('Dismiss')}><Icon name="x" size={11} /></button>
               </div>
             )}
             {notice && (
               <div className="gis-toast">
                 <Icon name="checkCircle" size={13} /> <span>{notice}</span>
-                <button type="button" onClick={() => setNotice('')} aria-label="Dismiss"><Icon name="x" size={11} /></button>
+                <button type="button" onClick={() => setNotice('')} aria-label={tr('Dismiss')}><Icon name="x" size={11} /></button>
               </div>
             )}
             {busy && <div className="gis-toast"><Icon name="clock" size={13} /> <span>{busy}</span></div>}
             {basemapError && basemapId === 'local' && (
               <div className="gis-toast error">
-                <Icon name="alert" size={13} /> <span>No local extract. Run <code>node scripts/build-basemap.js</code> or choose another basemap.</span>
+                <Icon name="alert" size={13} /> <span>{tr('No local extract. Run')} <code>node scripts/build-basemap.js</code> {tr('or choose another basemap.')}</span>
               </div>
             )}
           </div>
         )}
 
         <div className={`gis-rail gis-glass${leftOpen ? '' : ' collapsed'}`}>
-          <button type="button" className="rail-toggle" onClick={() => setLeftOpen(value => !value)} aria-label="Toggle layer and asset tree">
+          <button type="button" className="rail-toggle" onClick={() => setLeftOpen(value => !value)} aria-label={tr('Toggle layer and asset tree')}>
             <Icon name={leftOpen ? 'chevronLeft' : 'chevronRight'} size={12} />
           </button>
           <div style={{ ...styles.card, borderColor: 'var(--copper)' }}>
@@ -2193,7 +2193,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                     </p>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                       <button onClick={saveView} disabled={savingView} style={styles.button}>
-                        {savingView ? 'Saving…' : tr('Save view')}
+                        {savingView ? tr('Saving…') : tr('Save view')}
                       </button>
                       <button id="gis-print-open" onClick={openPrintLayout} style={styles.buttonSmall}>{tr("Print layout")}</button>
                       <button onClick={deleteWorkspace} style={styles.buttonSmall}>{tr("Delete workspace")}</button>
@@ -2206,12 +2206,12 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                 )}
 
                 <div style={{ borderTop: '1px solid var(--line)', marginTop: '10px', paddingTop: '10px' }}>
-                  <label style={styles.helper}>New workspace</label>
+                  <label style={styles.helper}>{tr('New workspace')}</label>
                   <div style={{ display: 'flex', gap: '6px' }}>
                     <input
                       value={newName}
                       onChange={event => setNewName(event.target.value)}
-                      placeholder={project ? `${project.name} GIS` : 'Workspace name'}
+                      placeholder={project ? `${project.name} GIS` : tr('Workspace name')}
                       style={{ ...styles.input, flex: 1 }}
                     />
                     <button onClick={createWorkspace} style={styles.button}>{tr("Create")}</button>
@@ -2238,7 +2238,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
           </div>
 
           {projectId && (
-            <div className="gis-tabs" role="tablist" aria-label="GIS tools">
+            <div className="gis-tabs" role="tablist" aria-label={tr('GIS tools')}>
               {[['workspace', tr('Map')], ['osm', tr('OSM explorer')], ['survey', tr('Survey GIS')], ['georef', tr('Georeferencing')]].map(([key, label]) => (
                 <button
                   key={key}
@@ -2262,7 +2262,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                   Map canvas: <strong>{tr("EPSG:3857")}</strong> (Web Mercator). Layers are requested in
                   {' '}<strong>{tr("EPSG:4326")}</strong> and transformed from each dataset's stored CRS on read.
                 </p>
-                <label style={styles.helper}>Working CRS (cursor readout)</label>
+                <label style={styles.helper}>{tr('Working CRS (cursor readout)')}</label>
                 <select
                   id="gis-working-crs"
                   value={workingCrs}
@@ -2292,13 +2292,13 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                       </button>
                     </>
                   ) : (
-                    <span style={{ fontFamily: 'Calibri' }}>Move the pointer over the map to read coordinates.</span>
+                    <span style={{ fontFamily: 'Calibri' }}>{tr('Move the pointer over the map to read coordinates.')}</span>
                   )}
                 </div>
                 <div style={{ borderTop: '1px solid var(--line)', marginTop: '10px', paddingTop: '10px' }}>
-                  <label style={styles.helper}>Reproject a dataset (in place)</label>
+                  <label style={styles.helper}>{tr('Reproject a dataset (in place)')}</label>
                   {datasets.length === 0 ? (
-                    <p style={styles.helper}>No datasets to reproject.</p>
+                    <p style={styles.helper}>{tr('No datasets to reproject.')}</p>
                   ) : (
                     <>
                       <select
@@ -2328,21 +2328,20 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                           disabled={reprojecting || !reprojectDatasetId}
                           onClick={() => reprojectDataset(datasets.find(item => String(item.id) === String(reprojectDatasetId)))}
                         >
-                          {reprojecting ? 'Working…' : 'Reproject'}
+                          {reprojecting ? tr('Working…') : tr('Reproject')}
                         </button>
                       </div>
                     </>
                   )}
                   <p style={{ ...styles.helper, fontSize: '11px' }}>
-                    {workingCrsDef ? `${workingCrsDef.units}; ${workingCrsDef.axis}.` : ''} proj4js converts x/y only:
-                    no datum grid shift, no vertical datum.
+                    {workingCrsDef ? `${workingCrsDef.units}; ${workingCrsDef.axis}.` : ''} {tr('proj4js converts x/y only: no datum grid shift, no vertical datum.')}
                   </p>
                 </div>
               </div>
 
               <div style={{ ...styles.card, marginTop: '12px' }}>
                 <h3 style={{ marginTop: 0 }}>{tr("Layers")}</h3>
-                {layers.length === 0 && <p style={styles.helper}>No layers yet. Add a dataset, DEM hillshade or the survey points below.</p>}
+                {layers.length === 0 && <p style={styles.helper}>{tr('No layers yet. Add a dataset, DEM hillshade or the survey points below.')}</p>}
                 {[...layers].sort((a, b) => b.zIndex - a.zIndex).map(layer => (
                   <div key={layer.id} style={styles.layerRow}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -2365,7 +2364,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                         style={{ flex: 1 }}
                         title={tr("Layer opacity")}
                       />
-                      <button onClick={() => zoomToLayer(layer)} style={styles.buttonSmall}>Zoom</button>
+                      <button onClick={() => zoomToLayer(layer)} style={styles.buttonSmall}>{tr('Zoom')}</button>
                       {layer.kind !== 'terrain' && (
                         <button
                           id={`layer-style-toggle-${layer.id}`}
@@ -2439,7 +2438,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                               })}
                               style={{ display: 'block', width: '100%', padding: '5px 6px', marginTop: '3px', border: '1px solid var(--line-strong)', borderRadius: '4px', fontSize: '12px' }}
                             >
-                              <option value="">No labels</option>
+                              <option value="">{tr('No labels')}</option>
                               {Array.from(new Set([...(labelFieldsByLayer[layer.id] || []), ...(layer.style?.labelField ? [layer.style.labelField] : [])])).map(field => (
                                 <option key={field} value={field}>{field}</option>
                               ))}
@@ -2483,14 +2482,14 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                             </label>
                           </div>
                           <p style={{ fontSize: '10px', color: 'var(--ink-3)', margin: '5px 0 0' }}>
-                            Up to 400 labels are drawn on screen. Labels and annotations are screen overlays and are not included in the raster print capture.
+                            {tr('Up to 400 labels are drawn on screen. Labels and annotations are screen overlays and are not included in the raster print capture.')}
                           </p>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center', marginTop: '7px' }}>
                           <span style={{ fontSize: '10px', color: 'var(--ink-3)' }}>
-                            {layer.kind === 'survey' ? 'Benchmarks stay red; colour applies to control points.' : 'Saved to the layer style.'}
+                            {layer.kind === 'survey' ? tr('Benchmarks stay red; colour applies to control points.') : tr('Saved to the layer style.')}
                           </span>
-                          <button id={`layer-reset-${layer.id}`} onClick={() => resetLayerStyle(layer)} style={styles.buttonSmall}>Reset</button>
+                          <button id={`layer-reset-${layer.id}`} onClick={() => resetLayerStyle(layer)} style={styles.buttonSmall}>{tr('Reset')}</button>
                         </div>
                       </div>
                     )}
@@ -2546,14 +2545,14 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               <div style={{ ...styles.card, marginTop: '12px' }}>
                 <h3 style={{ marginTop: 0 }}>{tr("Annotations")}</h3>
                 <p style={{ ...styles.helper, marginTop: 0 }}>
-                  Place map notes for context. Notes are saved to this workspace and can be dragged or deleted.
+                  {tr('Place map notes for context. Notes are saved to this workspace and can be dragged or deleted.')}
                 </p>
                 <input
                   id="gis-annotation-text"
                   value={annotationText}
                   maxLength={240}
                   onChange={event => setAnnotationText(event.target.value)}
-                  placeholder="Note text"
+                  placeholder={tr('Note text')}
                   style={{ ...styles.input, width: '100%', marginBottom: '6px' }}
                 />
                 <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -2576,7 +2575,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                     disabled={annotationMode}
                     style={{ ...styles.button, padding: '7px 10px', opacity: annotationMode ? 0.65 : 1 }}
                   >
-                    {annotationMode ? 'Click the map…' : 'Place on map'}
+                    {annotationMode ? tr('Click the map…') : tr('Place on map')}
                   </button>
                   {annotationMode && (
                     <button onClick={() => setAnnotationMode(false)} style={styles.buttonSmall}>{tr("Cancel")}</button>
@@ -2613,9 +2612,9 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               <div style={{ ...styles.card, marginTop: '12px' }}>
                 <h3 style={{ marginTop: 0 }}>{tr("Add layer")}</h3>
 
-                <label style={styles.helper}>Project datasets</label>
+                <label style={styles.helper}>{tr('Project datasets')}</label>
                 {datasets.length === 0 ? (
-                  <p style={styles.helper}>No saved GIS datasets for this project yet.</p>
+                  <p style={styles.helper}>{tr('No saved GIS datasets for this project yet.')}</p>
                 ) : (
                   <div style={{ display: 'flex', gap: '6px' }}>
                     <select
@@ -2643,7 +2642,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                 )}
 
                 <div style={{ borderTop: '1px solid var(--line)', marginTop: '12px', paddingTop: '10px' }}>
-                  <label style={styles.helper}>Import dataset (GeoJSON, CSV, KML, Shapefile, DXF or DWG)</label>
+                  <label style={styles.helper}>{tr('Import dataset (GeoJSON, CSV, KML, Shapefile, DXF or DWG)')}</label>
                   <input
                     id="gis-import-file"
                     ref={fileInputRef}
@@ -2656,7 +2655,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                     id="gis-import-name"
                     value={importName}
                     onChange={event => setImportName(event.target.value)}
-                    placeholder="Dataset name (optional)"
+                    placeholder={tr('Dataset name (optional)')}
                     style={{ ...styles.input, width: '100%', marginBottom: '6px' }}
                   />
                   <div style={{ display: 'flex', gap: '6px' }}>
@@ -2671,7 +2670,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                       ))}
                     </select>
                     <button onClick={importDataset} disabled={importing} style={styles.button}>
-                      {importing ? 'Importing…' : 'Import'}
+                      {importing ? tr('Importing…') : tr('Import')}
                     </button>
                   </div>
                   <p style={{ ...styles.helper, fontSize: '11px' }}>
@@ -2722,11 +2721,10 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               <div style={{ ...styles.card, marginTop: '12px' }}>
                 <h3 style={{ marginTop: 0 }}>{tr("Spatial analysis")}</h3>
                 <p style={{ ...styles.helper, marginTop: 0 }}>
-                  Geometry is computed in the chosen projected CRS, then saved as a dataset in
-                  EPSG:4326 and added to the map. Geographic coordinates are never used for lengths or areas.
+                  {tr('Geometry is computed in the chosen projected CRS, then saved as a dataset in EPSG:4326 and added to the map. Geographic coordinates are never used for lengths or areas.')}
                 </p>
 
-                <label style={styles.helper}>Operation</label>
+                <label style={styles.helper}>{tr('Operation')}</label>
                 <select
                   id="gis-analysis-operation"
                   value={analysis.operation}
@@ -2735,12 +2733,12 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                 >
                   <option value="buffer">{tr("Buffer (metres)")}</option>
                   <option value="clip">{tr("Clip to mask")}</option>
-                  <option value="intersect">Intersect</option>
+                  <option value="intersect">{tr('Intersect')}</option>
                   <option value="dissolve">{tr("Dissolve polygons")}</option>
                   <option value="measure">{tr("Area / length")}</option>
                 </select>
 
-                <label style={styles.helper}>Input dataset</label>
+                <label style={styles.helper}>{tr('Input dataset')}</label>
                 <select
                   id="gis-analysis-input"
                   value={analysis.inputId}
@@ -2755,7 +2753,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
 
                 {['clip', 'intersect'].includes(analysis.operation) && (
                   <>
-                    <label style={styles.helper}>{analysis.operation === 'clip' ? 'Clip mask (polygons)' : 'Overlay dataset (polygons)'}</label>
+                    <label style={styles.helper}>{analysis.operation === 'clip' ? tr('Clip mask (polygons)') : tr('Overlay dataset (polygons)')}</label>
                     <select
                       id="gis-analysis-overlay"
                       value={analysis.overlayId}
@@ -2793,7 +2791,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                       id="gis-analysis-dissolve-by"
                       value={analysis.dissolveBy}
                       onChange={event => setAnalysis(current => ({ ...current, dissolveBy: event.target.value }))}
-                      placeholder="e.g. kind; leaves empty to dissolve all"
+                      placeholder={tr('e.g. kind; leaves empty to dissolve all')}
                       style={{ ...styles.input, width: '100%', marginBottom: '6px' }}
                     />
                   </>
@@ -2815,12 +2813,12 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                   id="gis-analysis-name"
                   value={analysis.name}
                   onChange={event => setAnalysis(current => ({ ...current, name: event.target.value }))}
-                  placeholder="Result name (optional)"
+                  placeholder={tr('Result name (optional)')}
                   style={{ ...styles.input, width: '100%', marginBottom: '6px' }}
                 />
 
                 <button id="gis-analysis-run" onClick={runAnalysis} disabled={analysing} style={styles.button}>
-                  {analysing ? 'Computing…' : 'Run analysis'}
+                  {analysing ? tr('Computing…') : tr('Run analysis')}
                 </button>
 
                 {analysisResult && (
@@ -2841,7 +2839,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                               <tr style={{ color: 'var(--ink-3)' }}>
                                 <th style={{ textAlign: 'left', padding: '2px' }}>{tr("Feature")}</th>
                                 <th style={{ textAlign: 'right', padding: '2px' }}>{tr("Area m²")}</th>
-                                <th style={{ textAlign: 'right', padding: '2px' }}>Length m</th>
+                                <th style={{ textAlign: 'right', padding: '2px' }}>{tr('Length m')}</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -2921,8 +2919,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                 <Icon name="building" size={18} />
                 <h3>{tr("No project open")}</h3>
                 <p>
-                  Layers, survey points, terrain and the 3D model all belong to a project. Choose one
-                  from the project list in the top bar and this workspace opens with it.
+                  {tr('Layers, survey points, terrain and the 3D model all belong to a project. Choose one from the project list in the top bar and this workspace opens with it.')}
                 </p>
                 {onCreateProject && (
                   <button type="button" className="gis-noproject-action" onClick={onCreateProject}>
@@ -2940,8 +2937,8 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                   onChange={event => { setMapQuery(event.target.value); setMapSearchOpen(true); }}
                   onFocus={() => setMapSearchOpen(true)}
                   onBlur={() => setTimeout(() => setMapSearchOpen(false), 120)}
-                  placeholder="Find a feature in this workspace…"
-                  aria-label="Search features on the map"
+                  placeholder={tr('Find a feature in this workspace…')}
+                  aria-label={tr('Search features on the map')}
                 />
                 {mapQuery && (
                   <button
@@ -2976,15 +2973,15 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               <div className="map-badge"><Icon name="compass" size={11} /> <strong>{workingCrs}</strong></div>
             </div>
 
-            <div className="map-hud" role="toolbar" aria-label="Map view controls">
+            <div className="map-hud" role="toolbar" aria-label={tr('Map view controls')}>
               <button type="button" className="map-hud-btn" onClick={fitProject} title={tr("Fit project extent (F)")}>
                 <Icon name="maximize" size={13} /><span>{tr("Fit")}</span>
               </button>
               <button type="button" className="map-hud-btn" onClick={saveView} disabled={savingView} title={tr("Save the current map view")}>
-                <Icon name="check" size={13} /><span>{savingView ? 'Saving…' : tr('Save view')}</span>
+                <Icon name="check" size={13} /><span>{savingView ? tr('Saving…') : tr('Save view')}</span>
               </button>
               <button type="button" className="map-hud-btn" onClick={openPrintLayout} title={tr("Print layout (P)")}>
-                <Icon name="file" size={13} /><span>Print</span>
+                <Icon name="file" size={13} /><span>{tr('Print')}</span>
               </button>
               <button type="button" className={`map-hud-btn${ethiopiaOpen ? ' active' : ''}`} onClick={() => setEthiopiaOpen(value => !value)} title={tr("Ethiopia coverage")}>
                 <Icon name="globe" size={13} /><span>{tr("Ethiopia")}</span>
@@ -2996,18 +2993,18 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               style={{ ...styles.map, height: '100%', border: 0, borderRadius: 0 }}
             />
 
-            <button className="icon-btn map-geolocate" onClick={locateMe} title={tr("Locate field position")} aria-label="Locate field position">
+            <button className="icon-btn map-geolocate" onClick={locateMe} title={tr("Locate field position")} aria-label={tr('Locate field position')}>
               <Icon name="locate" size={16} />
             </button>
 
             {/* The drawers slide fully off the canvas, so their handles live on the map, not inside them. */}
             {!leftOpen && (
-              <button type="button" className="drawer-tab left" onClick={() => setLeftOpen(true)} aria-label="Open the layer and asset drawer">
+              <button type="button" className="drawer-tab left" onClick={() => setLeftOpen(true)} aria-label={tr('Open the layer and asset drawer')}>
                 <Icon name="layers" size={13} /><span>{tr("Layers")}</span>
               </button>
             )}
             {!inspectorOpen && (
-              <button type="button" className="drawer-tab right" onClick={() => setInspectorOpen(true)} aria-label="Open the inspector drawer">
+              <button type="button" className="drawer-tab right" onClick={() => setInspectorOpen(true)} aria-label={tr('Open the inspector drawer')}>
                 <Icon name="panel" size={13} /><span>{tr('Inspector')}</span>
               </button>
             )}
@@ -3046,7 +3043,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                   id="gis-table-filter"
                   value={tableFilter}
                   onChange={event => setTableFilter(event.target.value)}
-                  placeholder="Filter rows…"
+                  placeholder={tr('Filter rows…')}
                   style={{ ...styles.input, flex: 1, minWidth: '160px' }}
                 />
                 <span style={{ ...styles.helper, margin: 0 }}>
@@ -3054,8 +3051,8 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                 </span>
                 {tableDataset && (
                   <>
-                    <button onClick={() => exportDataset(tableDataset, 'geojson')} style={styles.buttonSmall}>Export GeoJSON</button>
-                    <button onClick={() => exportDataset(tableDataset, 'csv')} style={styles.buttonSmall}>Export CSV</button>
+                    <button onClick={() => exportDataset(tableDataset, 'geojson')} style={styles.buttonSmall}>{tr('Export GeoJSON')}</button>
+                    <button onClick={() => exportDataset(tableDataset, 'csv')} style={styles.buttonSmall}>{tr('Export CSV')}</button>
                   </>
                 )}
               </div>
@@ -3109,13 +3106,13 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
         </div>
 
         <aside className={`gis-inspector gis-glass${inspectorOpen ? '' : ' collapsed'}`}>
-          <button type="button" className="rail-toggle right" onClick={() => setInspectorOpen(value => !value)} aria-label="Toggle inspector">
+          <button type="button" className="rail-toggle right" onClick={() => setInspectorOpen(value => !value)} aria-label={tr('Toggle inspector')}>
             <Icon name={inspectorOpen ? 'chevronRight' : 'chevronLeft'} size={12} />
           </button>
 
           <div className="inspector-section">
             <div className="inspector-section-head">
-              <strong><Icon name="cursor" size={13} /> Feature record</strong>
+              <strong><Icon name="cursor" size={13} /> {tr('Feature record')}</strong>
               {selected && (
                 <button type="button" className="icon-btn" onClick={() => setSelected(null)} aria-label={tr("Clear selection")}>
                   <Icon name="x" size={12} />
@@ -3166,7 +3163,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
         layers={layers.length}
         projectName={project?.name}
         theme={theme}
-        basemap={mapKey ? 'MapTiler vector' : 'Esri raster'}
+        basemap={mapKey ? tr('MapTiler vector') : tr('Esri raster')}
         basemapNote={basemapNote}
       />
 
@@ -3202,7 +3199,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
         open={Boolean(regionRecord)}
         onClose={() => setRegionRecord(null)}
         kicker="Ethiopia / regional coverage"
-        title={regionRecord ? regionLabel(regionRecord.name) : 'Region'}
+        title={regionRecord ? regionLabel(regionRecord.name) : tr('Region')}
         icon="globe"
         size="md"
         ariaLabel="Ethiopia region record"
@@ -3222,7 +3219,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                 Zoom to region
               </button>
             )}
-            <button type="button" className="btn btn-sm" onClick={fitEthiopia}>Whole country</button>
+            <button type="button" className="btn btn-sm" onClick={fitEthiopia}>{tr('Whole country')}</button>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => setRegionRecord(null)}>{tr("Close")}</button>
           </div>
         }
@@ -3236,12 +3233,12 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
             <div className="eth-region-record">
               <div className="eth-facts">
                 <div className="eth-fact"><small>{tr("Capital")}</small><strong>{meta?.capital || '—'}</strong></div>
-                <div className="eth-fact"><small>Type</small><strong>{meta?.kind || 'Regional unit'}</strong></div>
-                <div className="eth-fact"><small>Projects placed</small><strong>{regionRecord.projects.length}</strong></div>
-                <div className="eth-fact"><small>Share of portfolio</small><strong>{share}%</strong></div>
+                <div className="eth-fact"><small>{tr('Type')}</small><strong>{meta?.kind || 'Regional unit'}</strong></div>
+                <div className="eth-fact"><small>{tr('Projects placed')}</small><strong>{regionRecord.projects.length}</strong></div>
+                <div className="eth-fact"><small>{tr('Share of portfolio')}</small><strong>{share}%</strong></div>
               </div>
               <div>
-                <strong style={{ fontSize: 11 }}>Projects in this region</strong>
+                <strong style={{ fontSize: 11 }}>{tr('Projects in this region')}</strong>
                 {regionRecord.projects.length === 0 ? (
                   <p style={{ ...styles.helper, marginBottom: 0 }}>
                     No project location resolves to this region yet. Type the town or region on the

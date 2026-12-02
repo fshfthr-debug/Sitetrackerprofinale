@@ -30,13 +30,13 @@ export default function EthiopiaCoveragePanel({
   const toggle = (key) => setLayers(value => ({ ...value, [key]: !value[key] }));
 
   return (
-    <section className="eth-panel" aria-label="Ethiopia coverage">
+    <section className="eth-panel" aria-label={tr('Ethiopia coverage')}>
       <div className="eth-head">
         <div>
           <h4>{tr("Ethiopia coverage")}</h4>
-          <p>National regions, place search and where the portfolio sits.</p>
+          <p>{tr('National regions, place search and where the portfolio sits.')}</p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close Ethiopia coverage">
+        <button type="button" onClick={onClose} aria-label={tr('Close Ethiopia coverage')}>
           <Icon name="x" size={13} />
         </button>
       </div>
@@ -70,8 +70,8 @@ export default function EthiopiaCoveragePanel({
           <input
             value={query}
             onChange={event => setQuery(event.target.value)}
-            placeholder="Search a town or region…"
-            aria-label="Search Ethiopian places"
+            placeholder={tr('Search a town or region…')}
+            aria-label={tr('Search Ethiopian places')}
           />
         </label>
 
@@ -116,15 +116,12 @@ export default function EthiopiaCoveragePanel({
 
         {coverage.unplaced.length > 0 && (
           <p className="eth-note">
-            {coverage.unplaced.length} project{coverage.unplaced.length === 1 ? '' : 's'} have no
-            recognisable Ethiopian location and are not counted above. Add a town or region on the
-            project record.
+            {coverage.unplaced.length} project{coverage.unplaced.length === 1 ? '' : 's'} {tr('have no recognisable Ethiopian location and are not counted above. Add a town or region on the project record.')}
           </p>
         )}
 
         <p className="eth-note">
-          Boundaries: geoBoundaries ETH ADM1 (2016, CC BY 4.0), simplified. Ethiopia has created
-          further regions since 2023; they are not in this layer yet.
+          {tr('Boundaries: geoBoundaries ETH ADM1 (2016, CC BY 4.0), simplified. Ethiopia has created further regions since 2023; they are not in this layer yet.')}
         </p>
       </div>
     </section>

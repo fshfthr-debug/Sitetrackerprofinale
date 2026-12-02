@@ -88,7 +88,7 @@ export default function SurveyGis({
   };
 
   if (!projectId) {
-    return <p style={styles.helper}>Select a project to import survey control points.</p>;
+    return <p style={styles.helper}>{tr('Select a project to import survey control points.')}</p>;
   }
 
   return (
@@ -109,11 +109,11 @@ export default function SurveyGis({
           <button id="survey-add-layer" onClick={onAddSurveyLayer} style={styles.button}>
             Add survey points to map
           </button>
-          <button onClick={onSurveyChanged} style={styles.buttonSmall}>Refresh points</button>
+          <button onClick={onSurveyChanged} style={styles.buttonSmall}>{tr('Refresh points')}</button>
         </div>
 
         <div style={{ borderTop: '1px solid var(--line)', paddingTop: '9px' }}>
-          <label style={styles.helper}>Import control points (CSV)</label>
+          <label style={styles.helper}>{tr('Import control points (CSV)')}</label>
           <input
             id="survey-csv-file"
             type="file"
@@ -133,20 +133,20 @@ export default function SurveyGis({
               ))}
             </select>
             <button id="survey-import" onClick={importCsv} disabled={importing} style={styles.button}>
-              {importing ? 'Importing…' : 'Import'}
+              {importing ? tr('Importing…') : tr('Import')}
             </button>
           </div>
           <input
             id="survey-vertical-datum"
             value={verticalDatum}
             onChange={event => setVerticalDatum(event.target.value)}
-            placeholder="Vertical datum (optional, as recorded)"
+            placeholder={tr('Vertical datum (optional, as recorded)')}
             style={{ ...styles.input, width: '100%', marginBottom: '5px' }}
           />
           <p style={{ ...styles.helper, fontSize: '11px' }}>
-            Required: <code>name</code>, coordinates and <code>elevation</code>. Use
-            {' '}<code>longitude/latitude</code> or, for a projected CRS, <code>easting/northing</code>.
-            Add <code>benchmark</code> (yes/no) to mark benchmarks. Rows are converted to EPSG:4326;
+            Required: <code>{tr('name')}</code>, coordinates and <code>{tr('elevation')}</code>. Use
+            {' '}<code>{tr('longitude/latitude')}</code> or, for a projected CRS, <code>{tr('easting/northing')}</code>.
+            Add <code>{tr('benchmark')}</code> (yes/no) to mark benchmarks. Rows are converted to EPSG:4326;
             elevations are never converted.
           </p>
         </div>
@@ -177,7 +177,7 @@ export default function SurveyGis({
                 ))}
               </select>
               <button id="survey-review" onClick={runReview} disabled={reviewing || !terrainId} style={styles.button}>
-                {reviewing ? 'Sampling…' : 'Review'}
+                {reviewing ? tr('Sampling…') : tr('Review')}
               </button>
             </div>
 
@@ -199,7 +199,7 @@ export default function SurveyGis({
                     </div>
                   </div>
                 ) : (
-                  <p style={styles.helper}>No control point with a benchmark elevation falls inside this DEM.</p>
+                  <p style={styles.helper}>{tr('No control point with a benchmark elevation falls inside this DEM.')}</p>
                 )}
 
                 <div style={{ maxHeight: '260px', overflow: 'auto', border: '1px solid var(--line)', borderRadius: '5px', marginTop: '7px' }}>
@@ -239,7 +239,7 @@ export default function SurveyGis({
       <div style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: '8px', padding: '14px', marginTop: '12px' }}>
         <h3 style={{ marginTop: 0 }}>Control points ({features.length})</h3>
         {features.length === 0 ? (
-          <p style={styles.helper}>No survey control points yet. Import a CSV above.</p>
+          <p style={styles.helper}>{tr('No survey control points yet. Import a CSV above.')}</p>
         ) : (
           <div style={{ maxHeight: '260px', overflow: 'auto', border: '1px solid var(--line)', borderRadius: '5px' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>

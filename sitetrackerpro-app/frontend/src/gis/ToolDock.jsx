@@ -6,18 +6,18 @@ import Icon from '../ui/Icon';
 // `group` splits the rail into the four logical blocks an engineer expects: navigate, measure,
 // earthworks, georeference. A hairline divider renders wherever the group changes.
 export const MAP_TOOLS = [
-  { id: 'select', group: 'navigate', label: 'Select / Inspect', icon: 'cursor', key: 'V', hint: 'Click a feature to inspect it' },
-  { id: 'pan', group: 'navigate', label: 'Pan', icon: 'pan', key: 'H', hint: 'Drag to pan the map' },
-  { id: 'measure', group: 'measure', label: 'Measure Distance / Area', icon: 'ruler', key: 'M', hint: 'Click to add points, double-click to finish' },
-  { id: 'draw', group: 'measure', label: tr('Draw Polygon / Point'), icon: 'pen', key: 'D', hint: 'Click vertices, double-click to close the polygon' },
-  { id: 'cut-fill', group: 'earthworks', label: 'Cut / Fill Volume', icon: 'cutfill', key: 'C', hint: 'Draw a polygon and compute volumes against a DEM' },
-  { id: 'clash', group: 'earthworks', label: tr('Clash Check'), icon: 'clash', key: 'K', hint: 'Check clearance between layers or slope hazards' },
-  { id: 'georef', group: 'georeference', label: 'Georeference', icon: 'georef', key: 'G', hint: 'Fit a raster or drawing to survey control' }
+  { id: 'select', group: 'navigate', label: tr('Select / Inspect'), icon: 'cursor', key: 'V', hint: tr('Click a feature to inspect it') },
+  { id: 'pan', group: 'navigate', label: tr('Pan'), icon: 'pan', key: 'H', hint: tr('Drag to pan the map') },
+  { id: 'measure', group: 'measure', label: tr('Measure Distance / Area'), icon: 'ruler', key: 'M', hint: tr('Click to add points, double-click to finish') },
+  { id: 'draw', group: 'measure', label: tr('Draw Polygon / Point'), icon: 'pen', key: 'D', hint: tr('Click vertices, double-click to close the polygon') },
+  { id: 'cut-fill', group: 'earthworks', label: tr('Cut / Fill Volume'), icon: 'cutfill', key: 'C', hint: tr('Draw a polygon and compute volumes against a DEM') },
+  { id: 'clash', group: 'earthworks', label: tr('Clash Check'), icon: 'clash', key: 'K', hint: tr('Check clearance between layers or slope hazards') },
+  { id: 'georef', group: 'georeference', label: tr('Georeference'), icon: 'georef', key: 'G', hint: tr('Fit a raster or drawing to survey control') }
 ];
 
 export function ToolDock({ activeTool, onTool, collapsed = false }) {
   return (
-    <div className={`tool-dock${collapsed ? ' collapsed' : ''}`} role="toolbar" aria-label="Map tools" aria-orientation="vertical">
+    <div className={`tool-dock${collapsed ? ' collapsed' : ''}`} role="toolbar" aria-label={tr('Map tools')} aria-orientation="vertical">
       {MAP_TOOLS.map((tool, index) => (
         <React.Fragment key={tool.id}>
           {index > 0 && MAP_TOOLS[index - 1].group !== tool.group && (
@@ -49,8 +49,8 @@ const MEASURE_MODES = [
 ];
 
 const DRAW_MODES = [
-  { id: 'polygon', label: 'Polygon' },
-  { id: 'point', label: 'Point' }
+  { id: 'polygon', label: tr('Polygon') },
+  { id: 'point', label: tr('Point') }
 ];
 
 const UNITS = [
@@ -83,7 +83,7 @@ export function ContextToolbar({
       <span className="subbar-sep" />
 
       {activeTool === 'measure' && (
-        <div className="subbar-seg" role="group" aria-label="Measurement type">
+        <div className="subbar-seg" role="group" aria-label={tr('Measurement type')}>
           {MEASURE_MODES.map(mode => (
             <button
               key={mode.id}
@@ -98,7 +98,7 @@ export function ContextToolbar({
       )}
 
       {activeTool === 'draw' && (
-        <div className="subbar-seg" role="group" aria-label="Draw type">
+        <div className="subbar-seg" role="group" aria-label={tr('Draw type')}>
           {DRAW_MODES.map(mode => (
             <button
               key={mode.id}
@@ -137,7 +137,7 @@ export function ContextToolbar({
       <span className="subbar-spacer" />
 
       {activeTool !== 'clash' && onClear && (
-        <button type="button" className="subbar-action" onClick={onClear}>Clear</button>
+        <button type="button" className="subbar-action" onClick={onClear}>{tr('Clear')}</button>
       )}
       {canFinish && onFinish && (
         <button type="button" className="subbar-action primary" onClick={onFinish}>{tr("Finish")}</button>

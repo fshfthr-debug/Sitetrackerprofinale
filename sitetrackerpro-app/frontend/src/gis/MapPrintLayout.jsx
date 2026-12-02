@@ -47,7 +47,7 @@ function NorthArrow({ bearing }) {
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         boxShadow: '0 2px 8px rgba(0,0,0,0.22)'
       }}
-      aria-label="North arrow"
+      aria-label={tr('North arrow')}
     >
       <svg viewBox="0 0 60 70" width="44" height="50" style={{ transform: `rotate(${-bearing}deg)` }}>
         <polygon points="30,5 39,42 30,36 21,42" fill="#1d2730" />
@@ -90,7 +90,7 @@ export default function MapPrintLayout({ snapshot, settings, setSettings, onClos
         overflow: 'auto', padding: '18px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', alignItems: 'center'
       }}
       role="dialog"
-      aria-label="Printable map layout"
+      aria-label={tr('Printable map layout')}
     >
       <style>{printCss}</style>
       <div className="gis-print-controls" style={{ width: 'min(1080px, 100%)' }}>
@@ -146,8 +146,8 @@ export default function MapPrintLayout({ snapshot, settings, setSettings, onClos
                 onChange={event => setSettings(current => ({ ...current, orientation: event.target.value }))}
                 style={{ display: 'block', width: '100%', padding: '7px 8px', marginTop: '3px', border: '1px solid #ccd6df', borderRadius: '4px' }}
               >
-                <option value="landscape">Landscape</option>
-                <option value="portrait">Portrait</option>
+                <option value="landscape">{tr('Landscape')}</option>
+                <option value="portrait">{tr('Portrait')}</option>
               </select>
             </label>
           </div>
@@ -187,7 +187,7 @@ export default function MapPrintLayout({ snapshot, settings, setSettings, onClos
       >
         <img
           src={snapshot.image}
-          alt="Current map view"
+          alt={tr('Current map view')}
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
         />
 
@@ -202,7 +202,7 @@ export default function MapPrintLayout({ snapshot, settings, setSettings, onClos
 
         {settings.legend && legend.length > 0 && (
           <div style={{ position: 'absolute', right: '3.5%', bottom: '4.5%', width: legend.length > 7 ? '50%' : '29%', maxWidth: legend.length > 7 ? '430px' : '260px', maxHeight: '68%', overflow: 'hidden', background: 'rgba(255,255,255,0.94)', border: '1px solid rgba(0,0,0,0.22)', borderRadius: '3px', padding: '7px 9px' }}>
-            <div style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', borderBottom: '1px solid #d8dde2', paddingBottom: '3px', marginBottom: '2px' }}>Legend</div>
+            <div style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', borderBottom: '1px solid #d8dde2', paddingBottom: '3px', marginBottom: '2px' }}>{tr('Legend')}</div>
             <div style={{ display: 'grid', gridTemplateColumns: legend.length > 7 ? '1fr 1fr' : '1fr', columnGap: '12px' }}>
               {legend.map((item, index) => <LegendItem key={`${item.label}-${index}`} item={item} />)}
             </div>
@@ -210,7 +210,7 @@ export default function MapPrintLayout({ snapshot, settings, setSettings, onClos
         )}
 
         {settings.scaleBar && (
-          <div style={{ position: 'absolute', left: '3.5%', bottom: '3.5%', background: 'rgba(255,255,255,0.9)', padding: '6px 8px', borderRadius: '3px', border: '1px solid rgba(0,0,0,0.2)' }} aria-label="Scale bar">
+          <div style={{ position: 'absolute', left: '3.5%', bottom: '3.5%', background: 'rgba(255,255,255,0.9)', padding: '6px 8px', borderRadius: '3px', border: '1px solid rgba(0,0,0,0.2)' }} aria-label={tr('Scale bar')}>
             <div style={{ width: `${barWidth}%`, minWidth: '70px', display: 'flex', border: '1px solid #1d2730', height: '8px' }}>
               <div style={{ flex: 1, background: '#1d2730' }} />
               <div style={{ flex: 1, background: '#ffffff' }} />

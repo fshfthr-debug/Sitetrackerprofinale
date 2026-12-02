@@ -187,7 +187,7 @@ export default function OsmExplorer({
   };
 
   if (!projectId) {
-    return <p style={styles.helper}>Select a project to explore OpenStreetMap data.</p>;
+    return <p style={styles.helper}>{tr('Select a project to explore OpenStreetMap data.')}</p>;
   }
 
   const selectedLabels = catalogue.filter(item => categories.includes(item.key)).map(item => item.label);
@@ -200,7 +200,7 @@ export default function OsmExplorer({
         the query for later. OSM is contextual: it is not a survey measurement.
       </p>
 
-      <label style={styles.helper}>Feature categories</label>
+      <label style={styles.helper}>{tr('Feature categories')}</label>
       <div id="osm-categories" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 8px', marginBottom: '8px' }}>
         {catalogue.map(category => (
           <label key={category.key} style={{ fontSize: '12px', display: 'flex', gap: '5px', alignItems: 'center' }}>
@@ -215,8 +215,8 @@ export default function OsmExplorer({
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <label style={styles.helper}>Area (WGS 84 bounding box)</label>
-        <button onClick={useMapView} style={styles.buttonSmall}>Use map view</button>
+        <label style={styles.helper}>{tr('Area (WGS 84 bounding box)')}</label>
+        <button onClick={useMapView} style={styles.buttonSmall}>{tr('Use map view')}</button>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px', marginBottom: '8px' }}>
         {[['west', 'West'], ['south', 'South'], ['east', 'East'], ['north', 'North']].map(([key, label]) => (
@@ -234,9 +234,9 @@ export default function OsmExplorer({
 
       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
         <button id="osm-preview-run" onClick={() => runQuery()} disabled={Boolean(busy)} style={styles.button}>
-          {busy === 'Querying OpenStreetMap…' ? 'Querying…' : 'Preview features'}
+          {busy === 'Querying OpenStreetMap…' ? tr('Querying…') : tr('Preview features')}
         </button>
-        <button onClick={() => { setPreview(null); onPreview(null); }} style={styles.buttonSmall}>Clear preview</button>
+        <button onClick={() => { setPreview(null); onPreview(null); }} style={styles.buttonSmall}>{tr('Clear preview')}</button>
       </div>
       <p style={{ ...styles.helper, fontSize: '11px' }}>
         Overpass queries are rate-limited and cached for a few hours. Large areas are refused;
@@ -250,7 +250,7 @@ export default function OsmExplorer({
           <div style={{ marginTop: '4px' }}>
             {Object.entries(preview.counts || {}).map(([key, count]) => `${key}: ${count}`).join(' · ')}
           </div>
-          {preview.truncated && <div style={{ color: '#8a2b12' }}>Result was capped; draw a smaller area for the full set.</div>}
+          {preview.truncated && <div style={{ color: '#8a2b12' }}>{tr('Result was capped; draw a smaller area for the full set.')}</div>}
           <div style={{ marginTop: '6px', color: '#5b6773' }}>
             {preview.attribution} · {preview.licence}
             {preview.osmTimestamp ? ` · OSM snapshot ${preview.osmTimestamp}` : ''}
@@ -261,7 +261,7 @@ export default function OsmExplorer({
               id="osm-dataset-name"
               value={datasetName}
               onChange={event => setDatasetName(event.target.value)}
-              placeholder="Dataset name"
+              placeholder={tr('Dataset name')}
               style={{ ...styles.input, flex: 1, minWidth: '150px' }}
             />
             <button id="osm-save-dataset" onClick={saveDataset} disabled={Boolean(busy)} style={styles.button}>
@@ -272,7 +272,7 @@ export default function OsmExplorer({
       )}
 
       <div style={{ borderTop: '1px solid #eee', marginTop: '12px', paddingTop: '10px' }}>
-        <label style={styles.helper}>Saved Overpass queries</label>
+        <label style={styles.helper}>{tr('Saved Overpass queries')}</label>
         <div style={{ display: 'flex', gap: '6px', marginBottom: '6px' }}>
           <input
             id="osm-query-name"
@@ -287,7 +287,7 @@ export default function OsmExplorer({
         </div>
 
         {queries.length === 0 ? (
-          <p style={styles.helper}>No saved queries for this project yet.</p>
+          <p style={styles.helper}>{tr('No saved queries for this project yet.')}</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
             {queries.map(query => (
@@ -300,8 +300,8 @@ export default function OsmExplorer({
                   {query.bbox.map(value => Number(value).toFixed(4)).join(', ')}
                 </div>
                 <div style={{ display: 'flex', gap: '5px', marginTop: '3px' }}>
-                  <button onClick={() => loadQuery(query)} disabled={Boolean(busy)} style={styles.buttonSmall}>Run</button>
-                  <button onClick={() => deleteQuery(query)} disabled={Boolean(busy)} style={styles.buttonSmall}>Delete</button>
+                  <button onClick={() => loadQuery(query)} disabled={Boolean(busy)} style={styles.buttonSmall}>{tr('Run')}</button>
+                  <button onClick={() => deleteQuery(query)} disabled={Boolean(busy)} style={styles.buttonSmall}>{tr('Delete')}</button>
                 </div>
               </div>
             ))}

@@ -57,7 +57,7 @@ export default function ClashPanel({
       );
       onResult(response.data);
     } catch (err) {
-      setError(err.response?.data?.error || 'The clash check could not run.');
+      setError(err.response?.data?.error || tr('The clash check could not run.'));
       onResult(null);
     } finally {
       setBusy(false);
@@ -67,23 +67,23 @@ export default function ClashPanel({
   return (
     <div className="clash-panel">
       <div className="inspector-section-head">
-        <strong><Icon name="target" size={13} /> Clash &amp; encroachment</strong>
+        <strong><Icon name="target" size={13} /> {tr('Clash & encroachment')}</strong>
         {result && (
-          <button type="button" className="icon-btn" onClick={() => { onClear(); onResult(null); }} aria-label="Clear clash results">
+          <button type="button" className="icon-btn" onClick={() => { onClear(); onResult(null); }} aria-label={tr('Clear clash results')}>
             <Icon name="x" size={12} />
           </button>
         )}
       </div>
 
-      <div className="float-seg small" role="group" aria-label="Check type">
-        <button type="button" className={mode === 'clearance' ? 'active' : ''} onClick={() => setMode('clearance')}>Clearance</button>
-        <button type="button" className={mode === 'slope' ? 'active' : ''} onClick={() => setMode('slope')}>Slope hazard</button>
+      <div className="float-seg small" role="group" aria-label={tr('Check type')}>
+        <button type="button" className={mode === 'clearance' ? 'active' : ''} onClick={() => setMode('clearance')}>{tr('Clearance')}</button>
+        <button type="button" className={mode === 'slope' ? 'active' : ''} onClick={() => setMode('slope')}>{tr('Slope hazard')}</button>
       </div>
 
       <label className="float-field">
-        <span>Layer to check</span>
+        <span>{tr('Layer to check')}</span>
         <select value={layerId} onChange={event => setLayerId(event.target.value)}>
-          <option value="">Choose a dataset</option>
+          <option value="">{tr('Choose a dataset')}</option>
           {datasets.map(dataset => (
             <option key={dataset.id} value={dataset.id}>{dataset.name}</option>
           ))}
@@ -93,16 +93,16 @@ export default function ClashPanel({
       {mode === 'clearance' ? (
         <>
           <label className="float-field">
-            <span>Obstacle / corridor layer</span>
+            <span>{tr('Obstacle / corridor layer')}</span>
             <select value={obstacleId} onChange={event => setObstacleId(event.target.value)}>
-              <option value="">Choose a dataset</option>
+              <option value="">{tr('Choose a dataset')}</option>
               {datasets.filter(dataset => String(dataset.id) !== String(layerId)).map(dataset => (
                 <option key={dataset.id} value={dataset.id}>{dataset.name}</option>
               ))}
             </select>
           </label>
           <label className="float-field inline">
-            <span>Clearance</span>
+            <span>{tr('Clearance')}</span>
             <input type="number" min="0" value={clearance} onChange={event => setClearance(event.target.value)} />
             <em>m</em>
           </label>
@@ -110,16 +110,16 @@ export default function ClashPanel({
       ) : (
         <>
           <label className="float-field">
-            <span>Terrain survey</span>
+            <span>{tr('Terrain survey')}</span>
             <select value={surveyId} onChange={event => setSurveyId(event.target.value)}>
-              <option value="">Choose a survey</option>
+              <option value="">{tr('Choose a survey')}</option>
               {readySurveys.map(survey => (
                 <option key={survey.id} value={survey.id}>{survey.originalName}</option>
               ))}
             </select>
           </label>
           <label className="float-field inline">
-            <span>Slope above</span>
+            <span>{tr('Slope above')}</span>
             <input type="number" min="1" max="89" value={threshold} onChange={event => setThreshold(event.target.value)} />
             <em>°</em>
           </label>
@@ -129,7 +129,7 @@ export default function ClashPanel({
       {error && <div className="float-error" role="alert">{error}</div>}
 
       <button type="button" className="btn btn-primary btn-sm float-run" onClick={run} disabled={busy}>
-        {busy ? 'Checking…' : tr('Run clash check')}
+        {busy ? tr('Checking…') : tr('Run clash check')}
       </button>
 
       {result && (
@@ -139,7 +139,7 @@ export default function ClashPanel({
             <span>
               {result.clashCount > 0
                 ? `${result.clashCount} conflict${result.clashCount === 1 ? '' : 's'} found`
-                : 'No conflicts within the rule'}
+                : tr('No conflicts within the rule')}
             </span>
           </div>
           <p className="float-note">

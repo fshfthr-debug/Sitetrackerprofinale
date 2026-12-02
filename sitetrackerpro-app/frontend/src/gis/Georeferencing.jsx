@@ -316,7 +316,7 @@ export default function Georeferencing({
   };
 
   if (!projectId) {
-    return <p style={styles.helper}>Select a project to manage survey georeferencing.</p>;
+    return <p style={styles.helper}>{tr('Select a project to manage survey georeferencing.')}</p>;
   }
 
   return (
@@ -324,19 +324,18 @@ export default function Georeferencing({
       <div style={styles.card}>
         <h3 style={{ marginTop: 0 }}>{tr("Survey georeferencing")}</h3>
         <p style={{ ...styles.helper, marginTop: 0 }}>
-          Relates model coordinates to survey control points. A fit is only a proposal until you
-          apply it; neither the survey points nor any GIS layer is moved.
+          {tr('Relates model coordinates to survey control points. A fit is only a proposal until you apply it; neither the survey points nor any GIS layer is moved.')}
         </p>
-        {loading && <p style={styles.helper}>Loading georeferencing…</p>}
+        {loading && <p style={styles.helper}>{tr('Loading georeferencing…')}</p>}
         {localError && <div style={styles.error} id="georef-error">{localError}</div>}
         {message && <div style={styles.success} id="georef-message">{message}</div>}
         {!georef?.configured && !loading && (
           <p style={styles.helper}>
-            No georeferencing is saved yet. Choose the model CRS, save it, then add alignment pairs.
+            {tr('No georeferencing is saved yet. Choose the model CRS, save it, then add alignment pairs.')}
           </p>
         )}
 
-        <label style={styles.label}>Model CRS (projected, metres)</label>
+        <label style={styles.label}>{tr('Model CRS (projected, metres)')}</label>
         <select
           id="georef-crs"
           value={form.crs}
@@ -349,46 +348,45 @@ export default function Georeferencing({
           ))}
         </select>
         <p style={{ ...styles.helper, fontSize: '11px' }}>
-          Fit requires a projected CRS. A geographic CRS would mix degrees with model units.
+          {tr('Fit requires a projected CRS. A geographic CRS would mix degrees with model units.')}
         </p>
 
-        <Field id="georef-vertical-datum" label="Vertical datum (as recorded)" value={form.verticalDatum} onChange={value => update('verticalDatum', value)} placeholder="e.g. local site datum" type="text" />
+        <Field id="georef-vertical-datum" label={tr('Vertical datum (as recorded)')} value={form.verticalDatum} onChange={value => update('verticalDatum', value)} placeholder={tr('e.g. local site datum')} type="text" />
 
-        <label style={styles.label}>North reference of the saved rotation</label>
+        <label style={styles.label}>{tr('North reference of the saved rotation')}</label>
         <select
           id="georef-north-reference"
           value={form.northReference}
           onChange={event => update('northReference', event.target.value)}
           style={{ ...styles.input, width: '100%' }}
         >
-          <option value="grid">Grid north — the rotation is measured from the CRS grid (normal for CAD)</option>
-          <option value="true">True north — the meridian convergence is removed before drawing</option>
+          <option value="grid">{tr('Grid north — the rotation is measured from the CRS grid (normal for CAD)')}</option>
+          <option value="true">{tr('True north — the meridian convergence is removed before drawing')}</option>
         </select>
         <p style={{ ...styles.helper, fontSize: '11px' }}>
-          A UTM grid north differs from true north by the meridian convergence (about 1–2° in Ethiopia).
-          “Check placement” shows the convergence for this site.
+          {tr('A UTM grid north differs from true north by the meridian convergence (about 1–2° in Ethiopia). “Check placement” shows the convergence for this site.')}
         </p>
 
         <div style={styles.row}>
-          <Field id="georef-anchor-lat" label="Anchor latitude" value={form.anchorLat} onChange={value => update('anchorLat', value)} />
-          <Field id="georef-anchor-lon" label="Anchor longitude" value={form.anchorLon} onChange={value => update('anchorLon', value)} />
+          <Field id="georef-anchor-lat" label={tr('Anchor latitude')} value={form.anchorLat} onChange={value => update('anchorLat', value)} />
+          <Field id="georef-anchor-lon" label={tr('Anchor longitude')} value={form.anchorLon} onChange={value => update('anchorLon', value)} />
         </div>
-        <Field id="georef-anchor-elevation" label="Anchor elevation (m)" value={form.anchorElevation} onChange={value => update('anchorElevation', value)} />
+        <Field id="georef-anchor-elevation" label={tr('Anchor elevation (m)')} value={form.anchorElevation} onChange={value => update('anchorElevation', value)} />
 
         <div style={styles.row}>
-          <Field id="georef-origin-east" label="Model origin easting" value={form.originEast} onChange={value => update('originEast', value)} />
-          <Field id="georef-origin-north" label="Model origin northing" value={form.originNorth} onChange={value => update('originNorth', value)} />
+          <Field id="georef-origin-east" label={tr('Model origin easting')} value={form.originEast} onChange={value => update('originEast', value)} />
+          <Field id="georef-origin-north" label={tr('Model origin northing')} value={form.originNorth} onChange={value => update('originNorth', value)} />
         </div>
         <div style={styles.row}>
-          <Field id="georef-origin-up" label="Model origin height" value={form.originUp} onChange={value => update('originUp', value)} />
-          <Field id="georef-rotation" label="Rotation (degrees)" value={form.rotationDeg} onChange={value => update('rotationDeg', value)} />
+          <Field id="georef-origin-up" label={tr('Model origin height')} value={form.originUp} onChange={value => update('originUp', value)} />
+          <Field id="georef-rotation" label={tr('Rotation (degrees)')} value={form.rotationDeg} onChange={value => update('rotationDeg', value)} />
         </div>
         <div style={styles.row}>
-          <Field id="georef-scale" label="Scale" value={form.scale} onChange={value => update('scale', value)} />
-          <Field id="georef-z-offset" label="Height offset (m)" value={form.zOffset} onChange={value => update('zOffset', value)} />
+          <Field id="georef-scale" label={tr('Scale')} value={form.scale} onChange={value => update('scale', value)} />
+          <Field id="georef-z-offset" label={tr('Height offset (m)')} value={form.zOffset} onChange={value => update('zOffset', value)} />
         </div>
-        <Field id="georef-verified-by" label="Verified by" value={form.verifiedBy} onChange={value => update('verifiedBy', value)} placeholder="Person or reference" type="text" />
-        <label style={styles.label}>Notes</label>
+        <Field id="georef-verified-by" label={tr('Verified by')} value={form.verifiedBy} onChange={value => update('verifiedBy', value)} placeholder={tr('Person or reference')} type="text" />
+        <label style={styles.label}>{tr('Notes')}</label>
         <textarea
           id="georef-notes"
           value={form.notes}
@@ -398,9 +396,9 @@ export default function Georeferencing({
         />
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
           <button id="georef-save" onClick={save} disabled={saving || !form.crs} style={styles.button}>
-            {saving ? 'Saving…' : 'Save georeferencing'}
+            {saving ? tr('Saving…') : tr('Save georeferencing')}
           </button>
-          <button onClick={load} disabled={loading} style={styles.buttonSmall}>Reload</button>
+          <button onClick={load} disabled={loading} style={styles.buttonSmall}>{tr('Reload')}</button>
         </div>
       </div>
 
@@ -413,26 +411,26 @@ export default function Georeferencing({
             disabled={previewLoading}
             style={styles.buttonSmall}
           >
-            {previewLoading ? 'Refreshing…' : 'Refresh'}
+            {previewLoading ? tr('Refreshing…') : tr('Refresh')}
           </button>
         </div>
         <p style={{ ...styles.helper, marginTop: 4 }}>
-          Uses the <strong>saved</strong> georeferencing fit to place a generated sample footprint over the
+          Uses the <strong>{tr('saved')}</strong> georeferencing fit to place a generated sample footprint over the
           survey points. The footprint and its building are illustrative only; no BIM model or dataset is moved.
         </p>
         {!georef?.configured && (
-          <p style={styles.helper}>Save the CRS, anchor, model origin, rotation and scale to see the preview.</p>
+          <p style={styles.helper}>{tr('Save the CRS, anchor, model origin, rotation and scale to see the preview.')}</p>
         )}
         {georef?.configured && points.length === 0 && (
-          <p style={styles.helper}>Add at least one alignment pair to give the sample footprint an extent.</p>
+          <p style={styles.helper}>{tr('Add at least one alignment pair to give the sample footprint an extent.')}</p>
         )}
         {previewError && <div style={styles.warning}>{previewError}</div>}
-        {previewLoading && !preview && <p style={styles.helper}>Placing the sample model…</p>}
+        {previewLoading && !preview && <p style={styles.helper}>{tr('Placing the sample model…')}</p>}
         {preview && (
           <>
-            <div style={styles.fitRow}><span>Saved fit</span><strong>{show(preview.rotationDeg, 6)}° · scale {show(preview.scale, 9)}</strong></div>
-            <div style={styles.fitRow}><span>Footprint on the ground</span><strong>{show(preview.sample.groundWidthMetres, 1)} × {show(preview.sample.groundDepthMetres, 1)} m</strong></div>
-            <div style={styles.fitRow}><span>Pair check</span><strong>{preview.pairCount} pairs · max {show(preview.maxResidual, 4)} m</strong></div>
+            <div style={styles.fitRow}><span>{tr('Saved fit')}</span><strong>{show(preview.rotationDeg, 6)}° · scale {show(preview.scale, 9)}</strong></div>
+            <div style={styles.fitRow}><span>{tr('Footprint on the ground')}</span><strong>{show(preview.sample.groundWidthMetres, 1)} × {show(preview.sample.groundDepthMetres, 1)} m</strong></div>
+            <div style={styles.fitRow}><span>{tr('Pair check')}</span><strong>{preview.pairCount} pairs · max {show(preview.maxResidual, 4)} m</strong></div>
 
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', margin: '8px 0' }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: 'var(--ink-3)' }}>
@@ -466,18 +464,18 @@ export default function Georeferencing({
         <p style={{ ...styles.helper, marginTop: 0 }}>
           Places the project's IFC (up to 25 MB, read in the browser) or GLB (up to 100 MB, including
           Draco- and Meshopt-compressed exports) at its anchor on the main map, sharing pan, zoom and pitch with the
-          basemap and the DEM. The placement is resolved by the server from the <strong>saved</strong> values.
+          basemap and the DEM. The placement is resolved by the server from the <strong>{tr('saved')}</strong> values.
           The model's own origin is the point drawn at the anchor, and it sits on the map surface plus
           the height offset — the anchor's absolute elevation is not applied until the terrain stage.
         </p>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
           <button id="placement-check" onClick={checkPlacement} disabled={placementLoading} style={styles.buttonSmall}>
-            {placementLoading ? 'Checking…' : 'Check placement'}
+            {placementLoading ? tr('Checking…') : tr('Check placement')}
           </button>
           {placement && placement.configured && placement.model && placement.model.mapSupport && placement.model.mapSupport.drawable && (
             model3d
-              ? <button id="placement-hide" onClick={onHideModel} style={styles.buttonSmall}>Hide model</button>
-              : <button id="placement-show" onClick={() => onShowModel(placement)} style={styles.button}>Show on map</button>
+              ? <button id="placement-hide" onClick={onHideModel} style={styles.buttonSmall}>{tr('Hide model')}</button>
+              : <button id="placement-show" onClick={() => onShowModel(placement)} style={styles.button}>{tr('Show on map')}</button>
           )}
         </div>
 
@@ -485,14 +483,14 @@ export default function Georeferencing({
 
         {placement && placement.configured && !placementError && (
           <>
-            <div style={styles.fitRow}><span>Anchor</span><strong>{show(placement.anchor.lat, 8)}, {show(placement.anchor.lon, 8)}</strong></div>
-            <div style={styles.fitRow}><span>Anchor height</span><strong>{show(placement.anchor.height, 3)} m {placement.anchor.elevationRecorded ? '' : '(not recorded)'}</strong></div>
-            <div style={styles.fitRow}><span>Saved rotation</span><strong>{show(placement.rotationDeg, 4)}° {placement.northReference === 'true' ? 'from true north' : 'from grid north'}</strong></div>
-            <div style={styles.fitRow}><span>Meridian convergence</span><strong>{show(placement.convergenceDeg, 4)}°</strong></div>
-            <div style={styles.fitRow}><span>Rotation used for drawing</span><strong>{show(placement.renderRotationDeg, 4)}°</strong></div>
-            <div style={styles.fitRow}><span>Scale / height offset</span><strong>{show(placement.scale, 6)} · {show(placement.zOffset, 2)} m</strong></div>
+            <div style={styles.fitRow}><span>{tr('Anchor')}</span><strong>{show(placement.anchor.lat, 8)}, {show(placement.anchor.lon, 8)}</strong></div>
+            <div style={styles.fitRow}><span>{tr('Anchor height')}</span><strong>{show(placement.anchor.height, 3)} m {placement.anchor.elevationRecorded ? '' : '(not recorded)'}</strong></div>
+            <div style={styles.fitRow}><span>{tr('Saved rotation')}</span><strong>{show(placement.rotationDeg, 4)}° {placement.northReference === 'true' ? 'from true north' : 'from grid north'}</strong></div>
+            <div style={styles.fitRow}><span>{tr('Meridian convergence')}</span><strong>{show(placement.convergenceDeg, 4)}°</strong></div>
+            <div style={styles.fitRow}><span>{tr('Rotation used for drawing')}</span><strong>{show(placement.renderRotationDeg, 4)}°</strong></div>
+            <div style={styles.fitRow}><span>{tr('Scale / height offset')}</span><strong>{show(placement.scale, 6)} · {show(placement.zOffset, 2)} m</strong></div>
             <div style={styles.fitRow}>
-              <span>Control-point check</span>
+              <span>{tr('Control-point check')}</span>
               <strong>
                 {placement.checks.residualMaxMm === null
                   ? 'no pairs'
@@ -500,19 +498,18 @@ export default function Georeferencing({
               </strong>
             </div>
             <div style={styles.fitRow}>
-              <span>Model file</span>
+              <span>{tr('Model file')}</span>
               <strong>{placement.model ? placement.model.fileName : 'no model imported'}</strong>
             </div>
             {placement.model && (
               <div style={styles.fitRow}>
-                <span>How it is drawn</span>
+                <span>{tr('How it is drawn')}</span>
                 <strong>{describeModelSupport(placement.model)}</strong>
               </div>
             )}
             {!placement.model && (
               <p style={styles.helper}>
-                Import an IFC or a GLB in BIM first. An IFC of up to 25 MB is read in the browser;
-                larger IFCs need the server-side conversion stage.
+                {tr('Import an IFC or a GLB in BIM first. An IFC of up to 25 MB is read in the browser; larger IFCs need the server-side conversion stage.')}
               </p>
             )}
             {placement.model && placement.model.mapSupport && !placement.model.mapSupport.drawable && (
@@ -530,7 +527,7 @@ export default function Georeferencing({
         )}
         {!placement && !placementLoading && !placementError && (
           <p style={{ ...styles.helper, fontSize: '11px' }}>
-            Check the placement to see the anchor, the convergence and how far the model misses a survey control point.
+            {tr('Check the placement to see the anchor, the convergence and how far the model misses a survey control point.')}
           </p>
         )}
       </div>
@@ -538,18 +535,17 @@ export default function Georeferencing({
       <div style={styles.card}>
         <h3 style={{ marginTop: 0 }}>{tr("Alignment pairs")}</h3>
         <p style={{ ...styles.helper, marginTop: 0 }}>
-          Each pair gives the same point in model easting/northing and as a survey control point.
-          At least three pairs are needed; more pairs make the residuals meaningful.
+          {tr('Each pair gives the same point in model easting/northing and as a survey control point. At least three pairs are needed; more pairs make the residuals meaningful.')}
         </p>
         {availableControls.length === 0 ? (
           <p style={styles.helper}>
             {controls.length === 0
               ? tr('No survey control points yet. Import them in the Survey GIS tab.')
-              : 'Every survey control point already has an alignment pair.'}
+              : tr('Every survey control point already has an alignment pair.')}
           </p>
         ) : (
           <>
-            <label style={styles.label}>Survey control point</label>
+            <label style={styles.label}>{tr('Survey control point')}</label>
             <select
               id="alignment-point"
               value={pair.controlPointId}
@@ -562,11 +558,11 @@ export default function Georeferencing({
               ))}
             </select>
             <div style={styles.row}>
-              <Field id="alignment-model-east" label="Model easting" value={pair.modelEast} onChange={value => setPair(current => ({ ...current, modelEast: value }))} />
-              <Field id="alignment-model-north" label="Model northing" value={pair.modelNorth} onChange={value => setPair(current => ({ ...current, modelNorth: value }))} />
+              <Field id="alignment-model-east" label={tr('Model easting')} value={pair.modelEast} onChange={value => setPair(current => ({ ...current, modelEast: value }))} />
+              <Field id="alignment-model-north" label={tr('Model northing')} value={pair.modelNorth} onChange={value => setPair(current => ({ ...current, modelNorth: value }))} />
             </div>
-            <Field id="alignment-model-up" label="Model height (optional)" value={pair.modelUp} onChange={value => setPair(current => ({ ...current, modelUp: value }))} />
-            <button id="alignment-add" onClick={addPair} style={{ ...styles.button, marginTop: '8px' }}>Add pair</button>
+            <Field id="alignment-model-up" label={tr('Model height (optional)')} value={pair.modelUp} onChange={value => setPair(current => ({ ...current, modelUp: value }))} />
+            <button id="alignment-add" onClick={addPair} style={{ ...styles.button, marginTop: '8px' }}>{tr('Add pair')}</button>
           </>
         )}
 
@@ -575,9 +571,9 @@ export default function Georeferencing({
             <table style={styles.table}>
               <thead>
                 <tr>
-                  <th style={styles.th}>Point</th>
-                  <th style={styles.th}>Model E / N / H</th>
-                  <th style={styles.th}>Survey lon / lat</th>
+                  <th style={styles.th}>{tr('Point')}</th>
+                  <th style={styles.th}>{tr('Model E / N / H')}</th>
+                  <th style={styles.th}>{tr('Survey lon / lat')}</th>
                   <th style={styles.th} />
                 </tr>
               </thead>
@@ -613,10 +609,10 @@ export default function Georeferencing({
             disabled={fitting || points.length < 3 || !georef?.configured}
             style={styles.button}
           >
-            {fitting ? 'Calculating…' : 'Analyse fit'}
+            {fitting ? tr('Calculating…') : tr('Analyse fit')}
           </button>
           <p style={{ ...styles.helper, fontSize: '11px' }}>
-            Uses the saved CRS and saved pairs. {points.length < 3 ? `Add ${3 - points.length} more pair(s).` : 'Save any CRS change before fitting.'}
+            Uses the saved CRS and saved pairs. {points.length < 3 ? `Add ${3 - points.length} more pair(s).` : tr('Save any CRS change before fitting.')}
           </p>
         </div>
       </div>
@@ -627,7 +623,7 @@ export default function Georeferencing({
           <div style={styles.summary}>
             <div style={styles.metric}>
               <div style={styles.metricValue}>{fit.pairCount}</div>
-              <div style={styles.metricLabel}>Pairs</div>
+              <div style={styles.metricLabel}>{tr('Pairs')}</div>
             </div>
             <div style={styles.metric}>
               <div style={styles.metricValue}>{show(fit.rms, 4)} m</div>
@@ -635,14 +631,14 @@ export default function Georeferencing({
             </div>
             <div style={styles.metric}>
               <div style={styles.metricValue}>{show(fit.maxResidual, 4)} m</div>
-              <div style={styles.metricLabel}>Max residual</div>
+              <div style={styles.metricLabel}>{tr('Max residual')}</div>
             </div>
           </div>
-          <div style={styles.fitRow}><span>Rotation</span><strong>{show(fit.rotationDeg, 6)}°</strong></div>
-          <div style={styles.fitRow}><span>Scale</span><strong>{show(fit.scale, 9)}</strong></div>
-          <div style={styles.fitRow}><span>Anchor</span><strong>{show(fit.anchor.lat, 8)}, {show(fit.anchor.lon, 8)}</strong></div>
-          <div style={styles.fitRow}><span>Model origin</span><strong>{show(fit.modelOrigin.east, 3)}, {show(fit.modelOrigin.north, 3)}</strong></div>
-          <div style={styles.fitRow}><span>Height offset</span><strong>{fit.zOffset === null ? 'not fitted' : `${show(fit.zOffset, 4)} m`}</strong></div>
+          <div style={styles.fitRow}><span>{tr('Rotation')}</span><strong>{show(fit.rotationDeg, 6)}°</strong></div>
+          <div style={styles.fitRow}><span>{tr('Scale')}</span><strong>{show(fit.scale, 9)}</strong></div>
+          <div style={styles.fitRow}><span>{tr('Anchor')}</span><strong>{show(fit.anchor.lat, 8)}, {show(fit.anchor.lon, 8)}</strong></div>
+          <div style={styles.fitRow}><span>{tr('Model origin')}</span><strong>{show(fit.modelOrigin.east, 3)}, {show(fit.modelOrigin.north, 3)}</strong></div>
+          <div style={styles.fitRow}><span>{tr('Height offset')}</span><strong>{fit.zOffset === null ? 'not fitted' : `${show(fit.zOffset, 4)} m`}</strong></div>
           {fit.vertical && (
             <p style={styles.helper}>
               Vertical: {fit.vertical.pairCount} pair(s), RMS {show(fit.vertical.rms, 4)} m.
@@ -654,10 +650,10 @@ export default function Georeferencing({
             <table style={styles.table}>
               <thead>
                 <tr>
-                  <th style={styles.th}>Point</th>
+                  <th style={styles.th}>{tr('Point')}</th>
                   <th style={styles.th}>ΔE</th>
                   <th style={styles.th}>ΔN</th>
-                  <th style={styles.th}>Residual</th>
+                  <th style={styles.th}>{tr('Residual')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -675,13 +671,12 @@ export default function Georeferencing({
 
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '10px' }}>
             <button id="alignment-apply" onClick={applyFit} disabled={applying} style={styles.button}>
-              {applying ? 'Applying…' : 'Apply fit'}
+              {applying ? tr('Applying…') : tr('Apply fit')}
             </button>
-            <button onClick={() => setFit(null)} style={styles.buttonSmall}>Discard preview</button>
+            <button onClick={() => setFit(null)} style={styles.buttonSmall}>{tr('Discard preview')}</button>
           </div>
           <p style={{ ...styles.helper, fontSize: '11px' }}>
-            Apply saves the fitted anchor, rotation, scale and height offset only. It does not move,
-            rotate or re-project any dataset.
+            {tr('Apply saves the fitted anchor, rotation, scale and height offset only. It does not move, rotate or re-project any dataset.')}
           </p>
         </div>
       )}
