@@ -2423,8 +2423,8 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
 
   const handleUpload = async (e) => {
     e.preventDefault();
-    if (!projectId) { setError('Choose a project in the top bar first.'); return; }
-    if (!file) { setError('Choose a CSV or TSV take-off file first.'); return; }
+    if (!projectId) { setError(tr('Choose a project in the top bar first.')); return; }
+    if (!file) { setError(tr('Choose a CSV or TSV take-off file first.')); return; }
 
     const form = new FormData();
     form.append('file', file);
@@ -2447,8 +2447,8 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
 
   const handlePaste = async (e) => {
     e.preventDefault();
-    if (!projectId) { setError('Choose a project in the top bar first.'); return; }
-    if (!paste.trim()) { setError('Paste some take-off rows first.'); return; }
+    if (!projectId) { setError(tr('Choose a project in the top bar first.')); return; }
+    if (!paste.trim()) { setError(tr('Paste some take-off rows first.')); return; }
 
     setBusy(true); setError(''); setReport(null);
 
@@ -2467,7 +2467,7 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
 
   const handleClear = async () => {
     if (!projectId) return;
-    if (!window.confirm('Delete every component in this project? The quantity survey, BOM and 3D viewer will be empty again.')) return;
+    if (!window.confirm(tr('Delete every component in this project? The quantity survey, BOM and 3D viewer will be empty again.'))) return;
 
     setBusy(true); setError(''); setReport(null);
 
@@ -2515,8 +2515,7 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
           <div className="eyebrow">{tr("Delivery / model input")}</div>
           <h1 className="page-title">{tr("BIM import")}</h1>
           <p className="page-sub">
-            Bring a quantity take-off from Revit, ArchiCAD, Navisworks or any IFC tool into the
-            evidence chain. Imported components feed the quantity survey, BOM and digital twin.
+            {tr('Bring a quantity take-off from Revit, ArchiCAD, Navisworks or any IFC tool into the evidence chain. Imported components feed the quantity survey, BOM and digital twin.')}
           </p>
         </div>
         <div className="page-actions">
@@ -2546,18 +2545,18 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
             <div className="kpi">
               <div className="kpi-label"><Icon name="box" size={12} /> {tr("Components")}</div>
               <div className="kpi-value">{components.length}</div>
-              <div className="kpi-meta">Imported take-off rows</div>
+              <div className="kpi-meta">{tr('Imported take-off rows')}</div>
             </div>
             <div className="kpi">
-              <div className="kpi-label"><Icon name="layers" size={12} /> Material lines</div>
+              <div className="kpi-label"><Icon name="layers" size={12} /> {tr('Material lines')}</div>
               <div className="kpi-value">{totals.length}</div>
-              <div className="kpi-meta">Grouped by material and unit</div>
+              <div className="kpi-meta">{tr('Grouped by material and unit')}</div>
             </div>
             <div className="kpi">
-              <div className="kpi-label"><Icon name="activity" size={12} /> Import status</div>
-              <div className="kpi-value" style={{ fontSize: 24 }}>{components.length ? 'Ready' : 'Waiting'}</div>
+              <div className="kpi-label"><Icon name="activity" size={12} /> {tr('Import status')}</div>
+              <div className="kpi-value" style={{ fontSize: 24 }}>{components.length ? tr('Ready') : tr('Waiting')}</div>
               <div className={`kpi-meta ${components.length ? '' : 'warn'}`}>
-                {components.length ? 'Available to survey and twin' : 'No components imported'}
+                {components.length ? tr('Available to survey and twin') : tr('No components imported')}
               </div>
             </div>
           </div>
@@ -2585,7 +2584,7 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
                 </div>
                 <div className="form-actions">
                   <button type="submit" className="btn btn-primary" disabled={busy}>
-                    <Icon name="upload" size={13} /> {busy ? 'Importing…' : 'Import take-off'}
+                    <Icon name="upload" size={13} /> {busy ? tr('Importing…') : tr('Import take-off')}
                   </button>
                 </div>
               </form>
@@ -2595,7 +2594,7 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
               <div className="panel-head">
                 <div className="panel-head-copy">
                   <h3>{tr("Paste from Excel")}</h3>
-                  <p>Select a range, copy it, and paste the rows here.</p>
+                  <p>{tr('Select a range, copy it, and paste the rows here.')}</p>
                 </div>
                 <span className="panel-eyebrow">02</span>
               </div>
@@ -2608,7 +2607,7 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
                 />
                 <div className="form-actions">
                   <button type="submit" className="btn btn-copper" disabled={busy}>
-                    <Icon name="clipboard" size={13} /> {busy ? 'Importing…' : 'Import pasted rows'}
+                    <Icon name="clipboard" size={13} /> {busy ? tr('Importing…') : tr('Import pasted rows')}
                   </button>
                 </div>
               </form>
@@ -2620,22 +2619,22 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
               <div className="panel-head">
                 <div className="panel-head-copy">
                   <h3>{tr("Import report")}</h3>
-                  <p>{report.source ? `Source: ${report.source}` : 'Pasted rows'}</p>
+                  <p>{report.source === 'pasted rows' ? tr('Pasted rows') : `${tr('Source:')} ${report.source}`}</p>
                 </div>
                 <span className={`project-status ${report.skipped ? 'attention' : ''}`}>
-                  {report.skipped ? 'Review skipped rows' : 'Import complete'}
+                  {report.skipped ? tr('Review skipped rows') : tr('Import complete')}
                 </span>
               </div>
               <div className="panel-body">
                 <div className="toolbar-row" style={{ marginBottom: report.errors?.length ? 14 : 0 }}>
-                  <span className="context-line"><strong>{report.imported}</strong> imported</span>
-                  <span className="context-line"><strong>{report.skipped}</strong> skipped</span>
-                  <span className="context-line"><strong>{report.rowsFound}</strong> rows read</span>
+                  <span className="context-line"><strong>{report.imported}</strong> {tr('imported')}</span>
+                  <span className="context-line"><strong>{report.skipped}</strong> {tr('skipped')}</span>
+                  <span className="context-line"><strong>{report.rowsFound}</strong> {tr('rows read')}</span>
                 </div>
                 {report.errors && report.errors.length > 0 && (
                   <div className="table-wrap">
                     <table className="data-table">
-                      <thead><tr><th>Line</th><th>Reason</th></tr></thead>
+                      <thead><tr><th>{tr('Line')}</th><th>{tr('Reason')}</th></tr></thead>
                       <tbody>
                         {report.errors.map((issue, index) => (
                           <tr key={index}><td className="num">{issue.row || '-'}</td><td>{issue.message}</td></tr>
@@ -2652,21 +2651,21 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
             <div className="panel-head">
               <div className="panel-head-copy">
                 <h3>{tr("Material totals")}</h3>
-                <p>Grouped exactly as the quantity survey will read them.</p>
+                <p>{tr('Grouped exactly as the quantity survey will read them.')}</p>
               </div>
-              <span className="panel-eyebrow">{totals.length} lines</span>
+              <span className="panel-eyebrow">{tr('{n} lines').replace('{n}', totals.length)}</span>
             </div>
             <div className="panel-body flush">
               {components.length === 0 ? (
                 <div className="empty" style={{ margin: 14 }}>
                   <div className="empty-icon"><Icon name="box" /></div>
                   <h4>{tr("No components yet")}</h4>
-                  <p>Import a take-off above and the quantity survey and digital twin will have data to work with.</p>
+                  <p>{tr('Import a take-off above and the quantity survey and digital twin will have data to work with.')}</p>
                 </div>
               ) : (
                 <div className="table-wrap">
                   <table className="data-table">
-                    <thead><tr><th>{tr('Material')}</th><th>{tr('Unit')}</th><th className="num">Total quantity</th><th className="num">{tr("Components")}</th></tr></thead>
+                                          <thead><tr><th>{tr('Material')}</th><th>{tr('Unit')}</th><th className="num">{tr('Total quantity')}</th><th className="num">{tr("Components")}</th></tr></thead>
                     <tbody>
                       {totals.map((row, index) => (
                         <tr key={index}>
@@ -2688,7 +2687,7 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
               <div className="panel-head">
                 <div className="panel-head-copy">
                   <h3>{tr("Imported components")}</h3>
-                  <p>{components.length} rows currently feed the digital twin.</p>
+                  <p>{tr('{n} rows currently feed the digital twin.').replace('{n}', components.length)}</p>
                 </div>
                 <button onClick={handleClear} className="btn btn-danger btn-sm" disabled={busy}>
                   <Icon name="x" size={12} /> {tr("Clear take-off")}
@@ -2697,7 +2696,7 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
               <div className="panel-body flush">
                 <div className="table-wrap">
                   <table className="data-table">
-                    <thead><tr><th>{tr("Component")}</th><th>{tr('Material')}</th><th className="num">{tr('Quantity')}</th><th>{tr('Unit')}</th><th>Phase</th></tr></thead>
+                                          <thead><tr><th>{tr("Component")}</th><th>{tr('Material')}</th><th className="num">{tr('Quantity')}</th><th>{tr('Unit')}</th><th>{tr('Phase')}</th></tr></thead>
                     <tbody>
                       {components.map(row => (
                         <tr key={row.id}>
@@ -2705,7 +2704,7 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
                           <td>{row.material_type}</td>
                           <td className="num">{num(row.quantity).toLocaleString()}</td>
                           <td>{row.unit}</td>
-                          <td>{row.phase || 'Unassigned'}</td>
+                          <td>{row.phase || tr('Unassigned')}</td>
                         </tr>
                       ))}
                     </tbody>
