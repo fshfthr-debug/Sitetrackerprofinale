@@ -2875,11 +2875,11 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
     const spent = form.budgetSpent === '' ? null : Number(form.budgetSpent);
 
     if (percent === null || !Number.isFinite(percent) || percent < 0 || percent > 100) {
-      setError('Progress must be a number between 0 and 100.');
+      setError(tr('Progress must be a number between 0 and 100.'));
       return;
     }
     if (spent === null || !Number.isFinite(spent) || spent < 0) {
-      setError('Budget spent must be zero or more.');
+      setError(tr('Budget spent must be zero or more.'));
       return;
     }
 
@@ -2893,7 +2893,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
         notes: form.notes
       }, { headers: authHeaders });
 
-      setNotice('Progress recorded.');
+      setNotice(tr('Progress recorded.'));
       await load(projectId);
     } catch (err) {
       setError(err.response?.data?.error || err.message);
@@ -2906,7 +2906,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
     const budget = num(project?.budget);
 
     if (!budget || budget <= 0) {
-      setError('This project has no budget set, so there is nothing to split.');
+      setError(tr('This project has no budget set, so there is nothing to split.'));
       return;
     }
 
@@ -2914,7 +2914,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
 
     try {
       await axios.post(`${API_URL}/api/budget/forecast`, { projectId, totalBudget: budget }, { headers: authHeaders });
-      setNotice('Budget forecast generated.');
+      setNotice(tr('Budget forecast generated.'));
       await load(projectId);
     } catch (err) {
       setError(err.response?.data?.error || err.message);
@@ -2959,7 +2959,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                 setCurrentScreen('project-details');
               }}
             >
-              <Icon name="projects" size={13} /> Project record
+              <Icon name="projects" size={13} /> {tr('Project record')}
             </button>
           )}
         </div>
@@ -2996,7 +2996,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
             <div className="kpi">
               <div className="kpi-label"><Icon name="checkCircle" size={12} /> {t('progress.progress')}</div>
               <div className="kpi-value">{fmt(progressPct, 1)}<small>%</small></div>
-              <div className="kpi-meta">{progress ? `Recorded ${new Date(progress.created_at).toLocaleDateString()}` : t('progress.notRecorded')}</div>
+              <div className="kpi-meta">{progress ? tr('Recorded {date}').replace('{date}', new Date(progress.created_at).toLocaleDateString()) : t('progress.notRecorded')}</div>
             </div>
           </div>
 
@@ -3044,12 +3044,12 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                 <div className="panel-head">
                   <div className="panel-head-copy">
                     <h3>{tr("Progress and spend over time")}</h3>
-                    <p>{history.length ? `${history.length} recorded ${history.length === 1 ? 'entry' : 'entries'}, oldest first.` : tr('No trend yet.')}</p>
+                    <p>{history.length ? tr(history.length === 1 ? '{n} recorded entry, oldest first.' : '{n} recorded entries, oldest first.').replace('{n}', history.length) : tr('No trend yet.')}</p>
                   </div>
                   {history.length > 0 && (
                     <div className="toolbar-row">
-                      <span className="context-line"><span style={{ color: 'var(--signal)' }}>●</span> Progress</span>
-                      <span className="context-line"><span style={{ color: 'var(--copper)' }}>●</span> Budget used</span>
+                      <span className="context-line"><span style={{ color: 'var(--signal)' }}>●</span> {tr('Progress')}</span>
+                      <span className="context-line"><span style={{ color: 'var(--copper)' }}>●</span> {tr('Budget used')}</span>
                     </div>
                   )}
                 </div>
@@ -3072,7 +3072,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                     <h3>{tr("Progress history")}</h3>
                     <p>{tr("Every progress record, newest first.")}</p>
                   </div>
-                  <span className="panel-eyebrow">{history.length} entries</span>
+                  <span className="panel-eyebrow">{tr('{n} entries').replace('{n}', history.length)}</span>
                 </div>
                 <div className="panel-body flush">
                   {history.length === 0 ? (
@@ -3080,7 +3080,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                   ) : (
                     <div className="table-wrap">
                       <table className="data-table">
-                        <thead><tr><th>{tr('Recorded')}</th><th className="num">Progress</th><th className="num">Spent (ETB)</th><th className="num">% of budget</th><th>{tr('Notes')}</th></tr></thead>
+                        <thead><tr><th>{tr('Recorded')}</th><th className="num">{tr('Progress')}</th><th className="num">{tr('Spent (ETB)')}</th><th className="num">{tr('% of budget')}</th><th>{tr('Notes')}</th></tr></thead>
                         <tbody>
                           {[...history].reverse().map((entry) => {
                             const entryProgress = num(entry.progress_percent);
@@ -3113,7 +3113,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                 <form onSubmit={saveProgress} className="panel-body">
                   <div className="form-grid">
                     <div className="field">
-                      <label htmlFor="progress-percent">Progress complete (%)</label>
+                      <label htmlFor="progress-percent">{tr('Progress complete (%)')}</label>
                       <input
                         id="progress-percent" className="input" type="number" min="0" max="100" step="0.1"
                         value={form.progressPercent}
@@ -3134,7 +3134,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                       <label htmlFor="progress-notes">{tr('Notes')}</label>
                       <textarea
                         id="progress-notes" className="input" style={{ height: 76, paddingTop: 9, resize: 'vertical' }}
-                        placeholder="What was completed, inspected or certified?"
+                        placeholder={tr('What was completed, inspected or certified?')}
                         value={form.notes}
                         onChange={(e) => setForm({ ...form, notes: e.target.value })}
                       />
@@ -3151,7 +3151,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
 
               <section className="panel">
                 <div className="panel-head">
-                  <div className="panel-head-copy"><h3>{tr("Fraud alerts")}</h3><p>{alerts.length} checks · {blockedAlerts} {tr('blocked payment')}.</p></div>
+                  <div className="panel-head-copy"><h3>{tr("Fraud alerts")}</h3><p>{tr('{checks} checks · {blocked} blocked payment.').replace('{checks}', alerts.length).replace('{blocked}', blockedAlerts)}</p></div>
                   <Icon name="shield" size={14} style={{ color: blockedAlerts ? 'var(--danger)' : 'var(--signal)' }} />
                 </div>
                 <div className="panel-body flush">
@@ -3159,12 +3159,12 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                     <div className="empty" style={{ margin: 14, minHeight: 120 }}>
                       <div className="empty-icon"><Icon name="shield" /></div>
                       <h4>{tr("No risk checks")}</h4>
-                      <p>Run a check on Risk & fraud and its recommendation will appear here.</p>
+                      <p>{tr('Run a check on Risk & fraud and its recommendation will appear here.')}</p>
                     </div>
                   ) : (
                     <div className="table-wrap">
                       <table className="data-table">
-                        <thead><tr><th>{tr("Checked")}</th><th className="num">Score</th><th>{tr("Decision")}</th><th className="num">Qty var.</th><th className="num">Price var.</th></tr></thead>
+                        <thead><tr><th>{tr("Checked")}</th><th className="num">{tr('Score')}</th><th>{tr("Decision")}</th><th className="num">{tr('Qty var.')}</th><th className="num">{tr('Price var.')}</th></tr></thead>
                         <tbody>
                           {alerts.map((alert) => {
                             const details = readDetails(alert.details);
@@ -3173,7 +3173,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                               <tr key={alert.id}>
                                 <td>{new Date(alert.created_at).toLocaleDateString()}</td>
                                 <td className="num" style={{ color: blocked ? 'var(--danger)' : 'var(--signal)' }}>{fmt(alert.fraud_score, 1)}%</td>
-                                <td><span className={`project-status ${blocked ? 'attention' : ''}`}>{blocked ? 'Block payment' : 'Approve'}</span></td>
+                                <td><span className={`project-status ${blocked ? 'attention' : ''}`}>{blocked ? tr('Block payment') : tr('Approve')}</span></td>
                                 <td className="num">{details.qtyVariance == null ? '—' : fmt(num(details.qtyVariance) * 100, 1) + '%'}</td>
                                 <td className="num">{details.priceVariance == null ? '—' : fmt(num(details.priceVariance) * 100, 1) + '%'}</td>
                               </tr>
@@ -3188,7 +3188,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
 
               <section className="panel">
                 <div className="panel-head">
-                  <div className="panel-head-copy"><h3>{tr("Budget forecast")}</h3><p>{forecast ? `Generated ${new Date(forecast.created_at).toLocaleDateString()}` : 'Not generated yet.'}</p></div>
+                  <div className="panel-head-copy"><h3>{tr("Budget forecast")}</h3><p>{forecast ? tr('Generated {date}').replace('{date}', new Date(forecast.created_at).toLocaleDateString()) : tr('Not generated yet.')}</p></div>
                   <Icon name="database" size={14} style={{ color: 'var(--ink-3)' }} />
                 </div>
                 <div className="panel-body">
@@ -3197,11 +3197,11 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                   ) : (
                     <div className="table-wrap">
                       <table className="data-table">
-                        <thead><tr><th>{tr("Category")}</th><th className="num">{tr("Allocated")}</th><th className="num">Share</th></tr></thead>
+                        <thead><tr><th>{tr("Category")}</th><th className="num">{tr("Allocated")}</th><th className="num">{tr('Share')}</th></tr></thead>
                         <tbody>
                           {[['Materials', forecast.materials], ['Labour', forecast.labor], ['Equipment', forecast.equipment], ['Contingency', forecast.contingency]].map(([label, value]) => (
                             <tr key={label}>
-                              <td className="strong">{label}</td>
+                              <td className="strong">{tr(label)}</td>
                               <td className="num">{money(value)}</td>
                               <td className="num">{forecast.allocated > 0 ? fmt((num(value) / forecast.allocated) * 100, 1) + '%' : '—'}</td>
                             </tr>
@@ -3211,17 +3211,17 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                           {forecast.equipmentActual != null && (
                             <>
                               <tr>
-                                <td style={{ paddingLeft: 26 }}>↳ Machinery &amp; fuel committed</td>
+                                <td style={{ paddingLeft: 26 }}>{tr('↳ Machinery & fuel committed')}</td>
                                 <td className="num">{money(forecast.equipmentActual)}</td>
                                 <td className="num">{forecast.allocated > 0 ? fmt((num(forecast.equipmentActual) / forecast.allocated) * 100, 1) + '%' : '—'}</td>
                               </tr>
                               <tr>
-                                <td style={{ paddingLeft: 26 }}>↳ Machinery &amp; fuel verified</td>
+                                <td style={{ paddingLeft: 26 }}>{tr('↳ Machinery & fuel verified')}</td>
                                 <td className="num">{money(forecast.equipmentVerified)}</td>
                                 <td className="num">{forecast.allocated > 0 ? fmt((num(forecast.equipmentVerified) / forecast.allocated) * 100, 1) + '%' : '—'}</td>
                               </tr>
                               <tr>
-                                <td style={{ paddingLeft: 26 }}>↳ Equipment remaining</td>
+                                <td style={{ paddingLeft: 26 }}>{tr('↳ Equipment remaining')}</td>
                                 <td className="num" style={{ color: num(forecast.equipmentRemaining) < 0 ? 'var(--danger)' : undefined }}>
                                   {money(forecast.equipmentRemaining)}
                                 </td>
@@ -3230,16 +3230,16 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                             </>
                           )}
                         </tbody>
-                        <tfoot><tr><td>Total allocated</td><td className="num">{money(forecast.allocated)}</td><td className="num">100%</td></tr></tfoot>
+                        <tfoot><tr><td>{tr('Total allocated')}</td><td className="num">{money(forecast.allocated)}</td><td className="num">100%</td></tr></tfoot>
                       </table>
                     </div>
                   )}
                   <div className="form-actions">
                     <button onClick={generateForecast} className="btn btn-copper btn-sm" disabled={busy || !(budget > 0)}>
-                      <Icon name="refresh" size={12} /> {busy ? 'Working…' : forecast ? 'Regenerate forecast' : 'Generate forecast'}
+                      <Icon name="refresh" size={12} /> {busy ? tr('Working…') : forecast ? tr('Regenerate forecast') : tr('Generate forecast')}
                     </button>
                     <button type="button" onClick={() => setCurrentScreen('machinery')} className="btn btn-sm">
-                      <Icon name="route" size={12} /> Machinery &amp; fleet
+                      <Icon name="route" size={12} /> {tr('Machinery & fleet')}
                     </button>
                   </div>
                 </div>
