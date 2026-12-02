@@ -4912,10 +4912,10 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
   }, [projectId]);
 
   const handleGenerate = async () => {
-    if (!projectId) { setError('Choose a project in the top bar first.'); return; }
+    if (!projectId) { setError(tr('Choose a project in the top bar first.')); return; }
 
     if (!survey || survey.summary.length === 0) {
-      setError('Nothing to put in a BOM yet — import a take-off on the BIM Import screen first.');
+      setError(tr('Nothing to put in a BOM yet — import a take-off on the BIM Import screen first.'));
       return;
     }
 
@@ -4924,7 +4924,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
     try {
       // The backend prices the BOM itself from the take-off and the saved rates.
       await axios.post(`${API_URL}/api/bom/generate`, { projectId }, { headers: authHeaders });
-      setNotice('BOM generated and saved.');
+      setNotice(tr('BOM generated and saved.'));
       await loadSurvey(projectId);
     } catch (err) {
       setError(err.response?.data?.error || err.message);
@@ -4972,7 +4972,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
       });
 
       const response = await axios.put(`${API_URL}/api/rates/${projectId}`, { rates }, { headers: authHeaders });
-      setNotice(`Rates saved — ${response.data.pricedLines} of ${response.data.lines.length} lines now priced.`);
+      setNotice(tr('Rates saved — {priced} of {lines} lines now priced.').replace('{priced}', response.data.pricedLines).replace('{lines}', response.data.lines.length));
       await loadSurvey(projectId);
     } catch (err) {
       setError(err.response?.data?.error || err.message);
@@ -5024,8 +5024,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
           <div className="eyebrow">{tr("Commercial / measurement")}</div>
           <h1 className="page-title">{tr("Quantity survey")}</h1>
           <p className="page-sub">
-            Totals are built from the imported take-off, grouped by material and unit. Set a rate
-            once, then generate the bill of materials used for procurement and payment.
+            {tr('Totals are built from the imported take-off, grouped by material and unit. Set a rate once, then generate the bill of materials used for procurement and payment.')}
           </p>
         </div>
         <div className="page-actions">
@@ -5036,7 +5035,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
           </div>
           {summary.length > 0 && (
             <button className="btn" onClick={exportSurvey}>
-              <Icon name="download" size={13} /> Export totals
+              <Icon name="download" size={13} /> {tr('Export totals')}
             </button>
           )}
         </div>
@@ -5056,31 +5055,31 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
         <>
           <div className="kpi-grid">
             <div className="kpi">
-              <div className="kpi-label"><Icon name="layers" size={12} /> Material lines</div>
+              <div className="kpi-label"><Icon name="layers" size={12} /> {tr('Material lines')}</div>
               <div className="kpi-value">{summary.length}</div>
               <div className="kpi-meta">{tr("Distinct material / unit")}</div>
             </div>
             <div className="kpi">
               <div className="kpi-label"><Icon name="box" size={12} /> {tr("Components")}</div>
               <div className="kpi-value">{survey?.totalComponents ?? 0}</div>
-              <div className="kpi-meta">Imported take-off rows</div>
+              <div className="kpi-meta">{tr('Imported take-off rows')}</div>
             </div>
             <div className="kpi">
-              <div className="kpi-label"><Icon name="database" size={12} /> Rated total</div>
+              <div className="kpi-label"><Icon name="database" size={12} /> {tr('Rated total')}</div>
               <div className="kpi-value">{compactValue(totalAmount)} <small>ETB</small></div>
-              <div className="kpi-meta">{pricedLines} of {summary.length} lines priced</div>
+              <div className="kpi-meta">{tr('{priced} of {lines} lines priced').replace('{priced}', pricedLines).replace('{lines}', summary.length)}</div>
             </div>
             <div className="kpi">
-              <div className="kpi-label"><Icon name="alert" size={12} /> Unpriced</div>
+              <div className="kpi-label"><Icon name="alert" size={12} /> {tr('Unpriced')}</div>
               <div className="kpi-value" style={{ color: unpricedLines ? 'var(--amber)' : 'var(--ink)' }}>{unpricedLines}</div>
-              <div className={`kpi-meta ${unpricedLines ? 'warn' : ''}`}>{unpricedLines ? 'Excluded from total' : 'Every line priced'}</div>
+              <div className={`kpi-meta ${unpricedLines ? 'warn' : ''}`}>{unpricedLines ? tr('Excluded from total') : tr('Every line priced')}</div>
             </div>
           </div>
 
           {unpricedLines > 0 && summary.length > 0 && (
             <div className="section-note" style={{ color: '#7b4a0d', background: 'var(--amber-soft)', borderColor: '#e8d4ae' }}>
               <Icon name="alert" size={13} />
-              <span>{unpricedLines} of {summary.length} material lines have no rate yet, so they add 0 ETB. The total stays incomplete until every line is rated.</span>
+              <span>{tr('{n} of {m} material lines have no rate yet, so they add 0 ETB. The total stays incomplete until every line is rated.').replace('{n}', unpricedLines).replace('{m}', summary.length)}</span>
             </div>
           )}
 
@@ -5091,20 +5090,20 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
                   <h3>{tr("Material totals & rate build-up")}</h3>
                   <p>{tr("Amount = quantity × rate. Rates are saved per project.")}</p>
                 </div>
-                <span className="panel-eyebrow">{summary.length} lines</span>
+                <span className="panel-eyebrow">{tr('{n} lines').replace('{n}', summary.length)}</span>
               </div>
               <div className="panel-body flush">
                 {summary.length === 0 ? (
                   <div className="empty" style={{ margin: 14 }}>
                     <div className="empty-icon"><Icon name="upload" /></div>
                     <h4>{tr("No components yet")}</h4>
-                    <p>Import a take-off on the BIM Import screen and the survey will fill in automatically.</p>
+                    <p>{tr('Import a take-off on the BIM Import screen and the survey will fill in automatically.')}</p>
                   </div>
                 ) : (
                   <div className="table-wrap">
                     <table className="data-table">
                       <thead>
-                        <tr><th>{tr('Material')}</th><th>{tr('Unit')}</th><th className="num">{tr('Quantity')}</th><th className="num">{tr("Components")}</th><th className="num">Rate (ETB)</th><th className="num">{tr("Amount (ETB)")}</th></tr>
+                        <tr><th>{tr('Material')}</th><th>{tr('Unit')}</th><th className="num">{tr('Quantity')}</th><th className="num">{tr("Components")}</th><th className="num">{tr('Rate (ETB)')}</th><th className="num">{tr("Amount (ETB)")}</th></tr>
                       </thead>
                       <tbody>
                         {summary.map((line, index) => (
@@ -5118,8 +5117,8 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
                                 type="number" min="0" step="0.01" className="input"
                                 value={draftRates[`${line.materialType}|${line.unit}`] ?? ''}
                                 onChange={(e) => handleRateChange(line, e.target.value)}
-                                placeholder="no rate"
-                                aria-label={`Rate for ${line.materialType} per ${line.unit}`}
+                                placeholder={tr('no rate')}
+                                aria-label={tr('Rate for {material} per {unit}').replace('{material}', line.materialType).replace('{unit}', line.unit)}
                               />
                             </td>
                             <td className="num strong">{line.priced ? money(line.amount) : '—'}</td>
@@ -5127,7 +5126,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
                         ))}
                       </tbody>
                       <tfoot>
-                        <tr><td colSpan={5}>Total</td><td className="num">{money(totalAmount)}</td></tr>
+                        <tr><td colSpan={5}>{tr('Total')}</td><td className="num">{money(totalAmount)}</td></tr>
                       </tfoot>
                     </table>
                   </div>
@@ -5137,10 +5136,10 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
                 <div className="panel-body" style={{ borderTop: '1px solid var(--line)' }}>
                   <div className="toolbar-row">
                     <button onClick={handleGenerate} className="btn btn-primary" disabled={busy || summary.length === 0}>
-                      <Icon name="receipt" size={13} /> {busy ? 'Generating…' : 'Generate bill of materials'}
+                      <Icon name="receipt" size={13} /> {busy ? tr('Generating…') : tr('Generate bill of materials')}
                     </button>
                     <button onClick={handleSaveRates} className="btn" disabled={savingRates || summary.length === 0}>
-                      <Icon name="check" size={13} /> {savingRates ? 'Saving…' : 'Save rates'}
+                      <Icon name="check" size={13} /> {savingRates ? tr('Saving…') : tr('Save rates')}
                     </button>
                     <button onClick={exportSurvey} className="btn" disabled={summary.length === 0}>
                       <Icon name="download" size={13} /> {tr("CSV")}
@@ -5155,7 +5154,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
               <div className="panel-head">
                 <div className="panel-head-copy">
                   <h3>{tr("Saved BOM")}</h3>
-                  <p>{bom ? `Generated ${bom.created_at ? new Date(bom.created_at).toLocaleString() : 'previously'}` : 'Not generated yet.'}</p>
+                  <p>{bom ? `${tr('Generated')} ${bom.created_at ? new Date(bom.created_at).toLocaleString() : tr('previously')}` : tr('Not generated yet.')}</p>
                 </div>
                 <Icon name="receipt" size={14} style={{ color: 'var(--copper)' }} />
               </div>
@@ -5164,24 +5163,24 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
                   <div className="empty" style={{ minHeight: 180 }}>
                     <div className="empty-icon"><Icon name="receipt" /></div>
                     <h4>{tr("No bill of materials")}</h4>
-                    <p>Rate the material lines, then generate a BOM to price procurement.</p>
+                    <p>{tr('Rate the material lines, then generate a BOM to price procurement.')}</p>
                   </div>
                 ) : (
                   <>
                     <div className="bom-total">{money(bomTotal)} <small>ETB</small></div>
                     <div className="toolbar-row" style={{ marginTop: 8 }}>
-                      <span className="context-line"><strong>{bomLines.length}</strong> lines</span>
-                      <span className="context-line"><strong>{bom.pricedLines ?? 0}</strong> priced</span>
+                      <span className="context-line"><strong>{bomLines.length}</strong> {tr('{n} lines').replace('{n}', '').trim()}</span>
+                      <span className="context-line"><strong>{bom.pricedLines ?? 0}</strong> {tr('{n} priced').replace('{n}', '').trim()}</span>
                     </div>
                     {Number.isFinite(bomStoredTotal) && Math.abs(bomStoredTotal - bomTotal) > 0.009 && (
                       <div className="section-note" style={{ marginTop: 12 }}>
                         <Icon name="alert" size={12} />
-                        <span>Re-priced with current rates. The saved total was {money(bomStoredTotal)} ETB — regenerate to store the new figure.</span>
+                        <span>{tr('Re-priced with current rates. The saved total was {amount} ETB — regenerate to store the new figure.').replace('{amount}', money(bomStoredTotal))}</span>
                       </div>
                     )}
                     <div className="form-actions">
                       <button onClick={exportBom} className="btn btn-copper btn-sm" disabled={bomLines.length === 0}>
-                        <Icon name="download" size={12} /> Export BOM
+                        <Icon name="download" size={12} /> {tr('Export BOM')}
                       </button>
                     </div>
                     <p className="helper">{tr("Lines without a rate show “—” and contribute 0 ETB, so an incomplete rate sheet is visible in the total.")}</p>
@@ -5195,12 +5194,12 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
             <section className="panel">
               <div className="panel-head">
                 <div className="panel-head-copy"><h3>{tr("Bill of materials lines")}</h3><p>{tr("Current rates applied to the saved BOM.")}</p></div>
-                <span className="panel-eyebrow">{bomLines.length} lines</span>
+                <span className="panel-eyebrow">{tr('{n} lines').replace('{n}', bomLines.length)}</span>
               </div>
               <div className="panel-body flush">
                 <div className="table-wrap">
                   <table className="data-table">
-                    <thead><tr><th>{tr('Material')}</th><th>{tr('Unit')}</th><th className="num">{tr('Quantity')}</th><th className="num">{tr("Components")}</th><th className="num">Rate (ETB)</th><th className="num">{tr("Amount (ETB)")}</th></tr></thead>
+                    <thead><tr><th>{tr('Material')}</th><th>{tr('Unit')}</th><th className="num">{tr('Quantity')}</th><th className="num">{tr("Components")}</th><th className="num">{tr('Rate (ETB)')}</th><th className="num">{tr("Amount (ETB)")}</th></tr></thead>
                     <tbody>
                       {bomLines.map((line, index) => (
                         <tr key={index}>
@@ -5213,7 +5212,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
                         </tr>
                       ))}
                     </tbody>
-                    <tfoot><tr><td colSpan={5}>Total (ETB)</td><td className="num">{money(bomTotal)}</td></tr></tfoot>
+                    <tfoot><tr><td colSpan={5}>{tr('Total (ETB)')}</td><td className="num">{money(bomTotal)}</td></tr></tfoot>
                   </table>
                 </div>
               </div>
