@@ -1048,7 +1048,7 @@ function AuditScreen({ token }) {
           />
         </label>
         <label style={auditStyles.field}>
-          <span style={auditStyles.label}>From</span>
+          <span style={auditStyles.label}>{tr('From')}</span>
           <input
             className="input"
             type="date"
@@ -1057,7 +1057,7 @@ function AuditScreen({ token }) {
           />
         </label>
         <label style={auditStyles.field}>
-          <span style={auditStyles.label}>To</span>
+          <span style={auditStyles.label}>{tr('To')}</span>
           <input
             className="input"
             type="date"
@@ -1089,7 +1089,7 @@ function AuditScreen({ token }) {
           <table className="data-table">
             <thead>
               <tr>
-                <th>When</th>
+                <th>{tr('When')}</th>
                 <th>Who</th>
                 <th>{tr("Event")}</th>
                 <th>What happened</th>
@@ -2522,8 +2522,8 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
         <div className="page-actions">
           <div className="gis-project is-readonly">
             <Icon name="building" size={13} />
-            <label>Project</label>
-            <strong>{activeProject?.name || 'None — set it in the top bar'}</strong>
+            <label>{tr('Project')}</label>
+            <strong>{activeProject?.name || tr('None — set it in the top bar')}</strong>
           </div>
           <button onClick={downloadTemplate} className="btn" type="button">
             <Icon name="download" size={13} /> {tr("CSV template")}
@@ -2666,7 +2666,7 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
               ) : (
                 <div className="table-wrap">
                   <table className="data-table">
-                    <thead><tr><th>Material</th><th>Unit</th><th className="num">Total quantity</th><th className="num">{tr("Components")}</th></tr></thead>
+                    <thead><tr><th>{tr('Material')}</th><th>{tr('Unit')}</th><th className="num">Total quantity</th><th className="num">{tr("Components")}</th></tr></thead>
                     <tbody>
                       {totals.map((row, index) => (
                         <tr key={index}>
@@ -2697,7 +2697,7 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
               <div className="panel-body flush">
                 <div className="table-wrap">
                   <table className="data-table">
-                    <thead><tr><th>{tr("Component")}</th><th>Material</th><th className="num">Quantity</th><th>Unit</th><th>Phase</th></tr></thead>
+                    <thead><tr><th>{tr("Component")}</th><th>{tr('Material')}</th><th className="num">{tr('Quantity')}</th><th>{tr('Unit')}</th><th>Phase</th></tr></thead>
                     <tbody>
                       {components.map(row => (
                         <tr key={row.id}>
@@ -2948,8 +2948,8 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
         <div className="page-actions">
           <div className="gis-project is-readonly">
             <Icon name="chart" size={13} />
-            <label>Project</label>
-            <strong>{activeProject?.name || 'None — set it in the top bar'}</strong>
+            <label>{tr('Project')}</label>
+            <strong>{activeProject?.name || tr('None — set it in the top bar')}</strong>
           </div>
           {projectId && (
             <button
@@ -3081,7 +3081,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                   ) : (
                     <div className="table-wrap">
                       <table className="data-table">
-                        <thead><tr><th>Recorded</th><th className="num">Progress</th><th className="num">Spent (ETB)</th><th className="num">% of budget</th><th>Notes</th></tr></thead>
+                        <thead><tr><th>{tr('Recorded')}</th><th className="num">Progress</th><th className="num">Spent (ETB)</th><th className="num">% of budget</th><th>{tr('Notes')}</th></tr></thead>
                         <tbody>
                           {[...history].reverse().map((entry) => {
                             const entryProgress = num(entry.progress_percent);
@@ -3132,7 +3132,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                       />
                     </div>
                     <div className="field full">
-                      <label htmlFor="progress-notes">Notes</label>
+                      <label htmlFor="progress-notes">{tr('Notes')}</label>
                       <textarea
                         id="progress-notes" className="input" style={{ height: 76, paddingTop: 9, resize: 'vertical' }}
                         placeholder="What was completed, inspected or certified?"
@@ -3471,7 +3471,7 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">{tr("Field / survey control")}</div>
-          <h1 className="page-title">Field survey</h1>
+          <h1 className="page-title">{tr('Field survey')}</h1>
           <p className="page-sub">
             Record the site control point and design levels, then derive excavation, fill and the
             material quantities that follow from the earthworks balance.
@@ -3480,8 +3480,8 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
         <div className="page-actions">
           <div className="gis-project is-readonly">
             <Icon name="locate" size={13} />
-            <label>Project</label>
-            <strong>{activeProject?.name || 'None — set it in the top bar'}</strong>
+            <label>{tr('Project')}</label>
+            <strong>{activeProject?.name || tr('None — set it in the top bar')}</strong>
           </div>
         </div>
       </div>
@@ -3510,14 +3510,14 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
                 <div className="form-grid">
                   <div className="field full">
                     <label htmlFor="survey-name">{tr("Control point name")}</label>
-                    <input id="survey-name" className="input" type="text" maxLength="120" value={controlPointName} onChange={(e) => setControlPointName(e.target.value)} placeholder="e.g. BM-01" />
+                    <input id="survey-name" className="input" type="text" maxLength="120" value={controlPointName} onChange={(e) => setControlPointName(e.target.value)} placeholder={tr('e.g. BM-01')} />
                   </div>
                   <div className="field">
-                    <label htmlFor="survey-lat">Latitude (°N)</label>
+                    <label htmlFor="survey-lat">{tr('Latitude (°N)')}</label>
                     <input id="survey-lat" className="input" type="number" step="0.0001" value={latitude} onChange={(e) => setLatitude(e.target.value)} required />
                   </div>
                   <div className="field">
-                    <label htmlFor="survey-lon">Longitude (°E)</label>
+                    <label htmlFor="survey-lon">{tr('Longitude (°E)')}</label>
                     <input id="survey-lon" className="input" type="number" step="0.0001" value={longitude} onChange={(e) => setLongitude(e.target.value)} required />
                   </div>
                   <div className="field">
@@ -3541,14 +3541,14 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
                     <input id="survey-footprint" className="input" type="number" step="1" min="0" value={buildingFootprint} onChange={(e) => setBuildingFootprint(e.target.value)} required />
                   </div>
                   <div className="field">
-                    <label htmlFor="survey-datum">Vertical datum</label>
-                    <input id="survey-datum" className="input" type="text" maxLength="80" value={verticalDatum} onChange={(e) => setVerticalDatum(e.target.value)} placeholder="e.g. Project benchmark as recorded" required />
+                    <label htmlFor="survey-datum">{tr('Vertical datum')}</label>
+                    <input id="survey-datum" className="input" type="text" maxLength="80" value={verticalDatum} onChange={(e) => setVerticalDatum(e.target.value)} placeholder={tr('e.g. Project benchmark as recorded')} required />
                   </div>
                   <div className="field">
-                    <label htmlFor="survey-status">Status</label>
+                    <label htmlFor="survey-status">{tr('Status')}</label>
                     <select id="survey-status" className="input" value={pointStatus} onChange={(e) => setPointStatus(e.target.value)}>
                       {INITIAL_CONTROL_POINT_STATUSES.map(status => (
-                        <option key={status} value={status}>{statusLabel(status)}</option>
+                        <option key={status} value={status}>{tr(statusLabel(status))}</option>
                       ))}
                     </select>
                     <span className="helper" style={{ marginTop: 6 }}>
@@ -3558,9 +3558,9 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
                 </div>
                 <div className="form-actions">
                   <button type="submit" className="btn btn-primary" disabled={busy}>
-                    <Icon name="calculator" size={13} /> {busy ? 'Calculating…' : 'Calculate cut & fill'}
+                    <Icon name="calculator" size={13} /> {busy ? 'Calculating…' : tr('Calculate cut & fill')}
                   </button>
-                  <span className="toolbar-note">Saves the control point and the earthworks result.</span>
+                  <span className="toolbar-note">{tr('Saves the control point and the earthworks result.')}</span>
                 </div>
               </div>
             </form>
@@ -3568,18 +3568,18 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
             <div className="stack">
               <section className="panel">
                 <div className="panel-head">
-                  <div className="panel-head-copy"><h3>{tr("Calculation path")}</h3><p>What this screen records.</p></div>
+                  <div className="panel-head-copy"><h3>{tr("Calculation path")}</h3><p>{tr('What this screen records.')}</p></div>
                   <Icon name="compass" size={14} style={{ color: 'var(--copper)' }} />
                 </div>
                 <div className="panel-body">
                   <div className="step-list">
                     <div className="step-item">
                       <span className="step-number">01</span>
-                      <div><strong>{tr("Control point")}</strong><span>Latitude, longitude and benchmark elevation.</span></div>
+                      <div><strong>{tr("Control point")}</strong><span>{tr('Latitude, longitude and benchmark elevation.')}</span></div>
                     </div>
                     <div className="step-item">
                       <span className="step-number">02</span>
-                      <div><strong>Vertical design</strong><span>Ground, finished floor and foundation depth.</span></div>
+                      <div><strong>{tr('Vertical design')}</strong><span>{tr('Ground, finished floor and foundation depth.')}</span></div>
                     </div>
                     <div className="step-item">
                       <span className="step-number">03</span>
@@ -3591,7 +3591,7 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
 
               <section className="panel">
                 <div className="panel-head">
-                  <div className="panel-head-copy"><h3>{tr("Engineering note")}</h3><p>Quantities are derived, not surveyed.</p></div>
+                  <div className="panel-head-copy"><h3>{tr("Engineering note")}</h3><p>{tr('Quantities are derived, not surveyed.')}</p></div>
                   <Icon name="alert" size={14} style={{ color: 'var(--ink-3)' }} />
                 </div>
                 <div className="panel-body">
@@ -3631,13 +3631,13 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
                 </div>
                 <div className="field">
                   <label htmlFor="control-default-datum">{tr("Default vertical datum")}</label>
-                  <input id="control-default-datum" className="input" type="text" maxLength="80" value={defaultDatum} onChange={(e) => setDefaultDatum(e.target.value)} placeholder="Used when a row has none" />
+                  <input id="control-default-datum" className="input" type="text" maxLength="80" value={defaultDatum} onChange={(e) => setDefaultDatum(e.target.value)} placeholder={tr('Used when a row has none')} />
                 </div>
                 <div className="field">
                   <label htmlFor="control-default-status">{tr("Default status")}</label>
                   <select id="control-default-status" className="input" value={defaultStatus} onChange={(e) => setDefaultStatus(e.target.value)}>
                     {INITIAL_CONTROL_POINT_STATUSES.map(status => (
-                      <option key={status} value={status}>{statusLabel(status)}</option>
+                      <option key={status} value={status}>{tr(statusLabel(status))}</option>
                     ))}
                   </select>
                   <span className="helper" style={{ marginTop: 6 }}>
@@ -3650,11 +3650,11 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
                   <Icon name="download" size={12} /> {tr("CSV template")}
                 </button>
                 <button type="button" className="btn btn-primary" onClick={handleImport} disabled={importing || !importParsed}>
-                  <Icon name="upload" size={13} /> {importing ? 'Importing…' : 'Import control points'}
+                  <Icon name="upload" size={13} /> {importing ? 'Importing…' : tr('Import control points')}
                 </button>
                 {importFile && (
                   <span className="toolbar-note">
-                    {importFile.name} · {importParsed ? `${importParsed.rowsRead} rows · ${importParsed.delimiter}-separated` : 'not validated'}
+                    {importFile.name} · {importParsed ? `${importParsed.rowsRead} ${tr('rows')} · ${importParsed.delimiter}${tr('-separated')}` : tr('not validated')}
                   </span>
                 )}
               </div>
@@ -3668,14 +3668,14 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
               {importReport && (
                 <div className="section-note" role="status" style={{ marginTop: 12, color: importReport.skipped > 0 ? 'var(--ink)' : 'var(--signal-strong)', background: importReport.skipped > 0 ? 'var(--surface-2)' : 'var(--signal-soft)', borderColor: importReport.skipped > 0 ? 'var(--line)' : '#b9ddcd' }}>
                   <Icon name={importReport.skipped > 0 ? 'alert' : 'checkCircle'} size={13} />
-                  {importReport.imported} imported · {importReport.skipped} skipped · {importReport.rowsRead} rows read
+                  {importReport.imported} {tr('imported')} · {importReport.skipped} {tr('skipped')} · {importReport.rowsRead} {tr('rows read')}
                 </div>
               )}
 
               {importReport?.errors?.length > 0 && (
                 <div className="table-wrap" style={{ marginTop: 10 }}>
                   <table className="data-table">
-                    <thead><tr><th>Row</th><th>Issue</th></tr></thead>
+                    <thead><tr><th>{tr('Row')}</th><th>{tr('Issue')}</th></tr></thead>
                     <tbody>
                       {importReport.errors.map((item, index) => (
                         <tr key={`${item.row}-${index}`}><td className="num">{item.row}</td><td>{item.message}</td></tr>
@@ -3691,9 +3691,9 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
             <div className="panel-head">
               <div className="panel-head-copy">
                 <h3>{tr("Control point register")}</h3>
-                <p>Every point recorded against this project, newest first. Only the project owner can change a status; every change is recorded.</p>
+                <p>{tr('Every point recorded against this project, newest first. Only the project owner can change a status; every change is recorded.')}</p>
               </div>
-              <span className="panel-eyebrow">{points.length} RECORDED</span>
+              <span className="panel-eyebrow">{points.length} {tr('RECORDED')}</span>
             </div>
             <div className="panel-body flush">
               {pointsError ? (
@@ -3703,25 +3703,25 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
               ) : (
                 <div className="table-wrap">
                   <table className="data-table">
-                    <thead><tr><th>Name</th><th>Status</th><th className="num">Latitude</th><th className="num">Longitude</th><th className="num">{tr("Benchmark (m)")}</th><th>Vertical datum</th><th>Recorded</th><th>History</th></tr></thead>
+                    <thead><tr><th>{tr('Name')}</th><th>{tr('Status')}</th><th className="num">{tr('Latitude')}</th><th className="num">{tr('Longitude')}</th><th className="num">{tr("Benchmark (m)")}</th><th>{tr('Vertical datum')}</th><th>{tr('Recorded')}</th><th>{tr('History')}</th></tr></thead>
                     <tbody>
                       {points.map(point => (
                         <tr key={point.id}>
                           <td>
                             <strong>{point.name || `Point ${point.id}`}</strong>
-                            <span className="table-sub">{point.is_benchmark ? 'Benchmark' : tr('Control point')}</span>
+                            <span className="table-sub">{point.is_benchmark ? tr('Benchmark') : tr('Control point')}</span>
                           </td>
                           <td>
                             <select
                               className={`status-select ${point.status || 'submitted'}`}
                               value={point.status || 'submitted'}
                               disabled={updatingStatus === point.id || point.can_change_status === false}
-                              title={point.can_change_status === false ? 'Only the project owner can change this status.' : 'Changing a status records who made the change.'}
+                              title={point.can_change_status === false ? tr('Only the project owner can change this status.') : tr('Changing a status records who made the change.')}
                               onChange={(e) => updatePointStatus(point, e.target.value)}
-                              aria-label={`Status for ${point.name || `point ${point.id}`}`}
+                              aria-label={`${tr('Status for')} ${point.name || `point ${point.id}`}`}
                             >
                               {CONTROL_POINT_STATUSES.map(status => (
-                                <option key={status} value={status}>{statusLabel(status)}</option>
+                                <option key={status} value={status}>{tr(statusLabel(status))}</option>
                               ))}
                             </select>
                           </td>
@@ -3748,7 +3748,7 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
             <section className="panel" style={{ marginTop: 18 }}>
               <div className="panel-head">
                 <div className="panel-head-copy">
-                  <h3>Status history · {historyPoint.name || `Point ${historyPoint.id}`}</h3>
+                  <h3>{tr('Status history ·')} {historyPoint.name || `Point ${historyPoint.id}`}</h3>
                   <p>{tr("Append-only record of who changed this point, when, and from which status.")}</p>
                 </div>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setHistoryPoint(null); setHistoryEvents([]); setHistoryError(''); }}>
@@ -3765,13 +3765,13 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
                 ) : (
                   <div className="table-wrap">
                     <table className="data-table">
-                      <thead><tr><th>When</th><th>From</th><th>To</th><th>{tr("Changed by")}</th><th>Source</th><th>Note</th></tr></thead>
+                      <thead><tr><th>{tr('When')}</th><th>{tr('From')}</th><th>{tr('To')}</th><th>{tr("Changed by")}</th><th>{tr('Source')}</th><th>{tr('Note')}</th></tr></thead>
                       <tbody>
                         {historyEvents.map(event => (
                           <tr key={event.id}>
                             <td>{event.changed_at ? new Date(event.changed_at).toLocaleString() : '—'}</td>
-                            <td>{event.from_status ? statusLabel(event.from_status) : 'Initial'}</td>
-                            <td><span className={`status-chip ${event.to_status}`}>{statusLabel(event.to_status)}</span></td>
+                            <td>{event.from_status ? tr(statusLabel(event.from_status)) : tr('Initial')}</td>
+                            <td><span className={`status-chip ${event.to_status}`}>{tr(statusLabel(event.to_status))}</span></td>
                             <td>
                               {event.changed_by_name || event.changed_by_email || 'System'}
                               {event.changed_by_email && <span className="table-sub">{event.changed_by_email}</span>}
@@ -3799,35 +3799,35 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
             <>
               <div className="kpi-grid three">
                 <div className="kpi">
-                  <div className="kpi-label"><Icon name="layers" size={12} /> Excavation volume</div>
+                  <div className="kpi-label"><Icon name="layers" size={12} /> {tr('Excavation volume')}</div>
                   <div className="kpi-value">{fmt(results.cutVolume)} <small>m³</small></div>
-                  <div className="kpi-meta">Material to remove</div>
+                  <div className="kpi-meta">{tr('Material to remove')}</div>
                 </div>
                 <div className="kpi">
-                  <div className="kpi-label"><Icon name="database" size={12} /> Fill required</div>
+                  <div className="kpi-label"><Icon name="database" size={12} /> {tr('Fill required')}</div>
                   <div className="kpi-value">{fmt(results.fillVolume)} <small>m³</small></div>
-                  <div className="kpi-meta">Material needed on site</div>
+                  <div className="kpi-meta">{tr('Material needed on site')}</div>
                 </div>
                 <div className="kpi">
-                  <div className="kpi-label"><Icon name="activity" size={12} /> Net import</div>
+                  <div className="kpi-label"><Icon name="activity" size={12} /> {tr('Net import')}</div>
                   <div className="kpi-value" style={{ color: num(results.netImport) > 0 ? 'var(--danger)' : 'var(--signal)' }}>{fmt(results.netImport)} <small>m³</small></div>
-                  <div className={`kpi-meta ${num(results.netImport) > 0 ? 'warn' : ''}`}>{num(results.netImport) > 0 ? 'Import from outside' : 'Export surplus'}</div>
+                  <div className={`kpi-meta ${num(results.netImport) > 0 ? 'warn' : ''}`}>{num(results.netImport) > 0 ? tr('Import from outside') : tr('Export surplus')}</div>
                 </div>
               </div>
 
               <section className="panel">
                 <div className="panel-head">
                   <div className="panel-head-copy"><h3>{tr("Material requirements from excavation")}</h3><p>{tr("Assumed splits applied to the cut volume.")}</p></div>
-                  <span className="panel-eyebrow">{fmt(results.cutVolume)} m³ cut</span>
+                  <span className="panel-eyebrow">{fmt(results.cutVolume)} {tr('m³ cut')}</span>
                 </div>
                 <div className="panel-body flush">
                   <div className="table-wrap">
                     <table className="data-table">
-                      <thead><tr><th>Material</th><th>Unit</th><th className="num">Quantity</th><th>Notes</th></tr></thead>
+                      <thead><tr><th>{tr('Material')}</th><th>{tr('Unit')}</th><th className="num">{tr('Quantity')}</th><th>{tr('Notes')}</th></tr></thead>
                       <tbody>
-                        <tr><td className="strong">{tr("Foundation concrete")}</td><td>m³</td><td className="num">{fmt(num(results.cutVolume) * 0.35)}</td><td>35% of excavation volume</td></tr>
-                        <tr><td className="strong">Rebar steel (foundation)</td><td>kg</td><td className="num">{fmt(num(results.cutVolume) * 0.35 * 50)}</td><td>50 kg per m³ of concrete</td></tr>
-                        <tr><td className="strong">PCC base course</td><td>m³</td><td className="num">{fmt(num(results.cutVolume) * 0.10)}</td><td>10% of excavation volume</td></tr>
+                        <tr><td className="strong">{tr("Foundation concrete")}</td><td>m³</td><td className="num">{fmt(num(results.cutVolume) * 0.35)}</td><td>{tr('35% of excavation volume')}</td></tr>
+                        <tr><td className="strong">{tr('Rebar steel (foundation)')}</td><td>kg</td><td className="num">{fmt(num(results.cutVolume) * 0.35 * 50)}</td><td>{tr('50 kg per m³ of concrete')}</td></tr>
+                        <tr><td className="strong">{tr('PCC base course')}</td><td>m³</td><td className="num">{fmt(num(results.cutVolume) * 0.10)}</td><td>{tr('10% of excavation volume')}</td></tr>
                         <tr><td className="strong">{tr("Earth backfill")}</td><td>m³</td><td className="num">{fmt(num(results.fillVolume))}</td><td>{tr("Design fill requirement")}</td></tr>
                       </tbody>
                     </table>
@@ -4382,8 +4382,8 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
           </div>
           <div className="gis-project is-readonly">
             <Icon name="cube" size={13} />
-            <label>Project</label>
-            <strong>{activeProject?.name || 'None — set it in the top bar'}</strong>
+            <label>{tr('Project')}</label>
+            <strong>{activeProject?.name || tr('None — set it in the top bar')}</strong>
           </div>
         </div>
       ) : (
@@ -4400,8 +4400,8 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
           <div className="page-actions">
             <div className="gis-project is-readonly">
               <Icon name="cube" size={13} />
-              <label>Project</label>
-              <strong>{activeProject?.name || 'None — set it in the top bar'}</strong>
+              <label>{tr('Project')}</label>
+              <strong>{activeProject?.name || tr('None — set it in the top bar')}</strong>
             </div>
           </div>
         </div>
@@ -4495,7 +4495,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                   <div><span>Full resolution</span><strong>{terrain.fullResolution.width} × {terrain.fullResolution.height} cells</strong></div>
                   <div><span>{tr("Elevation range")}</span><strong>{num(terrain.statistics.min).toFixed(2)}–{num(terrain.statistics.max).toFixed(2)} m</strong></div>
                   <div style={{ gridColumn: '1 / -1' }}><span>{tr("Bounds")}</span><strong>[{terrain.bounds.map(value => Number(value).toFixed(2)).join(', ')}]</strong></div>
-                  <div style={{ gridColumn: '1 / -1' }}><span>Vertical datum</span><strong>{terrain.verticalDatum || 'Not recorded'}</strong></div>
+                  <div style={{ gridColumn: '1 / -1' }}><span>{tr('Vertical datum')}</span><strong>{terrain.verticalDatum || 'Not recorded'}</strong></div>
                 </div>
 
                 <p className="helper" style={{ marginTop: 0 }}>
@@ -4757,8 +4757,8 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                 <p>{selected.material_type} · {selected.phase || 'Unassigned'}</p>
               </div>
               <div className="selection-metrics">
-                <div className="selection-metric"><span>Quantity</span><strong>{num(selected.quantity).toLocaleString()} {selected.unit}</strong></div>
-                <div className="selection-metric"><span>Material</span><strong>{selected.material_type}</strong></div>
+                <div className="selection-metric"><span>{tr('Quantity')}</span><strong>{num(selected.quantity).toLocaleString()} {selected.unit}</strong></div>
+                <div className="selection-metric"><span>{tr('Material')}</span><strong>{selected.material_type}</strong></div>
                 <div className="selection-metric"><span>Phase</span><strong>{selected.phase || 'Unassigned'}</strong></div>
               </div>
             </section>
@@ -5032,8 +5032,8 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
         <div className="page-actions">
           <div className="gis-project is-readonly">
             <Icon name="calculator" size={13} />
-            <label>Project</label>
-            <strong>{activeProject?.name || 'None — set it in the top bar'}</strong>
+            <label>{tr('Project')}</label>
+            <strong>{activeProject?.name || tr('None — set it in the top bar')}</strong>
           </div>
           {summary.length > 0 && (
             <button className="btn" onClick={exportSurvey}>
@@ -5105,7 +5105,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
                   <div className="table-wrap">
                     <table className="data-table">
                       <thead>
-                        <tr><th>Material</th><th>Unit</th><th className="num">Quantity</th><th className="num">{tr("Components")}</th><th className="num">Rate (ETB)</th><th className="num">{tr("Amount (ETB)")}</th></tr>
+                        <tr><th>{tr('Material')}</th><th>{tr('Unit')}</th><th className="num">{tr('Quantity')}</th><th className="num">{tr("Components")}</th><th className="num">Rate (ETB)</th><th className="num">{tr("Amount (ETB)")}</th></tr>
                       </thead>
                       <tbody>
                         {summary.map((line, index) => (
@@ -5201,7 +5201,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
               <div className="panel-body flush">
                 <div className="table-wrap">
                   <table className="data-table">
-                    <thead><tr><th>Material</th><th>Unit</th><th className="num">Quantity</th><th className="num">{tr("Components")}</th><th className="num">Rate (ETB)</th><th className="num">{tr("Amount (ETB)")}</th></tr></thead>
+                    <thead><tr><th>{tr('Material')}</th><th>{tr('Unit')}</th><th className="num">{tr('Quantity')}</th><th className="num">{tr("Components")}</th><th className="num">Rate (ETB)</th><th className="num">{tr("Amount (ETB)")}</th></tr></thead>
                     <tbody>
                       {bomLines.map((line, index) => (
                         <tr key={index}>
@@ -5908,8 +5908,8 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
         <div className="page-actions">
           <div className="gis-project is-readonly">
             <Icon name="route" size={13} />
-            <label>Project</label>
-            <strong>{activeProject?.name || 'None — set it in the top bar'}</strong>
+            <label>{tr('Project')}</label>
+            <strong>{activeProject?.name || tr('None — set it in the top bar')}</strong>
           </div>
         </div>
       </div>
@@ -6066,7 +6066,7 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
                         <tbody>
                           <tr><td>{tr("Allocated to equipment")}</td><td className="num">{money(equipmentAllocated)}</td></tr>
                           <tr><td>{tr("Committed (machinery &amp; fuel)")}</td><td className="num">{money(committed)}</td></tr>
-                          <tr><td className="strong">Verified</td><td className="num strong">{money(verifiedCost)}</td></tr>
+                          <tr><td className="strong">{tr('Verified')}</td><td className="num strong">{money(verifiedCost)}</td></tr>
                           <tr><td>Remaining against the line</td><td className="num" style={{ color: equipmentRemaining < 0 ? 'var(--danger)' : undefined }}>{money(equipmentRemaining)}</td></tr>
                         </tbody>
                       </table>
@@ -6123,7 +6123,7 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
                     <tr>
                       <th>{tr("Date")}</th><th>Machine</th><th>Plate / operator</th>
                       <th>Hours · trips · fuel</th>
-                      <th className="num">{tr("Cost (ETB)")}</th><th>{tr("Flags")}</th><th>Status</th>
+                      <th className="num">{tr("Cost (ETB)")}</th><th>{tr("Flags")}</th><th>{tr('Status')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -6153,7 +6153,7 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
                             ))}
                           </td>
                           <td style={{ whiteSpace: 'nowrap' }}>
-                            <span className={`project-status ${log.verified ? '' : 'neutral'}`}>{log.verified ? 'Verified' : 'Unverified'}</span>
+                            <span className={`project-status ${log.verified ? '' : 'neutral'}`}>{log.verified ? tr('Verified') : 'Unverified'}</span>
                             <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
                               <button
                                 type="button" className="btn btn-sm" disabled={busy}
