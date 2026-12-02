@@ -5417,7 +5417,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
   const handleAddCustom = async (e) => {
     e.preventDefault();
     if (!projectId) {
-      setError('Choose a project in the top bar before adding a custom material.');
+      setError(tr('Choose a project in the top bar before adding a custom material.'));
       return;
     }
 
@@ -5434,7 +5434,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
       
       setCustomMaterials([...customMaterials, response.data]);
       setNewMaterial({ materialType: '', unit: '', quantity: '', cost: '' });
-      setNotice('Custom material added to this project.');
+      setNotice(tr('Custom material added to this project.'));
     } catch (err) {
       setError(err.response?.data?.error || err.message);
     }
@@ -5514,14 +5514,14 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
                 aria-label={tr('Search the library')}
               />
             </label>
-            <div className="category-tabs" role="group" aria-label="Display language">
+            <div className="category-tabs" role="group" aria-label={tr('Display language')}>
               {BILINGUAL_LANGUAGES.map(option => (
                 <button
                   key={option.id}
                   type="button"
                   className={`category-tab ${language === option.id ? 'active' : ''}`}
                   onClick={() => setLanguage(option.id)}
-                  title={option.id === 'all' ? t('materials.trilingualHint') : `Show names in ${option.label}`}
+                  title={option.id === 'all' ? t('materials.trilingualHint') : `${tr('Show names in')} ${option.label}`}
                 >
                   {option.label}
                 </button>
@@ -5535,9 +5535,9 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
         <section className="panel">
           <div className="panel-head">
             <div className="panel-head-copy">
-              <h3>{isMachinery ? 'Ethiopian machinery & fleet' : `${tr(category)} ${tr('materials')}`}</h3>
+              <h3>{isMachinery ? tr('Ethiopian machinery & fleet') : `${tr(category)} ${tr('materials')}`}</h3>
               <p>{isMachinery
-                ? 'Benchmark hourly and daily rental rates with standard fuel burn, by category. Rates are reference figures for pricing and for checking a hire invoice.'
+                ? tr('Benchmark hourly and daily rental rates with standard fuel burn, by category. Rates are reference figures for pricing and for checking a hire invoice.')
                 : tr('Standard quantity and cost assumptions, editable through the project record.')}</p>
             </div>
             <span className="panel-eyebrow">ETB</span>
@@ -5546,16 +5546,16 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
             {isMachinery ? (
               <div className="table-wrap">
                 <table className="data-table">
-                  <thead><tr><th>Machine</th><th>{tr("Category")}</th><th>Specification</th><th className="num">{tr("ETB / hour")}</th><th className="num">{tr("ETB / day")}</th><th className="num">Fuel (L/h)</th></tr></thead>
+                  <thead><tr><th>{tr('Machine')}</th><th>{tr("Category")}</th><th>{tr('Specification')}</th><th className="num">{tr("ETB / hour")}</th><th className="num">{tr("ETB / day")}</th><th className="num">{tr('Fuel (L/h)')}</th></tr></thead>
                   <tbody>
                     {machineryGroups.length === 0 ? (
                       <tr><td colSpan="6" className="muted" style={{ padding: 18, textAlign: 'center' }}>
-                        {catalog.length === 0 ? 'The machinery catalog is loading, or has not been seeded on this server yet.' : tr('No machines match that search. Try another term.')}
+                        {catalog.length === 0 ? tr('The machinery catalog is loading, or has not been seeded on this server yet.') : tr('No machines match that search. Try another term.')}
                       </td></tr>
                     ) : machineryGroups.map(group => (
                       <React.Fragment key={group.name}>
                         <tr key={`${group.name}-head`}>
-                          <td colSpan="6" className="panel-eyebrow" style={{ paddingTop: 14 }}>{group.name}</td>
+                          <td colSpan="6" className="panel-eyebrow" style={{ paddingTop: 14 }}>{tr(group.name)}</td>
                         </tr>
                         {group.rows.map(machine => (
                           <tr key={machine.code}>
@@ -5565,14 +5565,14 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
                                 <div className="muted" style={{ fontSize: 11, fontWeight: 400 }}>{otherNames(machine, language).join(' · ')}</div>
                               )}
                             </td>
-                            <td>{machine.category}</td>
+                            <td>{tr(machine.category)}</td>
                             <td className="muted">
                               {machine.spec || '—'}
                               {machine.notes && <div style={{ fontSize: 11 }}>{machine.notes}</div>}
                             </td>
                             <td className="num">{money(machine.hourlyRateEtb)}</td>
                             <td className="num">{money(machine.dailyRateEtb)}</td>
-                            <td className="num">{machine.fuelLitresPerHour === 0 ? 'Mains' : num(machine.fuelLitresPerHour)}</td>
+                            <td className="num">{machine.fuelLitresPerHour === 0 ? tr('Mains') : num(machine.fuelLitresPerHour)}</td>
                           </tr>
                         ))}
                       </React.Fragment>
@@ -5617,19 +5617,17 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
             <div className="panel-head">
               <div className="panel-head-copy">
                 <h3>{tr("Log machinery against a project")}</h3>
-                <p>Hours, trips and fuel are checked before the cost reaches the Equipment (5%) budget line.</p>
+                <p>{tr('Hours, trips and fuel are checked before the cost reaches the Equipment (5%) budget line.')}</p>
               </div>
               <Icon name="clock" size={14} style={{ color: 'var(--copper)' }} />
             </div>
             <div className="panel-body">
               <p className="helper" style={{ marginTop: 0 }}>
-                A shift over 12 hours without double-shift sign-off, a dump truck over 14 trips in a day,
-                or fuel beyond the machine's burn rate by more than a quarter is flagged automatically.
-                Only verified days count against the budget.
+                {tr("A shift over 12 hours without double-shift sign-off, a dump truck over 14 trips in a day, or fuel beyond the machine's burn rate by more than a quarter is flagged automatically. Only verified days count against the budget.")}
               </p>
               <div className="form-actions">
                 <button type="button" className="btn btn-primary btn-sm" onClick={() => setCurrentScreen('machinery')}>
-                  <Icon name="route" size={12} /> Open Machinery &amp; Fleet
+                  <Icon name="route" size={12} /> {tr('Open Machinery & Fleet')}
                 </button>
               </div>
             </div>
@@ -5641,7 +5639,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
             <div className="panel-head">
               <div className="panel-head-copy">
                 <h3>{tr("Add custom material")}</h3>
-                <p>{projectId ? tr('Saved against the selected project.') : 'Choose a project in the top bar to enable this form.'}</p>
+                <p>{projectId ? tr('Saved against the selected project.') : tr('Choose a project in the top bar to enable this form.')}</p>
               </div>
               <Icon name="plus" size={14} style={{ color: 'var(--copper)' }} />
             </div>
@@ -5659,7 +5657,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
                   <div className="field full">
                     <label htmlFor="custom-type">{tr('Material type')}</label>
                     <input
-                      id="custom-type" className="input" placeholder="e.g. Hollow concrete block"
+                      id="custom-type" className="input" placeholder={tr('e.g. Hollow concrete block')}
                       value={newMaterial.materialType}
                       onChange={(e) => setNewMaterial({...newMaterial, materialType: e.target.value})}
                     />
@@ -5698,7 +5696,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
             )}
             {customMaterials.length > 0 && (
               <div className="panel-body" style={{ borderTop: '1px solid var(--line)' }}>
-                <div className="panel-eyebrow" style={{ marginBottom: 8 }}>Project additions</div>
+                <div className="panel-eyebrow" style={{ marginBottom: 8 }}>{tr('Project additions')}</div>
                 <div className="table-wrap">
                   <table className="data-table">
                     <tbody>
@@ -5840,7 +5838,10 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
       const saved = response.data;
       setLastEvaluation(saved.evaluation || null);
       setSummary(saved.summary || null);
-      setNotice(`Saved: ${money(saved.log.total_cost_etb)} ETB for ${machineName(saved.log.machine_code)} on ${String(saved.log.work_date).slice(0, 10)}.`);
+      setNotice(tr('Saved: {cost} ETB for {machine} on {date}.')
+        .replace('{cost}', money(saved.log.total_cost_etb))
+        .replace('{machine}', machineName(saved.log.machine_code))
+        .replace('{date}', String(saved.log.work_date).slice(0, 10)));
       setForm(previous => ({
         ...previous,
         plateOrSerial: '',
@@ -5863,7 +5864,7 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
     setBusy(true); setError(''); setNotice('');
     try {
       await axios.patch(`${API_URL}/api/machinery/logs/${projectId}/${log.id}/verify`, { verified }, { headers: authHeaders });
-      setNotice(verified ? 'Verified. The cost now counts against the Equipment line.' : 'Verification removed.');
+      setNotice(verified ? tr('Verified. The cost now counts against the Equipment line.') : tr('Verification removed.'));
       setRefreshKey(key => key + 1);
     } catch (err) {
       setError(err.response?.data?.error || err.message);
@@ -5873,11 +5874,13 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
   };
 
   const deleteLog = async (log) => {
-    if (!window.confirm(`Delete the ${machineName(log.machine_code)} day on ${String(log.work_date).slice(0, 10)}? This is an admin action and is recorded in the audit trail.`)) return;
+    if (!window.confirm(tr('Delete the {machine} day on {date}? This is an admin action and is recorded in the audit trail.')
+      .replace('{machine}', machineName(log.machine_code))
+      .replace('{date}', String(log.work_date).slice(0, 10)))) return;
     setBusy(true); setError(''); setNotice('');
     try {
       await axios.delete(`${API_URL}/api/machinery/logs/${projectId}/${log.id}`, { headers: authHeaders });
-      setNotice('Machinery day deleted.');
+      setNotice(tr('Machinery day deleted.'));
       setRefreshKey(key => key + 1);
     } catch (err) {
       setError(err.response?.data?.error || err.message);
@@ -5896,11 +5899,10 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
     <div className="page">
       <div className="page-head">
         <div className="page-head-copy">
-          <div className="eyebrow">Delivery / plant &amp; fuel</div>
+          <div className="eyebrow">{tr('Delivery / plant & fuel')}</div>
           <h1 className="page-title">{tr("Machinery & fleet")}</h1>
           <p className="page-sub">
-            One row per machine per working day. Hours, trips and diesel are checked against the
-            machine's own limits before the cost reaches the Equipment (5%) budget line.
+            {tr("One row per machine per working day. Hours, trips and diesel are checked against the machine's own limits before the cost reaches the Equipment (5%) budget line.")}
           </p>
         </div>
         <div className="page-actions">
@@ -5918,7 +5920,7 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
       {!projectId ? (
         <NoProjectState
           title={tr("No project for machinery")}
-          detail="A machinery day belongs to a project, so its cost lands on that project's Equipment budget line. Choose a project in the top bar to log one."
+          detail={tr("A machinery day belongs to a project, so its cost lands on that project's Equipment budget line. Choose a project in the top bar to log one.")}
           setCurrentScreen={setCurrentScreen}
         />
       ) : (
@@ -5930,19 +5932,19 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
               <div className="kpi-meta">{tr("Every logged machine-day")}</div>
             </div>
             <div className="kpi">
-              <div className="kpi-label"><Icon name="check" size={12} /> Verified</div>
+              <div className="kpi-label"><Icon name="check" size={12} /> {tr('Verified')}</div>
               <div className="kpi-value">{compactValue(verifiedCost)} <small>ETB</small></div>
-              <div className="kpi-meta">{summary ? summary.verifiedLogs : 0} of {summary ? summary.logs : 0} days signed off</div>
+              <div className="kpi-meta">{tr('{n} of {m} days signed off').replace('{n}', summary ? summary.verifiedLogs : 0).replace('{m}', summary ? summary.logs : 0)}</div>
             </div>
             <div className="kpi">
-              <div className="kpi-label"><Icon name="route" size={12} /> Engine hours</div>
+              <div className="kpi-label"><Icon name="route" size={12} /> {tr('Engine hours')}</div>
               <div className="kpi-value">{summary ? num(summary.hoursWorked) : 0}<small> h</small></div>
-              <div className="kpi-meta">{summary ? num(summary.fuelLitres) : 0} L diesel issued</div>
+              <div className="kpi-meta">{tr('{n} L diesel issued').replace('{n}', summary ? num(summary.fuelLitres) : 0)}</div>
             </div>
             <div className="kpi">
-              <div className="kpi-label"><Icon name="alert" size={12} /> Flagged days</div>
+              <div className="kpi-label"><Icon name="alert" size={12} /> {tr('Flagged days')}</div>
               <div className="kpi-value">{summary ? summary.flaggedLogs : 0}</div>
-              <div className="kpi-meta">{summary && summary.flaggedLogs > 0 ? 'Need an administrator to clear' : 'Nothing to clear'}</div>
+              <div className="kpi-meta">{summary && summary.flaggedLogs > 0 ? tr('Need an administrator to clear') : tr('Nothing to clear')}</div>
             </div>
           </div>
 
@@ -5951,14 +5953,14 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
               <div className="panel-head">
                 <div className="panel-head-copy">
                   <h3>{tr("Log a machinery day")}</h3>
-                  <p>Rate, cost and flags are worked out on the server.</p>
+                  <p>{tr('Rate, cost and flags are worked out on the server.')}</p>
                 </div>
                 <span className="panel-eyebrow">{tr("Entry")}</span>
               </div>
               <div className="panel-body">
                 <div className="form-grid">
                   <div className="field full">
-                    <label htmlFor="fleet-machine">Machine</label>
+                    <label htmlFor="fleet-machine">{tr('Machine')}</label>
                     <select
                       id="fleet-machine" className="input" required
                       value={form.machineCode}
@@ -5977,28 +5979,28 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
                     </select>
                     {selected && (
                       <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
-                        {selected.spec} · standard {num(selected.fuelLitresPerHour)} L/h{selected.maxTripsPerDay ? ` · max ${selected.maxTripsPerDay} trips/day` : ''}
+                        {selected.spec} · {tr('standard')} {num(selected.fuelLitresPerHour)} L/h{selected.maxTripsPerDay ? ` · ${tr('max')} ${selected.maxTripsPerDay} ${tr('trips/day')}` : ''}
                       </div>
                     )}
                   </div>
                   <div className="field">
-                    <label htmlFor="fleet-plate">Plate or serial</label>
+                    <label htmlFor="fleet-plate">{tr('Plate or serial')}</label>
                     <input id="fleet-plate" className="input" placeholder="e.g. 3-A12345" value={form.plateOrSerial} onChange={(e) => setForm({ ...form, plateOrSerial: e.target.value })} />
                   </div>
                   <div className="field">
-                    <label htmlFor="fleet-operator">Operator</label>
-                    <input id="fleet-operator" className="input" placeholder="Driver / operator name" value={form.operatorName} onChange={(e) => setForm({ ...form, operatorName: e.target.value })} />
+                    <label htmlFor="fleet-operator">{tr('Operator')}</label>
+                    <input id="fleet-operator" className="input" placeholder={tr('Driver / operator name')} value={form.operatorName} onChange={(e) => setForm({ ...form, operatorName: e.target.value })} />
                   </div>
                   <div className="field">
-                    <label htmlFor="fleet-date">Work date</label>
+                    <label htmlFor="fleet-date">{tr('Work date')}</label>
                     <input id="fleet-date" className="input" type="date" required value={form.workDate} onChange={(e) => setForm({ ...form, workDate: e.target.value })} />
                   </div>
                   <div className="field">
-                    <label htmlFor="fleet-hours">Hours worked</label>
+                    <label htmlFor="fleet-hours">{tr('Hours worked')}</label>
                     <input id="fleet-hours" className="input" type="number" step="0.25" min="0" max="24" required value={form.hoursWorked} onChange={(e) => setForm({ ...form, hoursWorked: e.target.value })} />
                   </div>
                   <div className="field">
-                    <label htmlFor="fleet-trips">Trips completed</label>
+                    <label htmlFor="fleet-trips">{tr('Trips completed')}</label>
                     <input id="fleet-trips" className="input" type="number" step="1" min="0" value={form.tripsCompleted} onChange={(e) => setForm({ ...form, tripsCompleted: e.target.value })} />
                   </div>
                   <div className="field">
@@ -6006,24 +6008,24 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
                     <input id="fleet-fuel" className="input" type="number" step="0.1" min="0" value={form.fuelLitresIssued} onChange={(e) => setForm({ ...form, fuelLitresIssued: e.target.value })} />
                   </div>
                   <div className="field">
-                    <label htmlFor="fleet-rate">Rental rate (ETB/hour)</label>
+                    <label htmlFor="fleet-rate">{tr('Rental rate (ETB/hour)')}</label>
                     <input
                       id="fleet-rate" className="input" type="number" step="0.01" min="0"
-                      placeholder={selected ? `Catalog ${money(selected.hourlyRateEtb)}` : 'Catalog rate'}
+                      placeholder={selected ? `${tr('Catalog')} ${money(selected.hourlyRateEtb)}` : tr('Catalog rate')}
                       value={form.rentalRateEtb}
                       onChange={(e) => setForm({ ...form, rentalRateEtb: e.target.value })}
                     />
                   </div>
                   <div className="field">
-                    <label htmlFor="fleet-photo">Meter photo URL</label>
-                    <input id="fleet-photo" className="input" placeholder="Link to the hour-meter photo" value={form.meterPhotoUrl} onChange={(e) => setForm({ ...form, meterPhotoUrl: e.target.value })} />
+                    <label htmlFor="fleet-photo">{tr('Meter photo URL')}</label>
+                    <input id="fleet-photo" className="input" placeholder={tr('Link to the hour-meter photo')} value={form.meterPhotoUrl} onChange={(e) => setForm({ ...form, meterPhotoUrl: e.target.value })} />
                   </div>
                   <div className="field">
-                    <label htmlFor="fleet-lat">GPS latitude</label>
+                    <label htmlFor="fleet-lat">{tr('GPS latitude')}</label>
                     <input id="fleet-lat" className="input" placeholder="9.0320" value={form.gpsLat} onChange={(e) => setForm({ ...form, gpsLat: e.target.value })} />
                   </div>
                   <div className="field">
-                    <label htmlFor="fleet-lon">GPS longitude</label>
+                    <label htmlFor="fleet-lon">{tr('GPS longitude')}</label>
                     <input id="fleet-lon" className="input" placeholder="38.7469" value={form.gpsLon} onChange={(e) => setForm({ ...form, gpsLon: e.target.value })} />
                   </div>
                   <div className="field full">
@@ -6033,13 +6035,13 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
                         checked={form.doubleShiftSignedOff}
                         onChange={(e) => setForm({ ...form, doubleShiftSignedOff: e.target.checked })}
                       />
-                      Double shift signed off (needed for more than 12 hours in one day)
+                      {tr('Double shift signed off (needed for more than 12 hours in one day)')}
                     </label>
                   </div>
                 </div>
                 <div className="form-actions">
                   <button type="submit" className="btn btn-primary" disabled={busy || !form.machineCode}>
-                    <Icon name="plus" size={13} /> {busy ? 'Saving…' : 'Log machinery day'}
+                    <Icon name="plus" size={13} /> {busy ? tr('Saving…') : tr('Log machinery day')}
                   </button>
                   <span className="toolbar-note">{tr("Flags are calculated here and cannot be edited.")}</span>
                 </div>
@@ -6051,7 +6053,7 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
                 <div className="panel-head">
                   <div className="panel-head-copy">
                     <h3>{tr("Equipment (5%) budget line")}</h3>
-                    <p>Only verified machine-days settle against it.</p>
+                    <p>{tr('Only verified machine-days settle against it.')}</p>
                   </div>
                   <Icon name="chart" size={14} style={{ color: 'var(--copper)' }} />
                 </div>
@@ -6063,21 +6065,21 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
                       <table className="data-table">
                         <tbody>
                           <tr><td>{tr("Allocated to equipment")}</td><td className="num">{money(equipmentAllocated)}</td></tr>
-                          <tr><td>{tr("Committed (machinery &amp; fuel)")}</td><td className="num">{money(committed)}</td></tr>
+                          <tr><td>{tr('Committed (machinery & fuel)')}</td><td className="num">{money(committed)}</td></tr>
                           <tr><td className="strong">{tr('Verified')}</td><td className="num strong">{money(verifiedCost)}</td></tr>
-                          <tr><td>Remaining against the line</td><td className="num" style={{ color: equipmentRemaining < 0 ? 'var(--danger)' : undefined }}>{money(equipmentRemaining)}</td></tr>
+                          <tr><td>{tr('Remaining against the line')}</td><td className="num" style={{ color: equipmentRemaining < 0 ? 'var(--danger)' : undefined }}>{money(equipmentRemaining)}</td></tr>
                         </tbody>
                       </table>
                     </div>
                   )}
                   {equipment && (
                     <div className="kpi-meta" style={{ marginTop: 10 }}>
-                      <span className={usedPct > 100 ? 'warn' : ''}>{fmt(usedPct, 1)}% of the equipment line committed</span>
+                      <span className={usedPct > 100 ? 'warn' : ''}>{tr('{n}% of the equipment line committed').replace('{n}', fmt(usedPct, 1))}</span>
                     </div>
                   )}
                   <div className="form-actions">
                     <button type="button" className="btn btn-sm" onClick={() => setCurrentScreen('project-dashboard')}>
-                      <Icon name="chart" size={12} /> Open Progress &amp; budget
+                      <Icon name="chart" size={12} /> {tr('Open Progress & budget')}
                     </button>
                   </div>
                 </div>
@@ -6110,24 +6112,24 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
             <div className="panel-head">
               <div className="panel-head-copy">
                 <h3>{tr("Machinery days")}</h3>
-                <p>Newest first. Flagged days are held until an administrator clears them.</p>
+                <p>{tr('Newest first. Flagged days are held until an administrator clears them.')}</p>
               </div>
-              <span className="panel-eyebrow">{logs.length} days</span>
+              <span className="panel-eyebrow">{logs.length} {tr('days')}</span>
             </div>
             <div className="panel-body flush">
               <div className="table-wrap">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>{tr("Date")}</th><th>Machine</th><th>Plate / operator</th>
-                      <th>Hours · trips · fuel</th>
+                      <th>{tr("Date")}</th><th>{tr('Machine')}</th><th>{tr('Plate / operator')}</th>
+                      <th>{tr('Hours · trips · fuel')}</th>
                       <th className="num">{tr("Cost (ETB)")}</th><th>{tr("Flags")}</th><th>{tr('Status')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {logs.length === 0 ? (
                       <tr><td colSpan="7" className="muted" style={{ padding: 18, textAlign: 'center' }}>
-                        No machinery days logged yet. A bulldozer, crane or truck day entered above appears here with its calculated cost.
+                        {tr('No machinery days logged yet. A bulldozer, crane or truck day entered above appears here with its calculated cost.')}
                       </td></tr>
                     ) : logs.map(log => {
                       const flags = Array.isArray(log.fraud_flags) ? log.fraud_flags : [];
@@ -6146,19 +6148,19 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
                           <td>
                             {flags.length === 0 ? <span className="muted">—</span> : flags.map(flag => (
                               <span className="project-status attention" key={flag.code} title={flag.message} style={{ marginRight: 4 }}>
-                                {MACHINERY_FLAG_LABELS[flag.code] || flag.code}
+                                {tr(MACHINERY_FLAG_LABELS[flag.code] || flag.code)}
                               </span>
                             ))}
                           </td>
                           <td style={{ whiteSpace: 'nowrap' }}>
-                            <span className={`project-status ${log.verified ? '' : 'neutral'}`}>{log.verified ? tr('Verified') : 'Unverified'}</span>
+                            <span className={`project-status ${log.verified ? '' : 'neutral'}`}>{log.verified ? tr('Verified') : tr('Unverified')}</span>
                             <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
                               <button
                                 type="button" className="btn btn-sm" disabled={busy}
                                 onClick={() => setVerified(log, !log.verified)}
-                                title={log.verified ? 'Remove verification' : 'Verify this machine-day'}
+                                title={log.verified ? tr('Remove verification') : tr('Verify this machine-day')}
                               >
-                                <Icon name={log.verified ? 'x' : 'check'} size={11} /> {log.verified ? 'Un-verify' : 'Verify'}
+                                <Icon name={log.verified ? 'x' : 'check'} size={11} /> {log.verified ? tr('Un-verify') : tr('Verify')}
                               </button>
                               <button type="button" className="btn btn-sm" disabled={busy} onClick={() => deleteLog(log)} title={tr("Delete (administrator only)")}>
                                 <Icon name="x" size={11} />
