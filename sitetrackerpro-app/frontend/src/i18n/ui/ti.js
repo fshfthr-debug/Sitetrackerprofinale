@@ -1307,6 +1307,26 @@ const tigrinya = [
   ['Progress recorded.', 'ኣካይዳ ተመዝጊቡ።'],
   ['This project has no budget set, so there is nothing to split.', 'እዚ ፕሮጀክት በጀት ኣይተወሰነሉን፤ ስለዚ ዝኽፈል ነገር የለን።'],
   ['Budget forecast generated.', 'ትንበያ በጀት ተፈጢሩ።'],
+
+  // Risk & fraud
+  ['Check', 'ኣረጋግጽ'],
+  ['Addis Ababa — Akaki / Kality', 'ኣዲስ ኣበባ — ኣቃቂ / ካሊቲ'],
+  ['Filled from {region}: 14-day median {price} from {evidence}.', 'ካብ {region} ተመሊኡ፦ ናይ 14 መዓልቲ መጠነ-ማእከል {price} ካብ {evidence}።'],
+  ['Filled from {region}: 14-day median {price} from {evidence}, plus the {pct}% credit tolerance.', 'ካብ {region} ተመሊኡ፦ ናይ 14 መዓልቲ መጠነ-ማእከል {price} ካብ {evidence}፣ ልዕሊኡ ናይ {pct}% ናይ ዱቤ ምቍራጽ።'],
+  ['{n} verified supplier quote', '{n} ዝተረጋገጸ ዋጋ ኣቕራቢ'],
+  ['{n} verified supplier quotes', '{n} ዝተረጋገጹ ዋጋታት ኣቕራብቲ'],
+  ['{n} Conmart listing', '{n} ዝርዝር Conmart'],
+  ['{n} Conmart listings', '{n} ዝርዝራት Conmart'],
+  ['Measured value, tolerance and contribution.', 'ዝተለኸየ ግምት፣ ምቍራጽን ኣበርክቶን።'],
+  ['{points} of {max}', '{points} ካብ {max}'],
+  ['of {total}', 'ካብ {total}'],
+  ['{pct}% total', '{pct}% ጠቕላላ'],
+  ['Unit price vs market price', 'ናይ ሓደ ክፍሊ ዋጋ ምስ ናይ ዕዳጋ ዋጋ'],
+  ['Delivered quantity vs expected quantity', 'ዝተላልፈ ብዝበት ምስ ትጽቢት ዝተገበረ ብዝበት'],
+  ['Delivery date vs expected date', 'ዕለት ምርኻብ ምስ ትጽቢት ዝተገበረ ዕለት'],
+  ['Inside the {tolerance}{unit} tolerance - no points.', 'ኣብ ውሽጢ {tolerance}{unit} ምቍራጽ — ነጥቢ የለን።'],
+  ['Scores from {tolerance}{unit}; reaches the full {cap} points at {saturation}{unit}.', 'ካብ {tolerance}{unit} ነጥቢ ይረክብ፤ ምሉእ {cap} ነጥቡ ኣብ {saturation}{unit} ይበጽሕ።'],
+  ['Invoiced below market price - no overcharge to flag.', 'ካብ ናይ ዕዳጋ ዋጋ ትሕቲ ዝተሓተመ — ዝርአ ተወሳኺ የለን።'],
 ];
 
 export default tigrinya;

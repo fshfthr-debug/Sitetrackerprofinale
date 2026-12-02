@@ -6182,6 +6182,15 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
 }
 
 // ===================== FRAUD DETECTION SCREEN =====================
+// Fills {placeholders} in a translated template. tr() takes no parameters, so a phrase
+// with a value in the middle is translated as a template and filled here.
+function fillTemplate(template, values) {
+  return Object.keys(values).reduce(
+    (text, key) => text.split('{' + key + '}').join(String(values[key])),
+    template
+  );
+}
+
 function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen }) {
   const { t } = useTranslation();
   const projectId = activeProject?.id || '';
@@ -6224,12 +6233,14 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
       const data = response.data;
       setMarketPrice(String(data.allowedPriceEtb));
       const evidence = data.koboSamples > 0
-        ? `${data.koboSamples} verified supplier quote${data.koboSamples === 1 ? '' : 's'}`
-        : `${data.webSamples} Conmart listing${data.webSamples === 1 ? '' : 's'}`;
-      setRateNote(
-        `Filled from ${data.regionLabel}: 14-day median ${money(data.medianPriceEtb)} from ${evidence}` +
-        (data.tolerancePct > 0 ? `, plus the ${data.tolerancePct}% credit tolerance.` : '.')
-      );
+        ? fillTemplate(tr(data.koboSamples === 1 ? '{n} verified supplier quote' : '{n} verified supplier quotes'), { n: data.koboSamples })
+        : fillTemplate(tr(data.webSamples === 1 ? '{n} Conmart listing' : '{n} Conmart listings'), { n: data.webSamples });
+      setRateNote(fillTemplate(
+        tr(data.tolerancePct > 0
+          ? 'Filled from {region}: 14-day median {price} from {evidence}, plus the {pct}% credit tolerance.'
+          : 'Filled from {region}: 14-day median {price} from {evidence}.'),
+        { region: data.regionLabel, price: money(data.medianPriceEtb), evidence, pct: data.tolerancePct }
+      ));
     } catch (err) {
       setRateNote(err.response?.data?.error || t('fraud.noQuotes'));
     } finally {
@@ -6257,6 +6268,22 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
     } catch (err) {
       setError(err.response?.data?.error || err.message);
     }
+  };
+
+  // The server sends the factor label and the reason it scored; both are English, so
+  // they are swapped for the current language here, keeping the measured numbers.
+  const factorNote = (factor) => {
+    const template = factor.explanation && factor.explanation.startsWith('Invoiced below market')
+      ? tr('Invoiced below market price - no overcharge to flag.')
+      : tr(factor.withinTolerance
+        ? 'Inside the {tolerance}{unit} tolerance - no points.'
+        : 'Scores from {tolerance}{unit}; reaches the full {cap} points at {saturation}{unit}.');
+    return fillTemplate(template, {
+      tolerance: factor.tolerance,
+      unit: factor.unit,
+      cap: factor.maxPoints,
+      saturation: factor.saturation
+    });
   };
 
   const highRisk = result?.riskLevel === 'high';
@@ -6466,7 +6493,7 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
             </div>
             <div className="kpi">
               <div className="kpi-label"><Icon name="alert" size={12} /> {t('fraud.factorsScoring')}</div>
-              <div className="kpi-value">{scoringFactors.length}<small> of {(result.factors || []).length}</small></div>
+              <div className="kpi-value">{scoringFactors.length}<small> {fillTemplate(tr('of {total}'), { total: (result.factors || []).length })}</small></div>
               <div className="kpi-meta">{t('fraud.outsideTolerance')}</div>
             </div>
             <div className="kpi">
@@ -6478,8 +6505,8 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
 
           <section className="panel">
             <div className="panel-head">
-              <div className="panel-head-copy"><h3>{t('fraud.factorsTitle')}</h3><p>Measured value, tolerance and contribution.</p></div>
-              <span className="panel-eyebrow">{fmt(result.fraudScore, 1)}% total</span>
+              <div className="panel-head-copy"><h3>{t('fraud.factorsTitle')}</h3><p>{tr('Measured value, tolerance and contribution.')}</p></div>
+              <span className="panel-eyebrow">{fillTemplate(tr('{pct}% total'), { pct: fmt(result.fraudScore, 1) })}</span>
             </div>
             <div className="panel-body flush">
               <div className="table-wrap">
@@ -6489,13 +6516,13 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
                     {(result.factors || []).map((factor) => (
                       <tr key={factor.key}>
                         <td>
-                          <div className="strong">{factor.label}</div>
-                          <div className="muted" style={{ marginTop: 2, maxWidth: 340 }}>{factor.explanation}</div>
+                          <div className="strong">{tr(factor.label)}</div>
+                          <div className="muted" style={{ marginTop: 2, maxWidth: 340 }}>{factorNote(factor)}</div>
                         </td>
                         <td className="num">{fmt(factor.measured, 1)}{factor.unit}</td>
                         <td className="num">{factor.tolerance}{factor.unit}</td>
                         <td className="num strong" style={{ color: factor.points >= result.threshold ? 'var(--danger)' : factor.points > 0 ? 'var(--copper)' : 'var(--signal)' }}>
-                          {fmt(factor.points, 1)} of {factor.maxPoints}
+                          {fillTemplate(tr('{points} of {max}'), { points: fmt(factor.points, 1), max: factor.maxPoints })}
                         </td>
                         <td>
                           <div className="factor-track" aria-hidden="true">
@@ -6526,7 +6553,7 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
                 {t('fraud.invoicedAbove')} <strong style={{ fontSize: 15 }}>{money(result.excessClaimed)} ETB</strong>
               </div>
               {scoringFactors.length > 0 && (
-                <p className="helper">{t('fraud.scoredBy')} {scoringFactors.map(factor => factor.label.toLowerCase()).join(', ')}.</p>
+                <p className="helper">{t('fraud.scoredBy')} {scoringFactors.map(factor => tr(factor.label).toLowerCase()).join(', ')}.</p>
               )}
             </div>
           </section>
