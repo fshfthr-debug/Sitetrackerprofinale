@@ -792,8 +792,8 @@ function ResetPasswordScreen({ token, onDone }) {
 // GET /api/users and PATCH /api/users/:id/role; the API is what actually enforces them.
 const ROLE_CHOICES = [
   { value: 'viewer', label: 'Viewer', hint: 'Reads every project record, changes nothing.' },
-  { value: 'analyst', label: tr('Analyst'), hint: 'Adds and edits project data, runs analysis and imports.' },
-  { value: 'admin', label: tr('Admin'), hint: 'Also deletes records and manages team access.' }
+  { value: 'analyst', label: 'Analyst', hint: 'Adds and edits project data, runs analysis and imports.' },
+  { value: 'admin', label: 'Admin', hint: 'Also deletes records and manages team access.' }
 ];
 
 const mfaStyles = {
@@ -1212,8 +1212,8 @@ function TeamScreen({ token }) {
       } catch (err) {
         if (cancelled) return;
         setError(err.response?.status === 403
-          ? 'Team access is limited to administrators. Everything else in SiteTrackerPro still works for your account.'
-          : (err.response?.data?.error || 'Could not load the team. Check your connection and try again.'));
+          ? tr('Team access is limited to administrators. Everything else in SiteTrackerPro still works for your account.')
+          : (err.response?.data?.error || tr('Could not load the team. Check your connection and try again.')));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -1235,9 +1235,12 @@ function TeamScreen({ token }) {
       const updated = response.data.user;
       setUsers(list => list.map(item => (item.id === updated.id ? { ...item, ...updated } : item)));
       const label = tr((ROLE_CHOICES.find(choice => choice.value === role) || ROLE_CHOICES[0]).label);
-      setNotice(`${updated.full_name || updated.email} is now ${label}.`);
+      setNotice(fillTemplate(tr('{name} is now {role}.'), {
+        name: updated.full_name || updated.email,
+        role: label
+      }));
     } catch (err) {
-      setError(err.response?.data?.error || 'Could not change that role. Please try again.');
+      setError(err.response?.data?.error || tr('Could not change that role. Please try again.'));
     } finally {
       setSavingId(null);
     }
@@ -1250,8 +1253,8 @@ function TeamScreen({ token }) {
     setInvite(null);
 
     const localProblems = [];
-    if (!draft.email.trim()) localProblems.push('Enter the email address they will sign in with.');
-    if (Array.from(draft.password).length < 12) localProblems.push('Use at least 12 characters for the temporary password.');
+    if (!draft.email.trim()) localProblems.push(tr('Enter the email address they will sign in with.'));
+    if (Array.from(draft.password).length < 12) localProblems.push(tr('Use at least 12 characters for the temporary password.'));
     if (localProblems.length > 0) {
       setError(localProblems.join(' '));
       return;
@@ -1274,14 +1277,17 @@ function TeamScreen({ token }) {
       const user = response.data.user;
       setUsers(list => [...list, { ...user, project_count: 0 }]);
       setInvite({ email: user.email, password: draft.password });
-      setNotice(`${user.full_name || user.email} is now a member, as ${roleLabel(user.role)}.`);
+      setNotice(fillTemplate(tr('{name} is now a member, as {role}.'), {
+        name: user.full_name || user.email,
+        role: roleLabel(user.role)
+      }));
       setDraft(EMPTY_MEMBER);
       setShowAdd(false);
     } catch (err) {
       const data = err.response?.data;
       setError(Array.isArray(data?.problems) && data.problems.length > 1
         ? data.problems.join(' ')
-        : (data?.error || 'Could not create that account. Please try again.'));
+        : (data?.error || tr('Could not create that account. Please try again.')));
     } finally {
       setAdding(false);
     }
@@ -1290,13 +1296,13 @@ function TeamScreen({ token }) {
   const copyInvite = async (details) => {
     const text = 'SiteTrackerPro\n' +
       (typeof window !== 'undefined' ? window.location.origin : '') + '\n' +
-      'Email: ' + details.email + '\n' +
-      'Temporary password: ' + details.password;
+      tr('Email: ') + details.email + '\n' +
+      tr('Temporary password: ') + details.password;
     try {
       await navigator.clipboard.writeText(text);
-      setNotice('Copied. Send it to them over a channel you trust, and ask them to change it in Account.');
+      setNotice(tr('Copied. Send it to them over a channel you trust, and ask them to change it in Account.'));
     } catch (err) {
-      setError('Could not copy automatically — select the password above and copy it yourself.');
+      setError(tr('Could not copy automatically — select the password above and copy it yourself.'));
     }
   };
 
@@ -1325,7 +1331,7 @@ function TeamScreen({ token }) {
           <div className="panel-head">
             <div className="panel-head-copy">
               <h3>{tr("Add a member")}</h3>
-              <p>Give them a temporary password and a role. They can sign in straight away and change the password in Account.</p>
+              <p>{tr('Give them a temporary password and a role. They can sign in straight away and change the password in Account.')}</p>
             </div>
             <span className="panel-eyebrow">{tr("Admin only")}</span>
           </div>
@@ -1358,7 +1364,7 @@ function TeamScreen({ token }) {
                   </select>
                 </div>
                 <div className="field">
-                  <label htmlFor="member-name">Full name (optional)</label>
+                  <label htmlFor="member-name">{tr('Full name (optional)')}</label>
                   <input
                     id="member-name"
                     className="input"
@@ -1380,7 +1386,7 @@ function TeamScreen({ token }) {
                   />
                 </div>
                 <div className="field full">
-                  <label htmlFor="member-password">Temporary password</label>
+                  <label htmlFor="member-password">{tr('Temporary password')}</label>
                   <input
                     id="member-password"
                     className="input"
@@ -1393,23 +1399,22 @@ function TeamScreen({ token }) {
                     required
                   />
                   <span style={teamStyles.hint}>
-                    At least 12 characters, and not built from their email address. Nothing is emailed —
-                    you pass it on yourself, and they change it in Account after signing in.
+                    {tr('At least 12 characters, and not built from their email address. Nothing is emailed — you pass it on yourself, and they change it in Account after signing in.')}
                   </span>
                 </div>
               </div>
               <div className="form-actions">
                 <button type="submit" className="btn btn-primary" disabled={adding}>
-                  <Icon name="plus" size={13} /> {adding ? 'Creating…' : 'Create account'}
+                  <Icon name="plus" size={13} /> {adding ? tr('Creating…') : tr('Create account')}
                 </button>
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
                   onClick={() => setDraft(item => ({ ...item, password: suggestPassword() }))}
                 >
-                  Suggest a password
+                  {tr('Suggest a password')}
                 </button>
-                <span className="toolbar-note">The role can be changed later in the list below.</span>
+                <span className="toolbar-note">{tr('The role can be changed later in the list below.')}</span>
               </div>
             </form>
           </div>
@@ -1419,14 +1424,14 @@ function TeamScreen({ token }) {
       {invite && (
         <div style={teamStyles.invite} role="status">
           <div>
-            <strong>{invite.email}</strong> can sign in now. Temporary password:
+            <strong>{invite.email}</strong> {tr('can sign in now. Temporary password:')}
             <code style={teamStyles.code}>{invite.password}</code>
             <span style={teamStyles.hint}>
-              Send it over a channel you trust. They should change it in Account after their first sign-in.
+              {tr('Send it over a channel you trust. They should change it in Account after their first sign-in.')}
             </span>
           </div>
           <button type="button" className="btn btn-sm" onClick={() => copyInvite(invite)}>
-            <Icon name="key" size={12} /> Copy details
+            <Icon name="key" size={12} /> {tr('Copy details')}
           </button>
         </div>
       )}
@@ -1435,7 +1440,7 @@ function TeamScreen({ token }) {
         <div role="alert" style={teamStyles.error}>{error}</div>
       )}
       {notice && <div style={teamStyles.notice}>{notice}</div>}
-      {loading && <p style={teamStyles.helper}>Loading accounts…</p>}
+      {loading && <p style={teamStyles.helper}>{tr('Loading accounts…')}</p>}
 
       {!loading && users.length > 0 && (
         <div style={teamStyles.card} className="team-card">
@@ -1452,7 +1457,7 @@ function TeamScreen({ token }) {
                 <div style={{ minWidth: 0 }}>
                   <strong style={teamStyles.name}>
                     {user.full_name || user.email.split('@')[0]}
-                    {isMe && <span style={teamStyles.you}>you</span>}
+                    {isMe && <span style={teamStyles.you}>{tr('you')}</span>}
                   </strong>
                   <span style={teamStyles.email}>{user.email}</span>
                   {user.company && <span style={teamStyles.email}>{user.company}</span>}
@@ -1460,7 +1465,7 @@ function TeamScreen({ token }) {
                 <div style={teamStyles.count} className="team-count">{user.project_count}</div>
                 <div className="team-role">
                   <select
-                    aria-label={`Role for ${user.email}`}
+                    aria-label={fillTemplate(tr('Role for {email}'), { email: user.email })}
                     value={user.role}
                     disabled={isMe || saving}
                     onChange={event => assign(user, event.target.value)}
