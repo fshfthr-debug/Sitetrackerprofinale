@@ -342,7 +342,7 @@ export default function Georeferencing({
           onChange={event => update('crs', event.target.value)}
           style={{ ...styles.input, width: '100%' }}
         >
-          <option value="">-- choose CRS --</option>
+          <option value="">{tr('-- choose CRS --')}</option>
           {projectedCrs.map(item => (
             <option key={item.code} value={item.code}>{item.code} — {item.name}</option>
           ))}
@@ -552,7 +552,7 @@ export default function Georeferencing({
               onChange={event => setPair(current => ({ ...current, controlPointId: event.target.value }))}
               style={{ ...styles.input, width: '100%' }}
             >
-              <option value="">-- choose point --</option>
+              <option value="">{tr('-- choose point --')}</option>
               {availableControls.map(control => (
                 <option key={control.id} value={control.id}>{control.name}</option>
               ))}

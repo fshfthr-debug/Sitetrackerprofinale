@@ -198,7 +198,7 @@ function NoProjectState({ icon = 'projects', title, detail, setCurrentScreen }) 
           <button className="btn btn-primary btn-sm" onClick={() => setCurrentScreen('new-project')}>
             <Icon name="plus" size={13} /> Create a project
           </button>
-          <button className="btn btn-sm" onClick={() => setCurrentScreen('projects')}>Open projects</button>
+          <button className="btn btn-sm" onClick={() => setCurrentScreen('projects')}>{tr('Open projects')}</button>
         </div>
       )}
     </div>
@@ -488,7 +488,7 @@ function AuthScreen({ setToken, sessionExpired = false, notice = '' }) {
             ) : (
               <form onSubmit={handleForgot} className="auth-fields">
                 <div className="field">
-                  <label htmlFor="forgot-email">Work email</label>
+                  <label htmlFor="forgot-email">{tr('Work email')}</label>
                   <input
                     id="forgot-email"
                     className="input"
@@ -727,7 +727,7 @@ function ResetPasswordScreen({ token, onDone }) {
           ) : (
             <form onSubmit={handleSubmit} className="auth-fields">
               <div className="field">
-                <label htmlFor="reset-password">New password</label>
+                <label htmlFor="reset-password">{tr('New password')}</label>
                 <input
                   id="reset-password"
                   className="input"
@@ -1353,7 +1353,7 @@ function TeamScreen({ token }) {
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="member-role">Role</label>
+                  <label htmlFor="member-role">{tr('Role')}</label>
                   <select
                     id="member-role"
                     style={teamStyles.select}
@@ -2769,7 +2769,7 @@ function ProgressTrendChart({ rows, budget }) {
     <svg
       viewBox={`0 0 ${width} ${height}`}
       role="img"
-      aria-label="Progress and budget used over time"
+      aria-label={tr('Progress and budget used over time')}
       style={{width: '100%', height: 'auto', display: 'block', marginTop: '10px'}}
     >
       {gridValues.map((value) => (
@@ -4442,7 +4442,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                     accept=".tif,.tiff,image/tiff"
                     onChange={(event) => { uploadTerrain(event.target.files?.[0]); event.target.value = ''; }}
                   />
-                  <span style={{ marginTop: 6, color: 'var(--ink-3)', fontSize: 9.5 }}>GeoTIFF · .tif / .tiff · EPSG:4326 or UTM 37N</span>
+                  <span style={{ marginTop: 6, color: 'var(--ink-3)', fontSize: 9.5 }}>{tr('GeoTIFF · .tif / .tiff · EPSG:4326 or UTM 37N')}</span>
                 </div>
               </div>
               <div className="field">
@@ -4497,26 +4497,24 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
               <div style={{ marginTop: 14 }}>
                 <div className="terrain-meta">
                   <div><span>{tr("CRS")}</span><strong>{terrain.crs}</strong></div>
-                  <div><span>Preview grid</span><strong>{terrain.width} × {terrain.height} px</strong></div>
-                  <div><span>Full resolution</span><strong>{terrain.fullResolution.width} × {terrain.fullResolution.height} cells</strong></div>
+                  <div><span>{tr('Preview grid')}</span><strong>{terrain.width} × {terrain.height} px</strong></div>
+                  <div><span>{tr('Full resolution')}</span><strong>{terrain.fullResolution.width} × {terrain.fullResolution.height} cells</strong></div>
                   <div><span>{tr("Elevation range")}</span><strong>{num(terrain.statistics.min).toFixed(2)}–{num(terrain.statistics.max).toFixed(2)} m</strong></div>
                   <div style={{ gridColumn: '1 / -1' }}><span>{tr("Bounds")}</span><strong>[{terrain.bounds.map(value => Number(value).toFixed(2)).join(', ')}]</strong></div>
-                  <div style={{ gridColumn: '1 / -1' }}><span>{tr('Vertical datum')}</span><strong>{terrain.verticalDatum || 'Not recorded'}</strong></div>
+                  <div style={{ gridColumn: '1 / -1' }}><span>{tr('Vertical datum')}</span><strong>{terrain.verticalDatum || tr('Not recorded')}</strong></div>
                 </div>
 
                 <p className="helper" style={{ marginTop: 0 }}>
-                  The footprint keeps the DEM's true aspect ratio but is scaled to the component blocks for
-                  display. Vertical relief keeps its true proportion at ×1; the slider exaggerates only the
-                  vertical axis, so horizontal distances in the viewer are schematic.
+                  {tr("The footprint keeps the DEM's true aspect ratio but is scaled to the component blocks for display. Vertical relief keeps its true proportion at ×1; the slider exaggerates only the vertical axis, so horizontal distances in the viewer are schematic.")}
                 </p>
 
                 <div className="check-row">
                   <input id="terrain-visible" type="checkbox" checked={terrainVisible} onChange={(event) => setTerrainVisible(event.target.checked)} />
-                  <label htmlFor="terrain-visible">Show terrain layer in the 3D viewer</label>
+                  <label htmlFor="terrain-visible">{tr('Show terrain layer in the 3D viewer')}</label>
                 </div>
 
                 <div className="range-block">
-                  <label htmlFor="terrain-exaggeration"><span>Vertical exaggeration</span><strong>×{exaggeration.toFixed(1)}</strong></label>
+                  <label htmlFor="terrain-exaggeration"><span>{tr('Vertical exaggeration')}</span><strong>×{exaggeration.toFixed(1)}</strong></label>
                   <input
                     id="terrain-exaggeration"
                     type="range" min="1" max="5" step="0.5" value={exaggeration}
@@ -4525,12 +4523,12 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                 </div>
 
                 <div className="toolbar-row" style={{ marginTop: 4 }}>
-                  <button onClick={() => loadDerivative('hillshade')} className="btn btn-sm"><Icon name="layers" size={12} /> Hillshade</button>
-                  <button onClick={() => loadDerivative('slope')} className="btn btn-sm"><Icon name="layers" size={12} /> Slope</button>
+                  <button onClick={() => loadDerivative('hillshade')} className="btn btn-sm"><Icon name="layers" size={12} /> {tr('Hillshade')}</button>
+                  <button onClick={() => loadDerivative('slope')} className="btn btn-sm"><Icon name="layers" size={12} /> {tr('Slope')}</button>
                   <button onClick={() => loadDerivative('aspect')} className="btn btn-sm"><Icon name="layers" size={12} /> {tr("Aspect")}</button>
-                  <button onClick={() => loadDerivative('contours')} className="btn btn-sm"><Icon name="route" size={12} /> Contours 10 m</button>
+                  <button onClick={() => loadDerivative('contours')} className="btn btn-sm"><Icon name="route" size={12} /> {tr('Contours 10 m')}</button>
                   <button onClick={compareBenchmarks} className="btn btn-sm"><Icon name="activity" size={12} /> {tr("Compare benchmarks")}</button>
-                  <button onClick={() => { setTerrain(null); setDerivative(null); setBenchmarks(null); }} className="btn btn-sm btn-danger"><Icon name="x" size={12} /> Remove layer</button>
+                  <button onClick={() => { setTerrain(null); setDerivative(null); setBenchmarks(null); }} className="btn btn-sm btn-danger"><Icon name="x" size={12} /> {tr('Remove layer')}</button>
                 </div>
 
                 {terrainBusy && <div className="section-note" style={{ marginTop: 10 }}><Icon name="refresh" size={12} /> {terrainBusy}</div>}
@@ -4538,10 +4536,10 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
 
                 {derivative?.url && (
                   <div style={{ marginTop: 12 }}>
-                    <div className="panel-eyebrow" style={{ marginBottom: 6 }}>Preview-derived {derivative.kind}</div>
+                    <div className="panel-eyebrow" style={{ marginBottom: 6 }}>{fillTemplate(tr('Preview-derived {kind}'), { kind: derivative.kind })}</div>
                     <img
                       src={derivative.url}
-                      alt={`Preview-derived ${derivative.kind} of the DEM`}
+                      alt={fillTemplate(tr('Preview-derived {kind} of the DEM'), { kind: derivative.kind })}
                       style={{ maxWidth: '100%', border: '1px solid var(--line)', borderRadius: 8 }}
                     />
                     <p className="helper">From the {terrain.width} × {terrain.height} grid, not full resolution.</p>
@@ -4567,7 +4565,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                       <>
                         <div className="table-wrap">
                           <table className="data-table">
-                            <thead><tr><th>Point</th><th className="num">{tr("DEM (m)")}</th><th className="num">{tr("Benchmark (m)")}</th><th className="num">{tr("Difference (m)")}</th></tr></thead>
+                            <thead><tr><th>{tr('Point')}</th><th className="num">{tr("DEM (m)")}</th><th className="num">{tr("Benchmark (m)")}</th><th className="num">{tr("Difference (m)")}</th></tr></thead>
                             <tbody>
                               {benchmarks.results.map((row, index) => (
                                 <tr key={index}>
@@ -4597,7 +4595,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
       {error && <div className="section-note" style={{ color: 'var(--danger)', background: 'var(--danger-soft)', borderColor: '#ecc9c4' }}><Icon name="alert" size={13} /> {error}</div>}
 
       {loading && (
-        <div className="section-note"><Icon name="refresh" size={12} /> Loading model components…</div>
+        <div className="section-note"><Icon name="refresh" size={12} /> {tr('Loading model components…')}</div>
       )}
 
       {!projectId ? (
@@ -4611,7 +4609,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
         <div className="empty">
           <div className="empty-icon"><Icon name="box" /></div>
           <h4>{tr("No geometry yet")}</h4>
-          <p>Import a take-off on BIM Import and each component will appear here as a block.</p>
+          <p>{tr('Import a take-off on BIM Import and each component will appear here as a block.')}</p>
         </div>
       ) : (
         <>
@@ -4619,7 +4617,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
             <div className="twin-grid">
               <div className="twin-stage">
                 <div className="twin-topline">
-                  <div className="twin-label"><span className="status-dot" /> Live twin</div>
+                  <div className="twin-label"><span className="status-dot" /> {tr('Live twin')}</div>
                   {modelKind && (
                     <div className="viewer-modes twin-view-toggle">
                       <button
@@ -4634,11 +4632,15 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                         className={twinView === 'blocks' ? 'viewer-mode active' : 'viewer-mode'}
                         onClick={() => { setTwinView('blocks'); setSelected(null); }}
                       >
-                        Quantity blocks
+                        {tr('Quantity blocks')}
                       </button>
                     </div>
                   )}
-                  <div className="twin-label">{components.length} components · {phases.length} phases</div>
+                  <div className="twin-label">{fillTemplate(tr('{blocks} components · {phases} {word}'), {
+                    blocks: components.length,
+                    phases: phases.length,
+                    word: phases.length === 1 ? tr('phase') : tr('phases')
+                  })}</div>
                 </div>
                 <div ref={mountRef} className="viewer-surface" />
                 <div className="viewer-badge">
@@ -4646,9 +4648,13 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                     ? twinModel.state === 'ready'
                       ? `${bimModel.file_name} · ${twinModel.message}`
                       : twinModel.state === 'error'
-                        ? 'Building model not shown'
-                        : (twinModel.message || 'Loading the building model…')
-                    : `${components.length} blocks · ${phases.length} phase${phases.length === 1 ? '' : 's'}${terrain && terrainVisible ? ' · DEM terrain' : ''} · drag to rotate, scroll to zoom`}
+                        ? tr('Building model not shown')
+                        : (twinModel.message || tr('Loading the building model…'))
+                    : fillTemplate(tr('{blocks} blocks · {phases} {word}'), {
+                        blocks: components.length,
+                        phases: phases.length,
+                        word: phases.length === 1 ? tr('phase') : tr('phases')
+                      }) + (terrain && terrainVisible ? ' · ' + tr('DEM terrain') : '') + ' · ' + tr('drag to rotate, scroll to zoom')}
                 </div>
                 <button
                   type="button"
@@ -4657,7 +4663,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                   aria-expanded={railOpen}
                   aria-controls="twin-rail-panels"
                 >
-                  {railOpen ? 'Hide twin panels' : 'Twin panels'}
+                  {railOpen ? tr('Hide twin panels') : tr('Twin panels')}
                 </button>
                 {showModel && twinModel.state === 'converting' && (
                   <div className="twin-model-note is-warning"><Icon name="refresh" size={12} /> {twinModel.message}</div>
@@ -4665,7 +4671,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                 {showModel && twinModel.state === 'error' && (
                   <div className="twin-model-note is-error">
                     <Icon name="alert" size={12} /> {twinModel.message}
-                    <button type="button" className="btn btn-sm" style={{ marginLeft: 8 }} onClick={() => setTwinView('blocks')}>Show quantity blocks</button>
+                    <button type="button" className="btn btn-sm" style={{ marginLeft: 8 }} onClick={() => setTwinView('blocks')}>{tr('Show quantity blocks')}</button>
                   </div>
                 )}
                 {showModel && twinModel.warning && (
@@ -4678,41 +4684,41 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                   <div className="panel-head" style={{ padding: '0 0 12px', border: 0 }}>
                     <div className="panel-head-copy">
                       <h3>{tr("Twin completeness")}</h3>
-                      <p>Model, terrain and commercial context.</p>
+                      <p>{tr('Model, terrain and commercial context.')}</p>
                     </div>
                   </div>
                   <div className="health-ring" style={{ background: `conic-gradient(var(--signal) ${twinScore}%, var(--surface-3) 0)` }}>
                     <strong>{twinScore}</strong>
-                    <span>of 100</span>
+                    <span>{tr('of 100')}</span>
                   </div>
                   <div className="health-caption">
-                    {twinScore >= 80 ? 'Ready for asset review' : twinScore >= 50 ? 'Partially configured' : 'Needs model inputs'}
+                    {twinScore >= 80 ? tr('Ready for asset review') : twinScore >= 50 ? tr('Partially configured') : tr('Needs model inputs')}
                   </div>
                   <div className="health-metrics">
                     <div className="health-metric"><strong>{components.length}</strong><span>{tr("Components")}</span></div>
-                    <div className="health-metric"><strong>{materialCount}</strong><span>Materials</span></div>
-                    <div className="health-metric"><strong>{phases.length}</strong><span>Phases</span></div>
-                    <div className="health-metric"><strong>{terrain ? 'Yes' : '—'}</strong><span>Terrain</span></div>
+                    <div className="health-metric"><strong>{materialCount}</strong><span>{tr('Materials')}</span></div>
+                    <div className="health-metric"><strong>{phases.length}</strong><span>{tr('Phases')}</span></div>
+                    <div className="health-metric"><strong>{terrain ? tr('Yes') : '—'}</strong><span>{tr('Terrain')}</span></div>
                   </div>
                 </section>
 
                 <section className="panel">
                   <div className="panel-head">
-                    <div className="panel-head-copy"><h3>{tr("Asset context")}</h3><p>Identity and source records.</p></div>
+                    <div className="panel-head-copy"><h3>{tr("Asset context")}</h3><p>{tr('Identity and source records.')}</p></div>
                   </div>
                   <div className="panel-body">
                     <div className="twin-list">
                       <div className="twin-row">
                         <span className="twin-row-icon done"><Icon name="file" size={12} /></span>
-                        <span className="twin-row-copy"><strong>{modelData?.bimModel?.file_name || tr('No model file')}</strong><span>{modelData?.bimModel ? 'BIM source linked' : 'Import a take-off to begin'}</span></span>
+                        <span className="twin-row-copy"><strong>{modelData?.bimModel?.file_name || tr('No model file')}</strong><span>{modelData?.bimModel ? tr('BIM source linked') : tr('Import a take-off to begin')}</span></span>
                       </div>
                       <div className="twin-row">
                         <span className={`twin-row-icon ${terrain ? 'done' : ''}`}><Icon name="layers" size={12} /></span>
-                        <span className="twin-row-copy"><strong>{terrain ? `${terrain.width} × ${terrain.height} terrain grid` : 'Terrain not attached'}</strong><span>{terrain ? `${terrain.crs} · preview surface` : 'Open terrain inputs above'}</span></span>
+                        <span className="twin-row-copy"><strong>{terrain ? fillTemplate(tr('{size} terrain grid'), { size: `${terrain.width} × ${terrain.height}` }) : tr('Terrain not attached')}</strong><span>{terrain ? fillTemplate(tr('{crs} · preview surface'), { crs: terrain.crs }) : tr('Open terrain inputs above')}</span></span>
                       </div>
                       <div className="twin-row">
                         <span className={`twin-row-icon ${modelData?.earthworks ? 'done' : ''}`}><Icon name="chart" size={12} /></span>
-                        <span className="twin-row-copy"><strong>{modelData?.earthworks ? tr('Earthworks calculated') : 'Earthworks not calculated'}</strong><span>{modelData?.earthworks ? `${fmt(modelData.earthworks.cut_volume)} m³ cut · ${fmt(modelData.earthworks.fill_volume)} m³ fill` : 'No vertical balance recorded'}</span></span>
+                        <span className="twin-row-copy"><strong>{modelData?.earthworks ? tr('Earthworks calculated') : tr('Earthworks not calculated')}</strong><span>{modelData?.earthworks ? fillTemplate(tr('{cut} m³ cut · {fill} m³ fill'), { cut: fmt(modelData.earthworks.cut_volume), fill: fmt(modelData.earthworks.fill_volume) }) : tr('No vertical balance recorded')}</span></span>
                       </div>
                     </div>
                   </div>
@@ -4720,7 +4726,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
 
                 <section className="panel">
                   <div className="panel-head">
-                    <div className="panel-head-copy"><h3>{tr("Next action")}</h3><p>Recommended from twin completeness.</p></div>
+                    <div className="panel-head-copy"><h3>{tr("Next action")}</h3><p>{tr('Recommended from twin completeness.')}</p></div>
                     <Icon name="sparkles" size={14} style={{ color: 'var(--copper)' }} />
                   </div>
                   <div className="panel-body">
@@ -4744,7 +4750,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
                       ].map(([label, icon]) => (
                         <div className="twin-row" key={label}>
                           <span className="twin-row-icon"><Icon name={icon} size={12} /></span>
-                          <span className="twin-row-copy"><strong>{label}</strong><span>Not linked to this twin yet</span></span>
+                          <span className="twin-row-copy"><strong>{tr(label)}</strong><span>{tr('Not linked to this twin yet')}</span></span>
                           <span className="project-status neutral">0</span>
                         </div>
                       ))}
@@ -4758,14 +4764,14 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
           {selected && (
             <section className="panel asset-selection">
               <div>
-                <div className="panel-eyebrow">Selected component</div>
+                <div className="panel-eyebrow">{tr('Selected component')}</div>
                 <h4>{selected.component_name}</h4>
-                <p>{selected.material_type} · {selected.phase || 'Unassigned'}</p>
+                <p>{selected.material_type} · {selected.phase || tr('Unassigned')}</p>
               </div>
               <div className="selection-metrics">
                 <div className="selection-metric"><span>{tr('Quantity')}</span><strong>{num(selected.quantity).toLocaleString()} {selected.unit}</strong></div>
                 <div className="selection-metric"><span>{tr('Material')}</span><strong>{selected.material_type}</strong></div>
-                <div className="selection-metric"><span>Phase</span><strong>{selected.phase || 'Unassigned'}</strong></div>
+                <div className="selection-metric"><span>{tr('Phase')}</span><strong>{selected.phase || tr('Unassigned')}</strong></div>
               </div>
             </section>
           )}
@@ -4773,8 +4779,8 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
           <div className="split-grid">
             <section className="panel">
               <div className="panel-head">
-                <div className="panel-head-copy"><h3>{tr("Colour legend")}</h3><p>Materials mapped to block colour.</p></div>
-                <span className="panel-eyebrow">{legend.length} materials</span>
+                <div className="panel-head-copy"><h3>{tr("Colour legend")}</h3><p>{tr('Materials mapped to block colour.')}</p></div>
+                <span className="panel-eyebrow">{fillTemplate(tr('{count} materials'), { count: legend.length })}</span>
               </div>
               <div className="panel-body">
                 {legend.length === 0 ? (
@@ -4795,16 +4801,16 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
 
             <section className="panel">
               <div className="panel-head">
-                <div className="panel-head-copy"><h3>{tr("Scene contents")}</h3><p>What the viewer is rendering.</p></div>
+                <div className="panel-head-copy"><h3>{tr("Scene contents")}</h3><p>{tr('What the viewer is rendering.')}</p></div>
                 <Icon name="cube" size={14} style={{ color: 'var(--ink-3)' }} />
               </div>
               <div className="panel-body">
-                <div className="context-line">Phases: <strong>{phases.join(', ') || 'None'}</strong></div>
-                <div className="context-line" style={{ marginTop: 6 }}>Model files recorded: <strong>{modelData?.bimModel ? 1 : 0}</strong></div>
+                <div className="context-line">{tr('Phases:')} <strong>{phases.join(', ') || tr('None')}</strong></div>
+                <div className="context-line" style={{ marginTop: 6 }}>{tr('Model files recorded:')} <strong>{modelData?.bimModel ? 1 : 0}</strong></div>
                 {modelData?.earthworks ? (
                   <>
-                    <div className="context-line" style={{ marginTop: 6 }}>Cut volume: <strong>{fmt(modelData.earthworks.cut_volume)} m³</strong></div>
-                    <div className="context-line" style={{ marginTop: 6 }}>Fill volume: <strong>{fmt(modelData.earthworks.fill_volume)} m³</strong></div>
+                    <div className="context-line" style={{ marginTop: 6 }}>{tr('Cut volume:')} <strong>{fmt(modelData.earthworks.cut_volume)} m³</strong></div>
+                    <div className="context-line" style={{ marginTop: 6 }}>{tr('Fill volume:')} <strong>{fmt(modelData.earthworks.fill_volume)} m³</strong></div>
                   </>
                 ) : (
                   <p className="helper">{tr("No earthworks calculation saved for this project yet.")}</p>
@@ -4829,9 +4835,7 @@ function ThreeDViewerScreen({ token, projects, activeProject, setCurrentScreen }
           <div className="eyebrow">{tr("Asset operations / 3D model")}</div>
           <h1 className="page-title">{tr('3D viewer')}</h1>
           <p className="page-sub">
-            Open an exported IFC, GLB or glTF file to see the building itself — elements, storeys,
-            properties, measurements, section cuts and quantities. The take-off chart remains
-            available as a separate view of the imported components.
+            {tr('Open an exported IFC, GLB or glTF file to see the building itself — elements, storeys, properties, measurements, section cuts and quantities. The take-off chart remains available as a separate view of the imported components.')}
           </p>
         </div>
         <div className="page-actions">
@@ -4863,7 +4867,7 @@ function ThreeDViewerScreen({ token, projects, activeProject, setCurrentScreen }
           <div className="empty">
             <div className="empty-icon"><Icon name="cube" /></div>
             <h4>{tr("Loading the BIM viewer")}</h4>
-            <p>Preparing the IFC geometry engine. The first load downloads the WebAssembly module.</p>
+            <p>{tr('Preparing the IFC geometry engine. The first load downloads the WebAssembly module.')}</p>
           </div>
         }>
           <BimViewer token={token} projects={projects} activeProject={activeProject} />
@@ -5672,7 +5676,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
                   <div className="field">
                     <label htmlFor="custom-unit">{tr('Unit')}</label>
                     <input
-                      id="custom-unit" className="input" placeholder="m², kg, pcs"
+                      id="custom-unit" className="input" placeholder={tr('m², kg, pcs')}
                       value={newMaterial.unit}
                       onChange={(e) => setNewMaterial({...newMaterial, unit: e.target.value})}
                     />
@@ -5696,7 +5700,7 @@ function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScr
                 </div>
                 <div className="form-actions">
                   <button type="submit" className="btn btn-primary btn-sm">
-                    <Icon name="plus" size={12} /> {tr(`Add to ${category}`)}
+                    <Icon name="plus" size={12} /> {fillTemplate(tr('Add to {category}'), { category })}
                   </button>
                 </div>
               </form>
@@ -6766,7 +6770,7 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
           <div className="page-head-copy">
             <div className="eyebrow">{tr("Project record")}</div>
             <h1 className="page-title">{tr("Project details")}</h1>
-            <p className="page-sub">Select a project from the portfolio to open its connected records.</p>
+            <p className="page-sub">{tr('Select a project from the portfolio to open its connected records.')}</p>
           </div>
         </div>
         <div className="empty">
@@ -7101,7 +7105,7 @@ function NewProjectScreen({ token, fetchProjects, setCurrentScreen }) {
     <div className="page">
       <div className="page-head">
         <div className="page-head-copy">
-          <div className="eyebrow">Portfolio / new record</div>
+          <div className="eyebrow">{tr('Portfolio / new record')}</div>
           <h1 className="page-title">{tr("Create project")}</h1>
           <p className="page-sub">
             Set the commercial envelope and site identity first. Field evidence, quantities, progress
@@ -7120,14 +7124,14 @@ function NewProjectScreen({ token, fetchProjects, setCurrentScreen }) {
       <div className="screen-grid">
         <form onSubmit={handleCreate} className="panel">
           <div className="panel-head">
-            <div className="panel-head-copy"><h3>{tr("Project details")}</h3><p>Name and location are required.</p></div>
-            <span className="panel-eyebrow">New</span>
+            <div className="panel-head-copy"><h3>{tr("Project details")}</h3><p>{tr('Name and location are required.')}</p></div>
+            <span className="panel-eyebrow">{tr('New')}</span>
           </div>
           <div className="panel-body">
             <div className="form-grid">
               <div className="field full">
-                <label htmlFor="project-name">Project name</label>
-                <input id="project-name" className="input" placeholder="e.g. Bole mixed-use development" value={name} onChange={(e) => setName(e.target.value)} required />
+                <label htmlFor="project-name">{tr('Project name')}</label>
+                <input id="project-name" className="input" placeholder={tr('e.g. Bole mixed-use development')} value={name} onChange={(e) => setName(e.target.value)} required />
               </div>
               <div className="field full">
                 <label htmlFor="project-description">{tr("Description")}</label>
@@ -7135,7 +7139,7 @@ function NewProjectScreen({ token, fetchProjects, setCurrentScreen }) {
                   id="project-description"
                   className="input"
                   style={{ height: 86, paddingTop: 9, resize: 'vertical' }}
-                  placeholder="Scope, client and the decisions this record supports."
+                  placeholder={tr('Scope, client and the decisions this record supports.')}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                 />
@@ -7149,7 +7153,7 @@ function NewProjectScreen({ token, fetchProjects, setCurrentScreen }) {
                 <input id="project-timeline" className="input" type="number" min="0" step="1" placeholder="e.g. 18" value={timeline} onChange={(e) => setTimeline(e.target.value)} />
               </div>
               <div className="field full">
-                <label htmlFor="project-location">Location</label>
+                <label htmlFor="project-location">{tr('Location')}</label>
                 <input id="project-location" className="input" placeholder={tr("City, sub-city or site name")} value={location} onChange={(e) => setLocation(e.target.value)} required />
               </div>
             </div>
@@ -7167,22 +7171,22 @@ function NewProjectScreen({ token, fetchProjects, setCurrentScreen }) {
         <div className="stack">
           <section className="panel">
             <div className="panel-head">
-              <div className="panel-head-copy"><h3>{tr("What happens next")}</h3><p>The record is ready for evidence.</p></div>
+              <div className="panel-head-copy"><h3>{tr("What happens next")}</h3><p>{tr('The record is ready for evidence.')}</p></div>
               <Icon name="sparkles" size={14} style={{ color: 'var(--copper)' }} />
             </div>
             <div className="panel-body">
               <div className="step-list">
                 <div className="step-item">
                   <span className="step-number">01</span>
-                  <div><strong>Import the take-off</strong><span>{tr("Components become the quantity survey and twin.")}</span></div>
+                  <div><strong>{tr('Import the take-off')}</strong><span>{tr("Components become the quantity survey and twin.")}</span></div>
                 </div>
                 <div className="step-item">
                   <span className="step-number">02</span>
-                  <div><strong>{tr("Attach the site")}</strong><span>Survey control points and GIS layers locate the work.</span></div>
+                  <div><strong>{tr("Attach the site")}</strong><span>{tr('Survey control points and GIS layers locate the work.')}</span></div>
                 </div>
                 <div className="step-item">
                   <span className="step-number">03</span>
-                  <div><strong>{tr("Record progress")}</strong><span>Spend and completion drive the commercial view.</span></div>
+                  <div><strong>{tr("Record progress")}</strong><span>{tr('Spend and completion drive the commercial view.')}</span></div>
                 </div>
               </div>
             </div>
@@ -7190,7 +7194,7 @@ function NewProjectScreen({ token, fetchProjects, setCurrentScreen }) {
 
           <section className="panel">
             <div className="panel-head">
-              <div className="panel-head-copy"><h3>{tr("Budget note")}</h3><p>Used for every cost comparison.</p></div>
+              <div className="panel-head-copy"><h3>{tr("Budget note")}</h3><p>{tr('Used for every cost comparison.')}</p></div>
               <Icon name="calculator" size={14} style={{ color: 'var(--ink-3)' }} />
             </div>
             <div className="panel-body">

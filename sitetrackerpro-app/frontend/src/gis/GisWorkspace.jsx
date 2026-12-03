@@ -2177,7 +2177,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                     onChange={event => setWorkspaceId(event.target.value)}
                     style={{ ...styles.input, width: '100%', marginBottom: '8px' }}
                   >
-                    <option value="">-- Select workspace --</option>
+                    <option value="">{tr('-- Select workspace --')}</option>
                     {workspaces.map(item => (
                       <option key={item.id} value={item.id}>{item.name} ({item.layerCount ?? 0} layers)</option>
                     ))}
@@ -2307,7 +2307,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                         onChange={event => setReprojectDatasetId(event.target.value)}
                         style={{ ...styles.input, width: '100%', marginBottom: '6px' }}
                       >
-                        <option value="">-- Dataset --</option>
+                        <option value="">{tr('-- Dataset --')}</option>
                         {datasets.map(dataset => (
                           <option key={dataset.id} value={dataset.id}>{dataset.name} ({dataset.crs})</option>
                         ))}
@@ -2745,7 +2745,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                   onChange={event => setAnalysis(current => ({ ...current, inputId: event.target.value }))}
                   style={{ ...styles.input, width: '100%', marginBottom: '6px' }}
                 >
-                  <option value="">-- Dataset --</option>
+                  <option value="">{tr('-- Dataset --')}</option>
                   {datasets.map(dataset => (
                     <option key={dataset.id} value={dataset.id}>{dataset.name} ({dataset.crs})</option>
                   ))}
@@ -2760,7 +2760,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                       onChange={event => setAnalysis(current => ({ ...current, overlayId: event.target.value }))}
                       style={{ ...styles.input, width: '100%', marginBottom: '6px' }}
                     >
-                      <option value="">-- Dataset --</option>
+                      <option value="">{tr('-- Dataset --')}</option>
                       {datasets.map(dataset => (
                         <option key={dataset.id} value={dataset.id}>{dataset.name} ({dataset.crs})</option>
                       ))}
@@ -2969,7 +2969,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                   </div>
                 )}
               </div>
-              <div className="map-badge secondary"><Icon name="layers" size={11} /> <strong>{layers.length}</strong> layers</div>
+              <div className="map-badge secondary"><Icon name="layers" size={11} /> <strong>{layers.length}</strong> {tr('layers')}</div>
               <div className="map-badge"><Icon name="compass" size={11} /> <strong>{workingCrs}</strong></div>
             </div>
 

@@ -144,10 +144,9 @@ export default function SurveyGis({
             style={{ ...styles.input, width: '100%', marginBottom: '5px' }}
           />
           <p style={{ ...styles.helper, fontSize: '11px' }}>
-            Required: <code>{tr('name')}</code>, coordinates and <code>{tr('elevation')}</code>. Use
-            {' '}<code>{tr('longitude/latitude')}</code> or, for a projected CRS, <code>{tr('easting/northing')}</code>.
-            Add <code>{tr('benchmark')}</code> (yes/no) to mark benchmarks. Rows are converted to EPSG:4326;
-            elevations are never converted.
+            {tr('Required:')} <code>{tr('name')}</code>{tr(', coordinates and')} <code>{tr('elevation')}</code>. {tr('Use')}
+            {' '}<code>{tr('longitude/latitude')}</code> {tr('or, for a projected CRS,')} <code>{tr('easting/northing')}</code>.
+            {tr('Add')} <code>{tr('benchmark')}</code> {tr('(yes/no) to mark benchmarks. Rows are converted to EPSG:4326; elevations are never converted.')}
           </p>
         </div>
       </div>

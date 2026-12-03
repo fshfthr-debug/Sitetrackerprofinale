@@ -104,7 +104,7 @@ export function Brand({ size = 40, withSub = true }) {
       </div>
       <div>
         <span className="brand-word">SiteTracker<span>Pro</span></span>
-        {withSub && <span className="brand-sub">Infrastructure intelligence</span>}
+        {withSub && <span className="brand-sub">{tr('Infrastructure intelligence')}</span>}
       </div>
     </div>
   );
@@ -377,7 +377,7 @@ function IntelligenceDock({ open, onClose, token, projects, activeProject, onNav
 
   return (
     <>
-      <aside className="drawer drawer--chat" role="dialog" aria-label="Site AI assistant">
+      <aside className="drawer drawer--chat" role="dialog" aria-label={tr('Site AI assistant')}>
         <div className="drawer-head">
           <div className="brand-mark brand-mark--vector brand-mark--icon" style={{ width: 34, height: 34, borderRadius: 10 }}>
             <LogoIcon />
@@ -496,10 +496,10 @@ function IntelligenceDock({ open, onClose, token, projects, activeProject, onNav
               }
             }}
             placeholder={tr("Ask anything about the project or construction…")}
-            aria-label="Message Site AI"
+            aria-label={tr('Message Site AI')}
             rows={1}
           />
-          <button type="submit" className="ai-send" disabled={!input.trim() || thinking} aria-label="Send message"><Icon name="arrowRight" size={16} /></button>
+          <button type="submit" className="ai-send" disabled={!input.trim() || thinking} aria-label={tr('Send message')}><Icon name="arrowRight" size={16} /></button>
         </form>
         <div className="ai-disclaimer">{tr('Grounded in workspace records, with hosted AI for open questions. Progress notes stay out of hosted requests. Verify before acting or certifying work.')}</div>
 
@@ -662,7 +662,7 @@ export default function AppShell({
             type="button"
             className="ai-launcher"
             onClick={() => setAiOpen(true)}
-            aria-label="Open Site AI chat"
+            aria-label={tr('Open Site AI chat')}
             title={tr("Site AI (Ctrl+J)")}
           >
             <Icon name="sparkles" size={22} />

@@ -1067,8 +1067,8 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
                 ))}
               </div>
               <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
-                <button type="button" className="btn-small" style={styles.tool} onClick={showAll}>Show all</button>
-                <button type="button" style={styles.tool} onClick={isolateGround}>Ground only</button>
+                <button type="button" className="btn-small" style={styles.tool} onClick={showAll}>{tr('Show all')}</button>
+                <button type="button" style={styles.tool} onClick={isolateGround}>{tr('Ground only')}</button>
               </div>
             </>
           )}
@@ -1117,22 +1117,22 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
             onChange={(event) => applySection({ ...section, value: Number(event.target.value) })}
             style={{ width: '100%', marginTop: '8px', accentColor: 'var(--copper)' }}
           />
-          <p style={styles.hint}>A real clipping plane on every material — only geometry in front of it is drawn.</p>
+          <p style={styles.hint}>{tr('A real clipping plane on every material — only geometry in front of it is drawn.')}</p>
         </div>
 
         <div className="bim-stage" style={styles.stage}>
           <div ref={hostRef} id="bim-canvas" style={styles.canvasHost} />
           <div className="bim-toolbar">
-            <button type="button" className="bim-tool" onClick={() => setView('iso')}>Fit</button>
-            <button type="button" className="bim-tool" onClick={() => setView('front')}>Front</button>
-            <button type="button" className="bim-tool" onClick={() => setView('side')}>Side</button>
-            <button type="button" className="bim-tool" onClick={() => setView('top')}>Top</button>
-            <button type="button" className={mode === 'select' ? 'bim-tool is-on' : 'bim-tool'} onClick={() => setViewerMode('select')}>Select</button>
-            <button type="button" className={mode === 'measure' ? 'bim-tool is-on' : 'bim-tool'} onClick={() => setViewerMode('measure')}>Measure</button>
-            <button type="button" className="bim-tool" onClick={clearMeasures}>Clear</button>
-            <button type="button" className={wireframe ? 'bim-tool is-on' : 'bim-tool'} onClick={toggleWireframe}>Wireframe</button>
-            <button type="button" className={edges ? 'bim-tool is-on' : 'bim-tool'} onClick={toggleEdges}>Edges</button>
-            <button type="button" className={ghost ? 'bim-tool is-on' : 'bim-tool'} onClick={toggleGhost}>Ghost</button>
+            <button type="button" className="bim-tool" onClick={() => setView('iso')}>{tr('Fit')}</button>
+            <button type="button" className="bim-tool" onClick={() => setView('front')}>{tr('Front')}</button>
+            <button type="button" className="bim-tool" onClick={() => setView('side')}>{tr('Side')}</button>
+            <button type="button" className="bim-tool" onClick={() => setView('top')}>{tr('Top')}</button>
+            <button type="button" className={mode === 'select' ? 'bim-tool is-on' : 'bim-tool'} onClick={() => setViewerMode('select')}>{tr('Select')}</button>
+            <button type="button" className={mode === 'measure' ? 'bim-tool is-on' : 'bim-tool'} onClick={() => setViewerMode('measure')}>{tr('Measure')}</button>
+            <button type="button" className="bim-tool" onClick={clearMeasures}>{tr('Clear')}</button>
+            <button type="button" className={wireframe ? 'bim-tool is-on' : 'bim-tool'} onClick={toggleWireframe}>{tr('Wireframe')}</button>
+            <button type="button" className={edges ? 'bim-tool is-on' : 'bim-tool'} onClick={toggleEdges}>{tr('Edges')}</button>
+            <button type="button" className={ghost ? 'bim-tool is-on' : 'bim-tool'} onClick={toggleGhost}>{tr('Ghost')}</button>
           </div>
           <button
             type="button"
@@ -1169,13 +1169,13 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
           ) : (
             <dl style={styles.kv}>
               <dt style={styles.dt}>{tr("File")}</dt><dd style={styles.dd}>{summary.fileName}</dd>
-              <dt style={styles.dt}>Schema</dt><dd style={styles.dd}>{summary.schema}</dd>
-              <dt style={styles.dt}>Size</dt><dd style={styles.dd}>{summary.kilobytes} KB</dd>
-              <dt style={styles.dt}>Elements</dt><dd style={styles.dd}>{summary.elements}</dd>
-              <dt style={styles.dt}>Meshes</dt><dd style={styles.dd}>{summary.meshes}</dd>
-              <dt style={styles.dt}>Storeys</dt><dd style={styles.dd}>{summary.storeys}</dd>
-              <dt style={styles.dt}>Unit</dt><dd style={styles.dd}>{summary.unit}</dd>
-              <dt style={styles.dt}>Extent</dt><dd style={styles.dd}>{summary.size}</dd>
+              <dt style={styles.dt}>{tr('Schema')}</dt><dd style={styles.dd}>{summary.schema}</dd>
+              <dt style={styles.dt}>{tr('Size')}</dt><dd style={styles.dd}>{summary.kilobytes} KB</dd>
+              <dt style={styles.dt}>{tr('Elements')}</dt><dd style={styles.dd}>{summary.elements}</dd>
+              <dt style={styles.dt}>{tr('Meshes')}</dt><dd style={styles.dd}>{summary.meshes}</dd>
+              <dt style={styles.dt}>{tr('Storeys')}</dt><dd style={styles.dd}>{summary.storeys}</dd>
+              <dt style={styles.dt}>{tr('Unit')}</dt><dd style={styles.dd}>{summary.unit}</dd>
+              <dt style={styles.dt}>{tr('Extent')}</dt><dd style={styles.dd}>{summary.size}</dd>
             </dl>
           )}
 
@@ -1186,27 +1186,27 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
             ) : (
               <>
                 <dl style={styles.kv}>
-                  <dt style={styles.dt}>Name</dt><dd style={styles.dd}>{selected.name}</dd>
-                  <dt style={styles.dt}>IFC type</dt><dd style={styles.dd}>{selected.type}</dd>
+                  <dt style={styles.dt}>{tr('Name')}</dt><dd style={styles.dd}>{selected.name}</dd>
+                  <dt style={styles.dt}>{tr('IFC type')}</dt><dd style={styles.dd}>{selected.type}</dd>
                   <dt style={styles.dt}>GlobalId</dt><dd style={styles.dd}>{selected.globalId || '—'}</dd>
-                  <dt style={styles.dt}>Storey</dt><dd style={styles.dd}>{selected.storey}</dd>
-                  <dt style={styles.dt}>Material</dt><dd style={styles.dd}>{selected.material || '—'}</dd>
-                  <dt style={styles.dt}>Meshes</dt><dd style={styles.dd}>{selected.meshes}</dd>
-                  <dt style={styles.dt}>Geometry</dt><dd style={styles.dd}>{selected.geometry === 'ifc' ? 'imported from IFC' : 'imported from glTF'}</dd>
+                  <dt style={styles.dt}>{tr('Storey')}</dt><dd style={styles.dd}>{selected.storey}</dd>
+                  <dt style={styles.dt}>{tr('Material')}</dt><dd style={styles.dd}>{selected.material || '—'}</dd>
+                  <dt style={styles.dt}>{tr('Meshes')}</dt><dd style={styles.dd}>{selected.meshes}</dd>
+                  <dt style={styles.dt}>{tr('Geometry')}</dt><dd style={styles.dd}>{selected.geometry === 'ifc' ? tr('imported from IFC') : tr('imported from glTF')}</dd>
                 </dl>
                 {(selected.qty.volume || selected.qty.area || selected.qty.length || selected.qty.weight) && (
                   <table style={{ ...styles.table, marginTop: '8px' }}>
                     <tbody>
                       <tr><td style={styles.th} colSpan={2}>Quantities {selected.qty.source === 'qto' ? '(from Qto)' : ''}</td></tr>
-                      {selected.qty.volume ? <tr><td style={styles.td}>Volume</td><td style={styles.td}>{selected.qty.volume.toFixed(2)} m³</td></tr> : null}
+                      {selected.qty.volume ? <tr><td style={styles.td}>{tr('Volume')}</td><td style={styles.td}>{selected.qty.volume.toFixed(2)} m³</td></tr> : null}
                       {selected.qty.area ? <tr><td style={styles.td}>{tr("Area")}</td><td style={styles.td}>{selected.qty.area.toFixed(2)} m²</td></tr> : null}
-                      {selected.qty.length ? <tr><td style={styles.td}>Length</td><td style={styles.td}>{selected.qty.length.toFixed(2)} m</td></tr> : null}
-                      {selected.qty.weight ? <tr><td style={styles.td}>Weight</td><td style={styles.td}>{selected.qty.weight.toFixed(1)} kg</td></tr> : null}
+                      {selected.qty.length ? <tr><td style={styles.td}>{tr('Length')}</td><td style={styles.td}>{selected.qty.length.toFixed(2)} m</td></tr> : null}
+                      {selected.qty.weight ? <tr><td style={styles.td}>{tr('Weight')}</td><td style={styles.td}>{selected.qty.weight.toFixed(1)} kg</td></tr> : null}
                     </tbody>
                   </table>
                 )}
                 {selected.psets.length === 0 ? (
-                  <p style={styles.hint}>No property sets on this element.</p>
+                  <p style={styles.hint}>{tr('No property sets on this element.')}</p>
                 ) : selected.psets.map((set) => (
                   <table key={set.name} style={{ ...styles.table, marginTop: '8px' }}>
                     <tbody>
@@ -1239,7 +1239,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
               <table style={styles.table}>
                 <colgroup><col style={{ width: '45%' }} /><col style={{ width: '23%' }} /><col style={{ width: '18%' }} /><col style={{ width: '14%' }} /></colgroup>
                 <thead>
-                  <tr><th style={styles.th}>Item</th><th style={styles.th}>Phase</th><th style={styles.th}>Qty</th><th style={styles.th}>Unit</th></tr>
+                  <tr><th style={styles.th}>{tr('Item')}</th><th style={styles.th}>{tr('Phase')}</th><th style={styles.th}>{tr('Qty')}</th><th style={styles.th}>{tr('Unit')}</th></tr>
                 </thead>
                 <tbody>
                   {takeoff.slice(0, 10).map((row) => (
@@ -1269,17 +1269,17 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
           </div>
           <p style={{ ...styles.hint, marginTop: '6px' }}>
             {projectIdInput
-              ? <>Quantities go to <strong>{takeoffProjectName || `project ${projectIdInput}`}</strong>, the active project in the top bar.</>
+              ? <>{tr('Quantities go to {name}, the active project in the top bar.').split('{name}').join(takeoffProjectName || `project ${projectIdInput}`)}</>
               : 'Choose the active project in the top bar to send quantities to it.'}
           </p>
           {sendResult && <p style={styles.hint}>{sendResult}</p>}
 
           <h4 style={{ ...styles.h4, marginTop: '16px' }}>{tr("Measurements")}</h4>
           {measures.length === 0 ? (
-            <p style={styles.hint}>None yet. Use Measure, then click two points.</p>
+            <p style={styles.hint}>{tr('None yet. Use Measure, then click two points.')}</p>
           ) : (
             measures.map((measure) => (
-              <div key={measure.id} style={styles.measure}><span>{measure.id}. {measure.text}</span><span style={styles.hint}>point to point</span></div>
+              <div key={measure.id} style={styles.measure}><span>{measure.id}. {measure.text}</span><span style={styles.hint}>{tr('point to point')}</span></div>
             ))
           )}
         </div>
