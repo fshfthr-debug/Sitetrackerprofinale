@@ -5253,6 +5253,16 @@ const BILINGUAL_LANGUAGES = [
 // A material record carries `material_type` (English); a machinery record carries a
 // `name: { en, am, om }`. One helper reads both, and falls back to English rather than showing
 // a blank cell when a translation is missing.
+// The library opens in the names of the interface language: an English reader sees English
+// material names, not Amharic ones. The trilingual "English — አማ / ORO" view stays one click
+// away for the storekeeper who shares a row with an engineer. Tigrinya and Somali have no
+// catalogue of their own, so they fall back to the English names.
+const NAME_LANGUAGES = ['en', 'am', 'om'];
+function nameLanguageFor(code) {
+  const base = typeof code === 'string' ? code.split('-')[0] : 'en';
+  return NAME_LANGUAGES.includes(base) ? base : 'en';
+}
+
 function recordNames(record) {
   const english = record?.name ? record.name.en : record?.material_type;
   const amharic = record?.name ? record.name.am : record?.name_am;
@@ -5371,18 +5381,23 @@ function LiveRegionalMarketFeed({ token }) {
 }
 
 function MaterialsDatabaseScreen({ token, projects, activeProject, setCurrentScreen }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const projectId = activeProject?.id || '';
   const [category, setCategory] = useState('Foundation');
   const [materials, setMaterials] = useState([]);
   const [customMaterials, setCustomMaterials] = useState([]);
   const [catalog, setCatalog] = useState([]);
-  const [language, setLanguage] = useState('all');
+  const [language, setLanguage] = useState(() => nameLanguageFor(i18n?.language));
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [newMaterial, setNewMaterial] = useState({ materialType: '', unit: '', quantity: '', cost: '' });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  // Follow the interface language when it changes, so switching to English does not leave the
+  // list reading in Amharic.
+  const uiNameLanguage = nameLanguageFor(i18n?.language);
+  useEffect(() => { setLanguage(uiNameLanguage); }, [uiNameLanguage]);
 
   const isMachinery = category === MACHINERY_TAB;
 

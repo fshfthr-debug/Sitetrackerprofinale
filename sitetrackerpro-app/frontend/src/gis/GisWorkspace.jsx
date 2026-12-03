@@ -1752,6 +1752,13 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
     setSketchResult('');
   };
 
+  // Step back one vertex, for the point placed by mistake: Ctrl+Z and the Undo button both
+  // do this. Clear stays for dropping the whole sketch.
+  const undoSketch = () => {
+    setSketch(points => (points.length ? points.slice(0, -1) : points));
+    setSketchResult('');
+  };
+
   const finishSketch = () => {
     if (sketch.length < 2) { setNotice('Add at least two points on the map first.'); return; }
     if (activeTool === 'cut-fill') {
@@ -1840,6 +1847,23 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
       map.doubleClickZoom.enable();
     };
   }, [activeTool, mapReady]);
+
+  // Ctrl/Cmd+Z takes back the last vertex while a drawing tool is active, so a misplaced
+  // click never forces the whole sketch to be redrawn from the start.
+  useEffect(() => {
+    const drawing = activeTool === 'measure' || activeTool === 'draw' || activeTool === 'cut-fill';
+    if (!drawing) return undefined;
+    const onKey = event => {
+      if (!(event.ctrlKey || event.metaKey) || String(event.key).toLowerCase() !== 'z') return;
+      const target = event.target;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      event.preventDefault();
+      setSketch(points => (points.length ? points.slice(0, -1) : points));
+      setSketchResult('');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeTool]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -3179,6 +3203,8 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
         }}
         readout={sketchReadout || sketchResult}
         onClear={clearSketch}
+        onUndo={undoSketch}
+        canUndo={sketch.length > 0}
         onFinish={finishSketch}
         canFinish={sketch.length >= 2}
       />

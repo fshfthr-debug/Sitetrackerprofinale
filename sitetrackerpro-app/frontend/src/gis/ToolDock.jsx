@@ -73,8 +73,10 @@ export function ContextToolbar({
   onChange,
   readout,
   onClear,
+  onUndo,
   onFinish,
-  canFinish = false
+  canFinish = false,
+  canUndo = false
 }) {
   const tool = MAP_TOOLS.find(item => item.id === activeTool);
   if (!tool) return null;
@@ -144,8 +146,19 @@ export function ContextToolbar({
 
       <span className="subbar-spacer" />
 
+      {onUndo && activeTool !== 'clash' && (
+        <button
+          type="button"
+          className="subbar-action"
+          onClick={onUndo}
+          disabled={!canUndo}
+          title={`${tr('Undo')} (Ctrl+Z)`}
+        >
+          {tr('Undo')}
+        </button>
+      )}
       {activeTool !== 'clash' && onClear && (
-        <button type="button" className="subbar-action" onClick={onClear}>{tr('Clear')}</button>
+        <button type="button" className="subbar-action" onClick={onClear} disabled={!canUndo && !readout}>{tr('Clear')}</button>
       )}
       {canFinish && onFinish && (
         <button type="button" className="subbar-action primary" onClick={onFinish}>{tr("Finish")}</button>

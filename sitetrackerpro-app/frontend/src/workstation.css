@@ -577,6 +577,8 @@ html[data-gis-theme='light'] .map-hud-btn.active {
   font-size: var(--text-data); padding: 3px 9px; border-radius: 5px; cursor: pointer; white-space: nowrap;
 }
 .subbar-action:hover { background: rgba(255, 255, 255, 0.12); }
+.subbar-action:disabled { opacity: 0.42; cursor: default; }
+.subbar-action:disabled:hover { background: rgba(255, 255, 255, 0.05); }
 .subbar-action.primary { background: var(--copper); border-color: var(--copper); color: #ffffff; font-weight: 600; }
 .subbar-hint { font-size: var(--text-micro); color: var(--chrome-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

@@ -1646,6 +1646,7 @@ const tigrinya = [
   ['Inspections', 'መርመራታት'],
   ['Photos', 'ፎቶታት'],
   ['Documents', 'ሰነዳት'],
+  ['Undo', 'ምለስ'],
 ];
 
 export default tigrinya;

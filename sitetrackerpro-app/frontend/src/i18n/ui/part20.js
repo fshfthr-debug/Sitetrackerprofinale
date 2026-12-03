@@ -134,4 +134,5 @@ export default [
   ['Fit a raster or drawing to survey control', 'ራስተር ወይም ስዕልን ከሱርቬይ ቁጥጥር ጋር አስማራ', "Raastarii yookaan kaartaan to'annoo suurvee waliin walsiisi"],
   ['projects placed', 'ፕሮጀክቶች ተቀምጠዋል', "pirojektiiwwan kaa'aman"],
   ['regions covered', 'ክልሎች ተሸፍነዋል', 'godinoota hammataman'],
+  ['Undo', 'ቀልብስ', 'Deebisi'],
 ];

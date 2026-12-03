@@ -283,7 +283,8 @@ const somaliGis = [
   ['Disturbed', 'La khalkhalay'],
   ['Destroyed', 'La burburiyey'],
   ['Superseded', 'La beddelay'],
-  ['m³ cut', 'm³ goyn']
+  ['m³ cut', 'm³ goyn'],
+  ['Undo', 'Ka noqo']
 ];
 
 export default somaliGis;
