@@ -2923,7 +2923,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                 </p>
                 {onCreateProject && (
                   <button type="button" className="gis-noproject-action" onClick={onCreateProject}>
-                    <Icon name="plus" size={13} /> Create a project
+                    <Icon name="plus" size={13} /> {tr('Create a project')}
                   </button>
                 )}
               </div>

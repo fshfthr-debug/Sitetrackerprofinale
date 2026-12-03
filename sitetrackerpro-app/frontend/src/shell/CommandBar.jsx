@@ -627,7 +627,7 @@ export default function CommandBar({
           </button>
         )}
         </div>
-        <div className="cmd-ribbon-actions" role="toolbar" aria-label="Contextual actions">
+        <div className="cmd-ribbon-actions" role="toolbar" aria-label={tr('Contextual actions')}>
           {ribbonActions.map(action => (
             <button
               key={action.label}

@@ -190,13 +190,12 @@ function NoProjectState({ icon = 'projects', title, detail, setCurrentScreen }) 
       <h4>{title}</h4>
       <p>{detail}</p>
       <p className="helper" style={{ marginTop: 6 }}>
-        No project is active. Choose one from the project list in the top bar — everything on this
-        screen follows it — or create a project first.
+        {tr('No project is active. Choose one from the project list in the top bar — everything on this screen follows it — or create a project first.')}
       </p>
       {setCurrentScreen && (
         <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 10, flexWrap: 'wrap' }}>
           <button className="btn btn-primary btn-sm" onClick={() => setCurrentScreen('new-project')}>
-            <Icon name="plus" size={13} /> Create a project
+            <Icon name="plus" size={13} /> {tr('Create a project')}
           </button>
           <button className="btn btn-sm" onClick={() => setCurrentScreen('projects')}>{tr('Open projects')}</button>
         </div>
@@ -2223,7 +2222,7 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
                   <h4>{tr("Your portfolio is empty")}</h4>
                   <p>{tr("Add the first project to give field, spatial and commercial records a home.")}</p>
                   <button className="btn btn-primary btn-sm" onClick={() => setCurrentScreen('new-project')}>
-                    <Icon name="plus" size={13} /> New project
+                    <Icon name="plus" size={13} /> {tr('New project')}
                   </button>
                 </div>
               ) : (

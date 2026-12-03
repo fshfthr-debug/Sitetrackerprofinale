@@ -5,52 +5,57 @@ import Icon from '../ui/Icon';
 // Primary map tools. Shortcuts are single keys, advertised in the tooltip and the sub-toolbar.
 // `group` splits the rail into the four logical blocks an engineer expects: navigate, measure,
 // earthworks, georeference. A hairline divider renders wherever the group changes.
+// Labels and hints are kept as English keys and translated while rendering: calling tr() here
+// would freeze them in whatever language was active when this module was first imported.
 export const MAP_TOOLS = [
-  { id: 'select', group: 'navigate', label: tr('Select / Inspect'), icon: 'cursor', key: 'V', hint: tr('Click a feature to inspect it') },
-  { id: 'pan', group: 'navigate', label: tr('Pan'), icon: 'pan', key: 'H', hint: tr('Drag to pan the map') },
-  { id: 'measure', group: 'measure', label: tr('Measure Distance / Area'), icon: 'ruler', key: 'M', hint: tr('Click to add points, double-click to finish') },
-  { id: 'draw', group: 'measure', label: tr('Draw Polygon / Point'), icon: 'pen', key: 'D', hint: tr('Click vertices, double-click to close the polygon') },
-  { id: 'cut-fill', group: 'earthworks', label: tr('Cut / Fill Volume'), icon: 'cutfill', key: 'C', hint: tr('Draw a polygon and compute volumes against a DEM') },
-  { id: 'clash', group: 'earthworks', label: tr('Clash Check'), icon: 'clash', key: 'K', hint: tr('Check clearance between layers or slope hazards') },
-  { id: 'georef', group: 'georeference', label: tr('Georeference'), icon: 'georef', key: 'G', hint: tr('Fit a raster or drawing to survey control') }
+  { id: 'select', group: 'navigate', label: 'Select / Inspect', icon: 'cursor', key: 'V', hint: 'Click a feature to inspect it' },
+  { id: 'pan', group: 'navigate', label: 'Pan', icon: 'pan', key: 'H', hint: 'Drag to pan the map' },
+  { id: 'measure', group: 'measure', label: 'Measure Distance / Area', icon: 'ruler', key: 'M', hint: 'Click to add points, double-click to finish' },
+  { id: 'draw', group: 'measure', label: 'Draw Polygon / Point', icon: 'pen', key: 'D', hint: 'Click vertices, double-click to close the polygon' },
+  { id: 'cut-fill', group: 'earthworks', label: 'Cut / Fill Volume', icon: 'cutfill', key: 'C', hint: 'Draw a polygon and compute volumes against a DEM' },
+  { id: 'clash', group: 'earthworks', label: 'Clash Check', icon: 'clash', key: 'K', hint: 'Check clearance between layers or slope hazards' },
+  { id: 'georef', group: 'georeference', label: 'Georeference', icon: 'georef', key: 'G', hint: 'Fit a raster or drawing to survey control' }
 ];
 
 export function ToolDock({ activeTool, onTool, collapsed = false }) {
   return (
     <div className={`tool-dock${collapsed ? ' collapsed' : ''}`} role="toolbar" aria-label={tr('Map tools')} aria-orientation="vertical">
-      {MAP_TOOLS.map((tool, index) => (
-        <React.Fragment key={tool.id}>
-          {index > 0 && MAP_TOOLS[index - 1].group !== tool.group && (
-            <span className="tool-dock-divider" role="presentation" />
-          )}
-          <button
-            type="button"
-            className={`tool-btn${activeTool === tool.id ? ' active' : ''}`}
-            aria-pressed={activeTool === tool.id}
-            onClick={() => onTool(tool.id)}
-            title={`${tool.label} (${tool.key})`}
-          >
-            <Icon name={tool.icon} size={16} />
-            <span className="tool-tip">
-              <strong>{tool.label}</strong>
-              <small>{tool.hint}</small>
-              <kbd>{tool.key}</kbd>
-            </span>
-          </button>
-        </React.Fragment>
-      ))}
+      {MAP_TOOLS.map((tool, index) => {
+        const label = tr(tool.label);
+        return (
+          <React.Fragment key={tool.id}>
+            {index > 0 && MAP_TOOLS[index - 1].group !== tool.group && (
+              <span className="tool-dock-divider" role="presentation" />
+            )}
+            <button
+              type="button"
+              className={`tool-btn${activeTool === tool.id ? ' active' : ''}`}
+              aria-pressed={activeTool === tool.id}
+              onClick={() => onTool(tool.id)}
+              title={`${label} (${tool.key})`}
+            >
+              <Icon name={tool.icon} size={16} />
+              <span className="tool-tip">
+                <strong>{label}</strong>
+                <small>{tr(tool.hint)}</small>
+                <kbd>{tool.key}</kbd>
+              </span>
+            </button>
+          </React.Fragment>
+        );
+      })}
     </div>
   );
 }
 
 const MEASURE_MODES = [
-  { id: 'distance', label: tr('Distance') },
-  { id: 'area', label: tr('Area') }
+  { id: 'distance', label: 'Distance' },
+  { id: 'area', label: 'Area' }
 ];
 
 const DRAW_MODES = [
-  { id: 'polygon', label: tr('Polygon') },
-  { id: 'point', label: tr('Point') }
+  { id: 'polygon', label: 'Polygon' },
+  { id: 'point', label: 'Point' }
 ];
 
 const UNITS = [
@@ -77,9 +82,12 @@ export function ContextToolbar({
   const isSimple = activeTool === 'select' || activeTool === 'pan' || activeTool === 'georef';
   if (isSimple) return null;
 
+  const toolLabel = tr(tool.label);
+  const toolHint = tr(tool.hint);
+
   return (
-    <div className="map-subbar" role="toolbar" aria-label={`${tool.label} options`}>
-      <span className="subbar-tool"><Icon name={tool.icon} size={13} /> {tool.label}</span>
+    <div className="map-subbar" role="toolbar" aria-label={`${toolLabel} options`}>
+      <span className="subbar-tool"><Icon name={tool.icon} size={13} /> {toolLabel}</span>
       <span className="subbar-sep" />
 
       {activeTool === 'measure' && (
@@ -91,7 +99,7 @@ export function ContextToolbar({
               className={options.measureMode === mode.id ? 'active' : ''}
               onClick={() => onChange({ measureMode: mode.id })}
             >
-              {mode.label}
+              {tr(mode.label)}
             </button>
           ))}
         </div>
@@ -106,7 +114,7 @@ export function ContextToolbar({
               className={options.drawMode === mode.id ? 'active' : ''}
               onClick={() => onChange({ drawMode: mode.id })}
             >
-              {mode.label}
+              {tr(mode.label)}
             </button>
           ))}
         </div>
@@ -120,10 +128,10 @@ export function ContextToolbar({
               checked={options.snap}
               onChange={event => onChange({ snap: event.target.checked })}
             />
-            Snap
+            {tr('Snap')}
           </label>
           <label className="subbar-field">
-            Unit
+            {tr('Unit')}
             <select value={options.units} onChange={event => onChange({ units: event.target.value })}>
               {UNITS.map(unit => <option key={unit.id} value={unit.id}>{unit.label}</option>)}
             </select>
@@ -142,7 +150,7 @@ export function ContextToolbar({
       {canFinish && onFinish && (
         <button type="button" className="subbar-action primary" onClick={onFinish}>{tr("Finish")}</button>
       )}
-      <span className="subbar-hint">{tool.hint}</span>
+      <span className="subbar-hint">{toolHint}</span>
     </div>
   );
 }
