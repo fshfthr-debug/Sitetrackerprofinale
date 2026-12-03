@@ -1,368 +1,221 @@
-# 🏗️ SiteTrackerPro v3.0 - Complete Enhanced Edition
+# SiteTrackerPro
 
-**Status:** ✅ Production Ready  
-**Version:** 3.0 Enhanced  
-**Date:** July 2026
+**Infrastructure intelligence for Ethiopian construction** — field evidence, spatial records and commercial control in one workspace, from the first control point to the last payment certificate.
 
----
-
-## 📦 What You Have
-
-This is the **complete, integrated SiteTrackerPro v3.0 Enhanced** with:
-
-✅ **3D BIM Viewer** (Three.js WebGL)  
-✅ **Cut & Fill Calculations** (Automatic earthworks)  
-✅ **Surveying Module** (GPS + elevation input)  
-✅ **80+ Ethiopian Materials** (Pre-loaded database)  
-✅ **Fraud Detection** (transparent 3-factor scoring)  
-✅ **Complete Backend** (Node.js/Express, 370+ lines)  
-✅ **Complete Frontend** (React, 1,200+ lines)  
-✅ **Complete Database** (PostgreSQL schema with 80+ materials)
+One project record carries the survey points, the map layers, the BIM model, the quantities, the progress entries and the payment decision. Nothing on a screen is invented for display: every number is read from the project record or computed on the server, and every decision is written to the audit trail.
 
 ---
 
-## 🚀 Quick Start (30 Minutes)
+## Where to start
 
-### 1. Prerequisites
+| If you want to… | Read |
+| --- | --- |
+| Learn how to use the software, screen by screen | **[docs/USER-GUIDE.md](docs/USER-GUIDE.md)** |
+| Run it on your own machine or a server | [Quick start](#quick-start) below, then [DEPLOYMENT.md](DEPLOYMENT.md) |
+| Know what each module does and when to use it | [Modules](#modules) below |
+
+---
+
+## Modules
+
+Sixteen screens, grouped the way a site team works.
+
+| Screen | What it is for |
+| --- | --- |
+| **Overview** | The state of the portfolio in one glance: active projects, recorded budget, open risk flags, field reporting, the needs-attention list and the evidence chain. |
+| **Projects** | Every project with its site status, value and next step. |
+| **New project** | Creates the record — name, location, client, budget — that everything else hangs from. |
+| **Project details** | One project's full record and its progress history. |
+| **Map & GIS** | Basemaps, layers, survey points, georeferencing, measurements, annotations, analysis, printing. |
+| **Terrain & Survey** | Control points, total-station work, DEM terrain (contours, hillshade, slope, aspect) and cut/fill. |
+| **3D BIM / IFC** | Opens IFC 2x3 / IFC4 and GLB models next to the records they describe, with levels, section, measurement and element identity. |
+| **Cost & Quantities** | Take-off, priced and unpriced rows, BOM generation, rate build-up, export. |
+| **Payment assurance** | Progress against spend, budget forecast, risk flags, and the payment gate. |
+| **Materials** | The Ethiopian standard material library (80+ records, seven categories) plus custom materials and the live regional price feed. |
+| **Machinery & fleet** | The plant catalogue with reference rates and fuel burn, plus daily logs and the anti-fraud checks on each log. |
+| **Progress & budget** | Physical progress entries over time, compared with recorded spend. |
+| **Risk & fraud** | The three-factor delivery check that decides whether an invoice may be paid. |
+| **BIM import** | Uploads and converts models (IFC, DWG, GLB), then places them on the map. |
+| **Audit trail** | Who did what, when — every upload, edit, verification and export. |
+| **Team & access** | Accounts and roles (`admin`, `analyst`, `viewer`). |
+| **Account** | Password, two-factor authentication, profile. |
+| **Site AI** | A drawer that answers questions about the current records in the language you are using. |
+
+---
+
+## What the system can do
+
+### Field capture and survey
+- Record control points with coordinates, elevation, status and history.
+- Import control points and survey points from CSV, including a browser-side import that never leaves the machine.
+- Total-station workflows: distance, area and volume measurement on the map and in the survey screen.
+- Working coordinate reference systems: WGS84, UTM zones 37N/38N, reprojection on import, and a status bar that shows the live CRS.
+
+### Mapping and spatial analysis
+- Basemaps: street, satellite/raster (MapTiler/Esri), and a bundled Addis Ababa OSM style; light and dark GIS themes.
+- Project layers and asset tree, attribute table, layer styling, labels and annotations, saved views and print layouts (including raster capture).
+- Import GeoJSON, CSV and DXF; export GeoJSON, CSV, DXF, KML and Shapefile.
+- On-map tools: select/inspect, pan, measure distance/area, draw polygon/point, cut & fill volume, clash & encroachment check, georeference.
+- **Undo** — the drawing toolbar's Undo button and Ctrl/Cmd+Z step back one vertex, so a misplaced click never costs the whole shape.
+- Georeferencing: fit a raster or a drawing to survey control by alignment pairs, with a preview and an applied-fit record.
+- Spatial analysis: buffer, clip and intersect; saved spatial queries; clash checks with clearance and slope rules.
+- OpenStreetMap explorer (Overpass preview) and place search.
+- Ethiopia coverage panel: regions and project spread across the country.
+
+### Terrain and earthworks
+- Upload a DEM (GeoTIFF) in EPSG:4326 or EPSG:32637, or load the bundled 30 m Copernicus window for Addis Ababa.
+- Contours, hillshade, slope and aspect images generated server-side, with benchmarks.
+- Cut & fill against a design surface, net balance, surplus/deficit, cell counts and elevation range; export to CSV.
+- Sketch-based volume: draw a polygon on the map, set a design elevation, compute.
+
+### BIM, CAD and the digital twin
+- Import IFC 2x3 and IFC4, GLB/glTF, and DWG (server-side conversion); 25 MB models open directly in the browser.
+- Digital twin viewer with orbit controls, levels, section plane, measurement, element selection and identity, and stage environment.
+- Quantities from the model: element take-off compared with the priced BOM.
+
+### Commercial control
+- Quantity take-off from CSV or from the model, priced or unpriced, with a BOM generated per project.
+- Rate build-up and budget forecast; budget utilisation against physical progress.
+- The Ethiopian standard material library (80+ records, seven categories) with Amharic and Afaan Oromo names; custom materials per project; live regional market prices (KoboToolbox quotes and the Conmart index) with a 14-day median benchmark.
+- Machinery catalogue with hourly/daily rates and fuel burn, daily logs, and server-side checks on every log.
+
+### Payment assurance and risk
+- Progress entries recorded over time, with history, so a variance can be read rather than remembered.
+- **Three-factor delivery check**, each factor ramping from zero at its tolerance to its full cap:
+  - unit price vs market price — 75 points (5% tolerance, full cap at 20% over)
+  - delivered vs expected quantity — 20 points (5% tolerance, full cap at 25% short or over)
+  - delivery date vs expected date — 8 points (1 week tolerance, full cap at 5 weeks)
+  - **70 points or more blocks payment.** The score, the factors and the amount invoiced above expectation are stored with the check. A high score flags an invoice for review; it is not proof of fraud.
+- Audit trail with CSV export; every upload, change, verification and export is recorded.
+
+### Accounts, security and languages
+- Email sign-in, password reset, and two-factor authentication (TOTP) with recovery.
+- Roles: `admin`, `analyst`, `viewer`; failed-login lockout and rate limiting on the server.
+- **Five interface languages** — English, አማርኛ (Amharic), Afaan Oromoo, ትግርኛ (Tigrinya) and Soomaali (Somali) — chosen in the top bar and remembered per browser. Project data (names, amounts, codes) is never translated. A phrase with no translation falls back to English rather than showing blank.
+- Site AI replies in the language you are working in.
+
+---
+
+## Languages
+
+| Code | Language | Interface | Material names |
+| --- | --- | --- | --- |
+| `en` | English | ✅ | ✅ |
+| `am` | አማርኛ | ✅ | ✅ |
+| `om` | Afaan Oromoo | ✅ | ✅ |
+| `ti` | ትግርኛ | ✅ | English fallback |
+| `so` | Soomaali | ✅ | English fallback |
+
+Coverage is checked by counting unique interface phrases against the Somali table: **1580 of 1580 phrases translated (100%)**, Tigrinya likewise complete. The materials library opens in the names of the interface language; the trilingual "English — አማ / ORO" view is one click away for teams that read rows together.
+
+---
+
+## Technology
+
+- **Frontend** — React 18 (Create React App), i18next/react-i18next, MapLibre GL, Three.js + web-ifc, proj4.
+- **Backend** — Node.js + Express, PostgreSQL, JWT + bcrypt, TOTP two-factor, rate limiting, optional S3-compatible object storage.
+- **Data** — one PostgreSQL schema (`database/schema.sql`): projects, control points, terrain surveys, GIS workspaces/layers/annotations, BIM models and components, materials, machinery, progress, payments, audit.
+- **Deployment** — Docker Compose with PostgreSQL + app + Caddy (automatic HTTPS), or Render. See [DEPLOYMENT.md](DEPLOYMENT.md).
+
+---
+
+## Quick start
+
+Prerequisites: Node.js 16+, PostgreSQL 12+.
+
 ```bash
-# Install Node.js v16+
-# Install PostgreSQL v12+
-# Clone this repository
-```
-
-### 2. Install Dependencies
-```bash
-# Backend
-cd backend
-npm install
-
-# Frontend (separate terminal)
-cd frontend
-npm install
-```
-
-### 3. Setup Database
-```bash
-# Create database
+# 1. Database
 createdb sitetrackerpro_v3_enhanced
+psql -d sitetrackerpro_v3_enhanced -f database/schema.sql
 
-# Load schema with seed data
-psql -U postgres -d sitetrackerpro_v3_enhanced -f ../database/schema.sql
-```
-
-### 4. Configure Environment
-```bash
-# Copy example .env
-cp backend/.env.example backend/.env
-
-# Edit backend/.env with your database credentials:
-# DB_USER=postgres
-# DB_PASSWORD=your_password
-# DB_HOST=localhost
-# DB_NAME=sitetrackerpro_v3_enhanced
-```
-
-### 5. Start Application
-```bash
-# Terminal 1: Backend
+# 2. Backend
 cd backend
-npm start
-# Output: 🚀 SiteTrackerPro v3.0 Enhanced Backend running on port 3000
+npm install
+cp .env.example .env          # set DB_* and a real JWT_SECRET (openssl rand -hex 32)
+npm start                     # listens on :3001 by default in development
 
-# Terminal 2: Frontend
+# 3. Frontend (second terminal)
 cd frontend
-npm start
-# Opens http://localhost:3000
+npm install
+npm start                     # http://localhost:3000, proxies /api to :3001
 ```
 
-### 6. Test It
-1. Register account
-2. Create project
-3. Go to "📍 Surveying" tab
-4. Enter control points (sample values included)
-5. Click "Calculate Cut & Fill"
-6. See 6,000 m³ cut + 24,000 m³ fill calculated!
+Register the first account, create a project, and the modules open against it.
 
----
-
-## 📂 File Structure
-
-```
-SiteTrackerPro-v3.0-Complete-Enhanced/
-├── backend/
-│   ├── backend-v3-enhanced.js   (370+ lines, fully integrated)
-│   ├── package.json             (Node dependencies)
-│   └── .env.example             (Configuration template)
-│
-├── frontend/
-│   ├── src/App.jsx (1,200+ lines, all screens)
-│   └── package.json             (React dependencies)
-│
-├── database/
-│   └── schema.sql               (Complete PostgreSQL schema)
-│       • 19 tables (14 original + 5 new)
-│       • 51 Ethiopian materials pre-loaded
-│       • Indexes, views, functions
-│       • Ready to use
-│
-├── deploy/                      (Free deployment kit — see DEPLOYMENT.md)
-│   ├── Dockerfile               (Builds frontend + serves it with the API)
-│   ├── docker-compose.yml       (PostgreSQL + app + Caddy)
-│   ├── Caddyfile                (Automatic HTTPS)
-│   ├── .env.example             (Settings template)
-│   ├── sitetrackerpro.service   (systemd unit, no Docker)
-│   └── backup.sh                (Daily database + uploads backup)
-│
-├── docs/
-│   ├── SETUP-GUIDE-v3-ENHANCED.md       (30-page setup guide)
-│   ├── SiteTrackerPro-v3.0-Realistic-Operations.docx
-│   ├── SiteTrackerPro-v3.0-Enhanced-3D-Earthworks-Ethiopian.docx
-│   └── (More documentation)
-│
-└── README.md (This file)
-```
-
----
-
-## 🎯 7 Integrated Screens
-
-1. **📊 Dashboard** - KPIs, alerts, system status
-2. **📁 Projects** - View and manage projects
-3. **➕ New Project** - Create new construction project
-4. **📍 Surveying (NEW)** - Input control points, calculate cut & fill
-5. **🎨 3D Viewer (NEW)** - View BIM models in 3D
-6. **📦 Materials (NEW)** - 80+ Ethiopian standard materials
-7. **🚨 Fraud Check** - Detect material delivery fraud
-
----
-
-## ✨ Key Features
-
-### Surveying Module
-```
-Input: GPS coordinates, elevations, building size
-Output: Excavation volume, fill volume, material requirements
-Example: 2,400 m² building → 6,000 m³ cut + 24,000 m³ fill
-```
-
-### 3D Viewer
-```
-- Real-time WebGL rendering (60 FPS)
-- Supports IFC, Revit, SketchUp, ArchiCAD
-- Rotate/pan/zoom with mouse
-- Cross-section cutting plane
-- Mobile-ready (iPad, tablets)
-```
-
-### Materials Database
-```
-- 80+ pre-loaded Ethiopian standard materials
-- 7 categories: Foundation, Structure, Masonry, MEP, Finishes, Roofing, Safety
-- Auto-calculate quantities based on building size
-- Add custom materials for local suppliers
-```
-
-### Fraud Detection
-```
-- Three weighted factors: price vs market (75 points), quantity vs expected (20), schedule (8)
-- Each factor scores from 0 inside its tolerance up to its maximum, so every point is traceable
-- Blocks payment at 70 points or more; a 20% overcharge alone is 75
-- Score, factors and the amount invoiced above expected are saved with every check
-- A high score flags an invoice for review; it is not proof of fraud
-```
-
----
-
-## 🔧 Technology Stack
-
-**Backend:**
-- Node.js + Express
-- PostgreSQL
-- JWT + bcrypt (auth)
-- Multer (file upload)
-
-**Frontend:**
-- React 18
-- Axios (HTTP)
-- Three.js (3D graphics)
-- Responsive design
-
-**Database:**
-- PostgreSQL 12+
-- 19 tables, 10+ indexes
-- 3 views, 1 function
-- 80+ seed materials
-
----
-
-## 📊 Real-World Example
-
-**5-Story Office Building (Addis Ababa):**
-```
-Size: 60m × 40m × 5 floors = 12,000 m² built area
-
-Using SiteTrackerPro:
-• Surveying: 6,000 m³ cut + 24,000 m³ fill calculated in 2 minutes
-• Materials: Foundation materials auto-listed (900 bags cement, etc.)
-• 3D View: See excavation hollow and structure placement
-• Cost: Foundation 7.5M ETB auto-calculated
-• Fraud Check: Scores price, quantity and schedule; blocks payment at 70+ points
-
-Time saved: 95% (4-6 weeks → 20 minutes)
-```
-
----
-
-## 🚀 Deployment
-
-Full free, open-source instructions — laptop, a Docker server, an Oracle Cloud or Google
-Cloud free-tier VM, or Render + Neon — are in **[DEPLOYMENT.md](DEPLOYMENT.md)**, with
-ready-to-use files in `deploy/`.
-
-The short version on any machine with Docker:
+With Docker instead:
 
 ```bash
-cp deploy/.env.example deploy/.env    # set APP_DOMAIN, DB_PASSWORD, JWT_SECRET
+cp deploy/.env.example deploy/.env    # APP_DOMAIN, DB_PASSWORD, JWT_SECRET
 cd deploy && docker compose up -d --build
-docker compose exec -T db psql -U sitetrackerpro -d sitetrackerpro_v3_enhanced \
-  < ../database/schema.sql            # first run only, loads 19 tables + 51 materials
+docker compose exec -T db psql -U sitetrackerpro -d sitetrackerpro_v3_enhanced < ../database/schema.sql
 ```
 
-That brings up PostgreSQL, the app (API + built frontend in one image, served on the same
-origin) and Caddy, which obtains a free Let's Encrypt certificate automatically. Heroku,
-Fly.io and Glitch no longer have free tiers; DEPLOYMENT.md explains the current alternatives.
+### Configuration
+
+Everything is read from the environment; `backend/.env.example` documents each value.
+
+| Group | Keys |
+| --- | --- |
+| Core | `PORT`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `JWT_SECRET` (required, 32+ chars), `CORS_ORIGIN`, `TRUST_PROXY` |
+| Sign-in protection | `LOGIN_MAX_FAILS`, `LOGIN_LOCK_MINUTES` |
+| Site AI (optional) | `ZAI_API_KEY`, `ZAI_API_BASE`, `ZAI_MODEL`, `AI_RATE_LIMIT` |
+| Object storage (optional) | `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` |
+| Live market prices (optional) | `KOBO_WEBHOOK_SECRET`, `CONMART_SCRAPE_ENABLED`, `CONMART_URL` |
+
+Without an AI key, Site AI keeps its built-in answers. Without a bucket, uploads stay on disk under `backend/uploads`.
 
 ---
 
-## 📚 Documentation
+## API surface
 
-- **DEPLOYMENT.md** - Free, open-source deployment guide (four routes, HTTPS, backups)
-- **SETUP-GUIDE-v3-ENHANCED.md** - Complete 30-page setup guide
-- **SiteTrackerPro-v3.0-Realistic-Operations.docx** - Current capabilities
-- **SiteTrackerPro-v3.0-Enhanced-3D-Earthworks-Ethiopian.docx** - Full specs
+Grouped by module; all routes are under `/api` except `/auth/*` and `/health`.
 
----
-
-## ✅ Production Checklist
-
-Before going live:
-- [ ] Change JWT_SECRET
-- [ ] Use strong database password
-- [ ] Enable HTTPS
-- [ ] Setup database backups
-- [ ] Configure rate limiting
-- [ ] Enable input validation
-- [ ] Setup error monitoring
-- [ ] Test all features
-- [ ] Load test (20+ concurrent users)
-- [ ] Security audit
+- **Auth** — `login`, `register`, `me`, `change-password`, `forgot-password`, `reset-password`, `mfa/setup|enable|disable|login`
+- **Projects** — CRUD, dashboard, analysis (`/terrain/cut-fill`, `/analysis/clash-check`)
+- **GIS** — workspaces, layers and order, annotations, datasets (import, reproject, refresh, export), survey points (import/export), CRS, transform, catalogue, place search, Overpass preview, queries, alignment/georeferencing (points, preview, fit, placement), basemap styles
+- **Terrain** — upload, baseline DEM, contours, hillshade, slope, aspect, benchmarks, cut/fill
+- **Surveying** — control points CRUD, import, history
+- **BIM / CAD** — models, GLB, components, element identity, convert (`/api/cad/convert`, `/api/cad/status`)
+- **Cost** — quantity survey, rates, materials (standard, category, search, custom), BOM and BOM generate
+- **Commercial** — progress (update, history), budget forecast, fraud detection (`/smart`), machinery (catalog, logs, verify, summary), market (prices, stats, benchmark, Kobo webhook)
+- **AI** — `POST /api/ai/chat`
+- **Admin** — users and roles, audit log and CSV export, market-price sync
 
 ---
 
-## 🎯 Next Steps
+## Documentation
 
-### Week 1: Setup & Testing
-1. Extract ZIP
-2. Follow setup guide (30 min)
-3. Test all 7 screens
-4. Create 3-4 test projects
-5. Verify database has 80+ materials
-
-### Week 2-3: First Customers
-1. Deploy to cloud (AWS/Heroku)
-2. Get first 10 customers (beta)
-3. Collect feedback
-4. Iterate on features
-
-### Month 1+: Growth
-1. Get first paid customers
-2. Generate revenue
-3. Iterate based on feedback
-4. Hire development team
-5. Plan Series A funding
+| File | Contents |
+| --- | --- |
+| [docs/USER-GUIDE.md](docs/USER-GUIDE.md) | How to use the software: every feature, where to use it, step by step |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Free deployment routes, HTTPS, backups, environment |
+| [DEPLOY.md](DEPLOY.md) | Short deployment checklist |
+| [docs/SETUP-GUIDE-v3-ENHANCED.md](docs/SETUP-GUIDE-v3-ENHANCED.md) | Long-form setup walkthrough |
+| `docs/3d-stage*-report.md`, `docs/images/` | Build reports and screenshots for the 3D, GIS, CAD and terrain work |
+| [THIRD-PARTY-NOTICES-LIBREDWG.md](THIRD-PARTY-NOTICES-LIBREDWG.md) | Licence notice for the DWG converter |
 
 ---
 
-## 📈 Expected Metrics
+## Testing
 
-**Productivity:**
-- Project creation: < 5 minutes
-- Cut & fill calculation: < 2 minutes
-- Fraud detection: < 30 seconds
-
-**Accuracy:**
-- Material calculation: > 95%
-- Fraud detection: > 90%
-- Cost estimation: ±10%
-
-**Business:**
-- Year 1 ARR: $1.2M (392 customers)
-- Year 4 ARR: $25M (6,000 customers)
-- Valuation Year 4: $250M
-
----
-
-## 💡 Pro Tips
-
-1. **Mobile Access:** Use iPad to view 3D models on construction site
-2. **Bulk Materials:** Export supplier list and batch import
-3. **API Integration:** Connect to Slack for fraud alerts
-4. **Custom Materials:** Add local supplier materials for accuracy
-5. **Batch Processing:** Calculate cut & fill for 10 projects at once
-
----
-
-## ❓ Troubleshooting
-
-**Database Connection Failed:**
 ```bash
-psql -U postgres -d sitetrackerpro_v3_enhanced
-# If this works, check .env credentials
+cd backend && npm test        # node:test suites (auth, AI, accounts, terrain, GIS…)
+cd frontend && npm run build  # production build check
 ```
 
-**Port 3000 Already in Use:**
-```bash
-lsof -ti:3000 | xargs kill -9
-# Or use PORT=3001 npm start
-```
-
-**Materials Not Showing:**
-```bash
-psql -c "SELECT COUNT(*) FROM materials_ethiopian_standards;"
-# Should show ~80
-```
-
-See SETUP-GUIDE-v3-ENHANCED.md for more troubleshooting.
+Interface coverage of the phrase tables can be counted in `frontend/src/i18n` (see [Languages](#languages)).
 
 ---
 
-## 🏆 What You Have Now
+## Recent changes
 
-✅ Complete working application  
-✅ Fully integrated 3D + earthworks  
-✅ 80+ Ethiopian materials database  
-✅ Production-grade code  
-✅ Comprehensive documentation  
-✅ Real-world examples  
-✅ Deployment guides  
-✅ Path to $250M valuation  
+- **Map drawing can be undone.** Undo button in the drawing toolbar and Ctrl/Cmd+Z, one vertex at a time.
+- **The materials library opens in the interface language.** Previously every row showed Amharic and Afaan Oromo names even in English; the trilingual view is still one click away.
+- **The map tool rail is translated at render time.** It used to freeze in whatever language was active when the app loaded.
+- **Hardcoded English removed** from the no-project panel, its "Create a project" button, the dashboard's "New project" button and the action strip's accessible name.
+- **Somali interface completed** — 162 screen keys and 1580 interface phrases, 100% coverage, joining Tigrinya.
+- Earlier stages: GIS phases 1–8 (workspaces, CRS, analysis, queries, styling/print, annotations, georeferencing), DEM terrain, DXF/DWG support, BIM element identity, RBAC and the audit trail.
 
 ---
 
-## 🚀 YOU'RE READY TO LAUNCH!
-
-Extract → Install → Deploy → Get Customers → Scale → Exit
-
-Start today. First customers in week 2-3. $250M in 4 years.
-
-**Let's build the future of construction!** 🏗️
-
----
-
-**Version:** 3.0 Enhanced  
-**Status:** Production Ready  
-**Last Updated:** July 2026  
-**Made with ❤️ for African Construction**
-
-For questions, see docs/ folder or contact support.
-
+**Licence and credits.** Application code © TIMONA Geospatial and Surveying. The DWG converter bundles libredwg — see [THIRD-PARTY-NOTICES-LIBREDWG.md](THIRD-PARTY-NOTICES-LIBREDWG.md). Basemap imagery belongs to its providers (OpenStreetMap contributors, Esri, MapTiler) and is credited on the map.
