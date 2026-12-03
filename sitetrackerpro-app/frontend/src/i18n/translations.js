@@ -6,12 +6,14 @@
 // glance. Loanwords that are genuinely standard on site (BIM, ETB, DEM, CSV) are left as they are.
 
 import ti from './ti';
+import so from './so';
 
 export const LANGUAGES = [
   { code: 'en', label: 'EN', name: 'English' },
   { code: 'am', label: 'አማ', name: 'አማርኛ' },
   { code: 'om', label: 'ORO', name: 'Afaan Oromoo' },
-  { code: 'ti', label: 'ትግ', name: 'ትግርኛ' }
+  { code: 'ti', label: 'ትግ', name: 'ትግርኛ' },
+  { code: 'so', label: 'SO', name: 'Soomaali' }
 ];
 
 export const translations = {
@@ -531,7 +533,9 @@ export const translations = {
     'materials.marketFeed': 'Odeeffannoo gabaa naannoo kallattii'
   },
 
-  ti
+  ti,
+
+  so
 };
 
 export default translations;
