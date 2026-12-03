@@ -884,9 +884,9 @@ const AUDIT_LABELS = {
 const AUDIT_GROUPS = [
   { value: '', label: 'Everything' },
   { value: 'auth.', label: 'Sign-ins' },
-  { value: 'user.', label: tr('Accounts and roles') },
+  { value: 'user.', label: 'Accounts and roles' },
   { value: 'upload.', label: 'Uploads' },
-  { value: 'delete.', label: tr('Deletions') },
+  { value: 'delete.', label: 'Deletions' },
   { value: 'audit.', label: 'Retention' }
 ];
 
@@ -939,8 +939,8 @@ function AuditScreen({ token }) {
       } catch (err) {
         if (cancelled) return;
         setError(err.response?.status === 403
-          ? 'The audit trail is limited to administrators. Everything else in SiteTrackerPro still works for your account.'
-          : (err.response?.data?.error || 'Could not load the audit trail. Check your connection and try again.'));
+          ? tr('The audit trail is limited to administrators. Everything else in SiteTrackerPro still works for your account.')
+          : (err.response?.data?.error || tr('Could not load the audit trail. Check your connection and try again.')));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -961,7 +961,7 @@ function AuditScreen({ token }) {
       setTotal(response.data.total || 0);
       setHasMore(Boolean(response.data.hasMore));
     } catch (err) {
-      setError(err.response?.data?.error || 'Could not load the next page. Please try again.');
+      setError(err.response?.data?.error || tr('Could not load the next page. Please try again.'));
     } finally {
       setLoadingMore(false);
     }
@@ -984,10 +984,10 @@ function AuditScreen({ token }) {
       });
       downloadCsv(`sitetrackerpro-audit-${todayStamp()}.csv`, response.data);
       setNotice(response.headers && response.headers['x-export-truncated'] === 'true'
-        ? 'The file holds the newest 20,000 events. Narrow the dates to download the older ones as well.'
-        : 'The audit trail has been downloaded.');
+        ? tr('The file holds the newest 20,000 events. Narrow the dates to download the older ones as well.')
+        : tr('The audit trail has been downloaded.'));
     } catch (err) {
-      setError(err.response?.data?.error || 'Could not create the download. Check your connection and try again.');
+      setError(err.response?.data?.error || tr('Could not create the download. Check your connection and try again.'));
     } finally {
       setExporting(false);
     }
@@ -1010,40 +1010,39 @@ function AuditScreen({ token }) {
     <div className="page">
       <div className="page-head">
         <div className="page-head-copy">
-          <div className="eyebrow">Workspace / accountability</div>
+          <div className="eyebrow">{tr('Workspace / accountability')}</div>
           <h1 className="page-title">{tr("Audit trail")}</h1>
           <p className="page-sub">
-            Every sign-in, upload, deletion and role change, newest first. The record is append-only:
-            nothing in the app can edit or remove an entry, and a deleted account leaves its history behind.
+            {tr('Every sign-in, upload, deletion and role change, newest first. The record is append-only: nothing in the app can edit or remove an entry, and a deleted account leaves its history behind.')}
           </p>
         </div>
         <div className="page-actions">
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setApplied({ ...applied })} disabled={loading}>
-            Refresh
+            {tr('Refresh')}
           </button>
           <button type="button" className="btn btn-primary btn-sm" onClick={exportCsv} disabled={exporting || loading}>
-            <Icon name="download" size={12} /> {exporting ? 'Preparing…' : 'Download CSV'}
+            <Icon name="download" size={12} /> {exporting ? tr('Preparing…') : tr('Download CSV')}
           </button>
         </div>
       </div>
 
       <form onSubmit={apply} style={auditStyles.filters}>
         <label style={auditStyles.field}>
-          <span style={auditStyles.label}>Kind of event</span>
+          <span style={auditStyles.label}>{tr('Kind of event')}</span>
           <select
             className="input"
             value={draft.action}
             onChange={event => setDraft({ ...draft, action: event.target.value })}
           >
-            {AUDIT_GROUPS.map(group => <option key={group.value} value={group.value}>{group.label}</option>)}
+            {AUDIT_GROUPS.map(group => <option key={group.value} value={group.value}>{tr(group.label)}</option>)}
           </select>
         </label>
         <label style={auditStyles.field}>
-          <span style={auditStyles.label}>Person</span>
+          <span style={auditStyles.label}>{tr('Person')}</span>
           <input
             className="input"
             value={draft.actor}
-            placeholder="email or name"
+            placeholder={tr('email or name')}
             onChange={event => setDraft({ ...draft, actor: event.target.value })}
           />
         </label>
@@ -1067,7 +1066,7 @@ function AuditScreen({ token }) {
         </label>
         <div style={auditStyles.buttons}>
           <button type="submit" className="btn btn-primary btn-sm" disabled={loading}>{tr("Apply")}</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={clear}>Clear</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={clear}>{tr('Clear')}</button>
         </div>
       </form>
 
@@ -1090,9 +1089,9 @@ function AuditScreen({ token }) {
             <thead>
               <tr>
                 <th>{tr('When')}</th>
-                <th>Who</th>
+                <th>{tr('Who')}</th>
                 <th>{tr("Event")}</th>
-                <th>What happened</th>
+                <th>{tr('What happened')}</th>
                 <th>{tr("Address")}</th>
               </tr>
             </thead>
@@ -1101,18 +1100,18 @@ function AuditScreen({ token }) {
                 <tr key={entry.id}>
                   <td style={auditStyles.when}>{auditWhen(entry.createdAt)}</td>
                   <td>
-                    <strong style={auditStyles.who}>{entry.actorName || entry.actorEmail || 'Unknown'}</strong>
+                    <strong style={auditStyles.who}>{entry.actorName || entry.actorEmail || tr('Unknown')}</strong>
                     {entry.actorName && entry.actorEmail && (
                       <span style={auditStyles.sub}>{entry.actorEmail}</span>
                     )}
-                    {entry.actorRole && <span style={auditStyles.role}>{entry.actorRole}</span>}
+                    {entry.actorRole && <span style={auditStyles.role}>{roleLabel(String(entry.actorRole).toLowerCase())}</span>}
                   </td>
                   <td>
                     <span style={entry.outcome && entry.outcome !== 'success' ? auditStyles.flagged : undefined}>
-                      {AUDIT_LABELS[entry.action] || entry.action}
+                      {tr(AUDIT_LABELS[entry.action] || entry.action)}
                     </span>
                     {entry.outcome && entry.outcome !== 'success' && (
-                      <span style={auditStyles.outcome}>{entry.outcome.replace(/_/g, ' ')}</span>
+                      <span style={auditStyles.outcome}>{tr(entry.outcome.replace(/_/g, ' '))}</span>
                     )}
                   </td>
                   <td style={auditStyles.summary}>{entry.summary}</td>
@@ -1127,11 +1126,14 @@ function AuditScreen({ token }) {
       {!loading && events.length > 0 && (
         <div style={auditStyles.footer}>
           <span className="helper">
-            Showing {events.length} of {total} event{total === 1 ? '' : 's'}.
+            {fillTemplate(
+              tr(total === 1 ? 'Showing {shown} of {total} event.' : 'Showing {shown} of {total} events.'),
+              { shown: events.length, total }
+            )}
           </span>
           {hasMore && (
             <button type="button" className="btn btn-ghost btn-sm" onClick={loadMore} disabled={loadingMore}>
-              {loadingMore ? 'Loading…' : 'Load older events'}
+              {loadingMore ? tr('Loading…') : tr('Load older events')}
             </button>
           )}
         </div>
@@ -1619,7 +1621,7 @@ function TwoFactorPanel({ token }) {
       const response = await axios.get(`${API_URL}/auth/mfa`, { headers });
       setStatus(response.data);
     } catch (err) {
-      setProblem(err.response?.data?.error || 'Could not read the two-factor status.');
+      setProblem(err.response?.data?.error || tr('Could not read the two-factor status.'));
     }
   };
 
@@ -1633,7 +1635,7 @@ function TwoFactorPanel({ token }) {
       const response = await axios.post(`${API_URL}/auth/mfa/setup`, {}, { headers });
       setEnrollment(response.data);
     } catch (err) {
-      setProblem(err.response?.data?.error || 'Could not start the setup. Try again.');
+      setProblem(err.response?.data?.error || tr('Could not start the setup. Try again.'));
     }
   };
 
@@ -1646,10 +1648,10 @@ function TwoFactorPanel({ token }) {
       setCodes(response.data.recoveryCodes || []);
       setEnrollment(null);
       setCode('');
-      setDone('Two-factor is on for this account.');
+      setDone(tr('Two-factor is on for this account.'));
       await load();
     } catch (err) {
-      setProblem(err.response?.data?.error || 'That code was not accepted. Wait for the next one.');
+      setProblem(err.response?.data?.error || tr('That code was not accepted. Wait for the next one.'));
     } finally {
       setBusy(false);
     }
@@ -1766,10 +1768,10 @@ function AccountScreen({ token }) {
     setSuccess('');
 
     const localProblems = [];
-    if (!currentPassword) localProblems.push('Enter your current password.');
-    if (Array.from(newPassword).length < 12) localProblems.push('Use at least 12 characters for the new password.');
-    if (newPassword !== confirmPassword) localProblems.push('The two new passwords do not match.');
-    if (newPassword && newPassword === currentPassword) localProblems.push('Choose a password that is different from your current one.');
+    if (!currentPassword) localProblems.push(tr('Enter your current password.'));
+    if (Array.from(newPassword).length < 12) localProblems.push(tr('Use at least 12 characters for the new password.'));
+    if (newPassword !== confirmPassword) localProblems.push(tr('The two new passwords do not match.'));
+    if (newPassword && newPassword === currentPassword) localProblems.push(tr('Choose a password that is different from your current one.'));
     if (localProblems.length > 0) {
       setProblems(localProblems);
       return;
@@ -1782,14 +1784,14 @@ function AccountScreen({ token }) {
         { currentPassword, newPassword },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      setSuccess(response.data?.message || 'Password updated.');
+      setSuccess(response.data?.message ? tr(response.data.message) : tr('Password updated.'));
       clearFields();
     } catch (err) {
       const data = err.response?.data;
       if (Array.isArray(data?.problems) && data.problems.length > 0) {
         setProblems(data.problems);
       } else {
-        setProblems([data?.error || 'Could not change the password. Please try again.']);
+        setProblems([data?.error || tr('Could not change the password. Please try again.')]);
       }
     } finally {
       setBusy(false);
@@ -1876,7 +1878,7 @@ function AccountScreen({ token }) {
               <div className="section-note" role="alert" style={{ marginTop: 14, color: 'var(--danger)', background: 'var(--danger-soft)', borderColor: '#ecc9c4' }}>
                 <Icon name="alert" size={13} />
                 <div>
-                  <strong>{problems.length > 1 ? 'Please fix these:' : 'Password not changed:'}</strong>
+                  <strong>{problems.length > 1 ? tr('Please fix these:') : tr('Password not changed:')}</strong>
                   <ul style={{ margin: '5px 0 0 16px', padding: 0 }}>
                     {problems.map((problem, i) => <li key={i}>{problem}</li>)}
                   </ul>
