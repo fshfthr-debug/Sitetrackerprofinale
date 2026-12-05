@@ -17,6 +17,8 @@ const totp = require('./totp');
 const mfa = require('./mfa');
 const audit = require('./audit');
 const AUDIT = audit.ACTIONS;
+const demoProject = require('./demo-project');
+const taxAuditModule = require('./tax-audit');
 const {
   CONTROL_POINT_STATUSES,
   INITIAL_CONTROL_POINT_STATUSES,
@@ -677,6 +679,17 @@ const gisWorkspaceModule = createGisWorkspaceModule({ app, pool, verifyToken, re
 // Spatial analysis is its own module: it only reads datasets and writes derived datasets.
 const createGisAnalysisModule = require('./gis-analysis');
 const gisAnalysisModule = createGisAnalysisModule({ app, pool, verifyToken, requireProjectAccess, uploadDir: UPLOAD_DIR, storage });
+
+// Programme schedule (WBS): Microsoft Project XML in, Gantt rows out.
+const scheduleModule = require('./schedule');
+scheduleModule.createScheduleModule({ app, pool, verifyToken, requireProjectAccess, upload, serverError, audit });
+
+// Payment certificates: the rated contract BOQ, and the draft certificate valuation that turns
+// measured quantities into a payable amount (retention, advance recovery, VAT, withholding).
+const paymentCertificatesModule = require('./payment-certificates');
+paymentCertificatesModule.createPaymentCertificatesModule({
+  app, pool, verifyToken, requireProjectAccess, requireAdmin, serverError, audit
+});
 
 // ==================== AUTHENTICATION ENDPOINTS ====================
 
@@ -3281,6 +3294,98 @@ app.get('/api/progress/:projectId', verifyToken, requireProjectAccess(req => req
   }
 });
 
+// ==================== DEMO PROJECT (NEFAS SILK) ====================
+// One click populates the reference project so the whole lifecycle can be demonstrated
+// without typing coordinates on stage. Admin-only, because it writes a complete project.
+app.post('/api/admin/seed-demo-project', verifyToken, requireAdmin, async (req, res) => {
+  try {
+    const result = await demoProject.seedNefasSilkDemo({
+      pool,
+      userId: req.userId,
+      actor: { id: req.userId, email: req.userEmail, name: req.userName },
+      audit
+    });
+
+    // The terrain clip is read from the stored baseline GeoTIFF, which only the terrain module
+    // knows how to slice. Rather than duplicate that reader here, the request is passed to the
+    // existing route with the caller's own token; a missing baseline is reported, never fatal.
+    let terrain = { attached: false, error: null };
+    if (typeof fetch === 'function' && req.headers.authorization) {
+      try {
+        const response = await fetch(`http://127.0.0.1:${PORT}/api/terrain/${result.project.id}/baseline`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: req.headers.authorization },
+          body: JSON.stringify({ verticalDatum: 'Project benchmark as recorded' })
+        });
+        const payload = await response.json().catch(() => ({}));
+        terrain = response.ok
+          ? { attached: true, survey: payload.survey || null }
+          : { attached: false, error: payload.error || `The terrain baseline returned HTTP ${response.status}.` };
+      } catch (err) {
+        terrain = { attached: false, error: err.message || 'The terrain baseline could not be reached.' };
+      }
+    } else {
+      terrain = { attached: false, error: 'Terrain was not requested: this runtime has no fetch() or no session token to forward.' };
+    }
+
+    res.status(201).json({ ...result, terrain });
+  } catch (err) {
+    serverError(res, req.method + ' ' + req.path, err);
+  }
+});
+
+// Real completion state for the guided tour. Every value is read from the tables the app writes.
+app.get('/api/demo-tour/:projectId', verifyToken, requireProjectAccess(req => req.params.projectId), async (req, res) => {
+  try {
+    const status = await demoProject.tourStatus({ db: pool, projectId: req.projectId });
+    if (!status) return res.status(404).json({ error: 'Project not found.' });
+    res.json(status);
+  } catch (err) {
+    serverError(res, req.method + ' ' + req.path, err);
+  }
+});
+
+// Ministry of Revenue working papers: the project's saved payment checks read back as an
+// audit pack. Derived on read, so nothing here can drift from Risk & fraud.
+app.get('/api/tax-audit/:projectId', verifyToken, requireProjectAccess(req => req.params.projectId), async (req, res) => {
+  try {
+    const pack = await taxAuditModule.buildTaxAudit({ db: pool, projectId: req.projectId });
+    if (!pack) return res.status(404).json({ error: 'Project not found.' });
+    res.json(pack);
+  } catch (err) {
+    serverError(res, req.method + ' ' + req.path, err);
+  }
+});
+
+// The same working papers as a balanced general journal, in the CSV layout Peachtree (Sage 50)
+// imports. Held invoices are excluded: a disputed cost must not reach the ledger.
+app.get('/api/tax-audit/:projectId/peachtree.csv', verifyToken, requireProjectAccess(req => req.params.projectId), async (req, res) => {
+  try {
+    const pack = await taxAuditModule.buildTaxAudit({ db: pool, projectId: req.projectId });
+    if (!pack) return res.status(404).json({ error: 'Project not found.' });
+
+    const journal = taxAuditModule.buildPeachtreeJournal(pack);
+    if (journal.invoices === 0) {
+      return res.status(409).json({
+        error: 'There is no released invoice with invoice detail to post yet. Run a payment check on Risk & fraud first.',
+        code: 'nothing_to_post'
+      });
+    }
+
+    const safeName = String(pack.project.name || 'schedule').replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase();
+    res.set('Content-Type', 'text/csv; charset=utf-8');
+    res.set('Content-Disposition', `attachment; filename="peachtree-${safeName || 'journal'}-${new Date().toISOString().slice(0, 10)}.csv"`);
+    // Lets the screen state the size of the journal without parsing the file.
+    res.set('X-Journal-Invoices', String(journal.invoices));
+    res.set('X-Journal-Lines', String(journal.lines));
+    res.set('X-Journal-Balanced', journal.balanced ? 'true' : 'false');
+    res.set('X-Journal-Total', journal.totalDebit.toFixed(2));
+    res.send(journal.csv);
+  } catch (err) {
+    serverError(res, req.method + ' ' + req.path, err);
+  }
+});
+
 // ==================== DASHBOARD ENDPOINTS ====================
 
 // Get dashboard summary
@@ -3617,6 +3722,29 @@ async function ensureSchema() {
     )
   `);
   await pool.query('CREATE INDEX IF NOT EXISTS idx_rates_project_id ON project_material_rates(project_id)');
+
+  // The programme schedule imported from Microsoft Project. One row per task, replaced as a set
+  // on every import; the WBS code is kept as text because '1.10.2' is not a number.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS project_schedule_tasks (
+      id SERIAL PRIMARY KEY,
+      project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      uid INTEGER,
+      task_id INTEGER,
+      wbs VARCHAR(40),
+      name VARCHAR(500) NOT NULL,
+      outline_level INTEGER NOT NULL DEFAULT 1,
+      is_summary BOOLEAN NOT NULL DEFAULT FALSE,
+      is_milestone BOOLEAN NOT NULL DEFAULT FALSE,
+      start_date DATE,
+      finish_date DATE,
+      duration_days NUMERIC(10,2),
+      percent_complete NUMERIC(5,2) NOT NULL DEFAULT 0,
+      predecessors VARCHAR(500),
+      imported_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_schedule_project ON project_schedule_tasks(project_id, start_date)');
 
   // Existing installations predate named control points, vertical datums and
   // lifecycle statuses. Adding the columns here keeps upgrades safe without a

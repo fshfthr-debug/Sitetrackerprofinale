@@ -8,6 +8,7 @@ import FeatureGuidePopup from '../ui/FeatureGuidePopup';
 import { answerQuestion } from '../ai/siteAi';
 import { buildHostedContext, conversationForModel, draftFromAnswer, shouldUseHostedAi } from '../ai/hosted';
 import CommandBar from './CommandBar';
+import GuidedTourDrawer from '../components/GuidedTourDrawer';
 import { getWorkspaceSettings, updateWorkspaceSettings } from './workspaceSettings';
 import { tr } from '../i18n/ui';
 
@@ -32,8 +33,12 @@ export const NAV_SECTIONS = [
     items: [
       { id: 'surveying', label: 'Field survey', icon: 'compass' },
       { id: 'quantity-survey', label: 'Quantity survey', icon: 'clipboard' },
+      { id: 'measurements', label: 'Measurements', icon: 'ruler' },
+      { id: 'certificates', label: 'Certificates', icon: 'receipt' },
+      { id: 'contract-terms', label: 'Contract terms', icon: 'settings' },
       { id: 'machinery', label: 'Machinery & fleet', icon: 'route' },
-      { id: 'project-dashboard', label: 'Progress & budget', icon: 'chart' }
+      { id: 'project-dashboard', label: 'Progress & budget', icon: 'chart' },
+      { id: 'schedule', label: 'Schedule & WBS', icon: 'clock' }
     ]
   },
   {
@@ -41,6 +46,7 @@ export const NAV_SECTIONS = [
     labelKey: 'nav.section.assurance',
     items: [
       { id: 'fraud', label: 'Risk & fraud', icon: 'shield' },
+      { id: 'tax-audit', label: 'MoR tax audit', icon: 'receipt' },
       { id: 'materials', label: 'Materials', icon: 'box' }
     ]
   },
@@ -67,9 +73,14 @@ export const SCREEN_LABEL_KEYS = {
   '3d-viewer': 'nav.twin',
   surveying: 'nav.survey',
   'quantity-survey': 'nav.qs',
+  measurements: 'nav.measurements',
+  certificates: 'nav.certificates',
+  'contract-terms': 'nav.contractTerms',
   machinery: 'nav.machinery',
   'project-dashboard': 'nav.progress',
   fraud: 'nav.fraud',
+  'tax-audit': 'nav.taxAudit',
+  schedule: 'nav.schedule',
   materials: 'nav.materials',
   'bim-import': 'nav.bim',
   team: 'nav.team',
@@ -86,9 +97,14 @@ const SCREEN_META = {
   '3d-viewer': { label: 'Digital twin', section: 'Operations', icon: 'cube' },
   surveying: { label: 'Field survey', section: 'Delivery', icon: 'compass' },
   'quantity-survey': { label: 'Quantity survey', section: 'Delivery', icon: 'clipboard' },
+  measurements: { label: 'Measurements', section: 'Delivery', icon: 'ruler' },
+  certificates: { label: 'Certificates', section: 'Delivery', icon: 'receipt' },
+  'contract-terms': { label: 'Contract terms', section: 'Delivery', icon: 'settings' },
   machinery: { label: 'Machinery & fleet', section: 'Delivery', icon: 'route' },
   'project-dashboard': { label: 'Progress & budget', section: 'Delivery', icon: 'chart' },
   fraud: { label: 'Risk & fraud', section: 'Assurance', icon: 'shield' },
+  'tax-audit': { label: 'MoR tax audit', section: 'Assurance', icon: 'receipt' },
+  schedule: { label: 'Schedule & WBS', section: 'Delivery', icon: 'clock' },
   materials: { label: 'Materials', section: 'Assurance', icon: 'box' },
   'bim-import': { label: 'BIM import', section: 'Workspace', icon: 'upload' },
   team: { label: 'Team & access', section: 'Workspace', icon: 'team' },
@@ -532,10 +548,14 @@ export default function AppShell({
   projects,
   activeProject,
   onSelectProject,
-  onLogout
+  onLogout,
+  onDemoSeeded
 }) {
   const [commandOpen, setCommandOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourPercent, setTourPercent] = useState(null);
+  const [tourRefresh, setTourRefresh] = useState(0);
   const [guideTrigger, setGuideTrigger] = useState(0);
   const { t } = useTranslation();
   const [theme, setTheme] = useState(() => getWorkspaceSettings().gisTheme);
@@ -584,6 +604,23 @@ export default function AppShell({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // The header shows how far the active project has come, so the guide does not have to be opened
+  // to read it. Completion is read from the same endpoint the drawer uses — the records behind the
+  // project, never a local counter — and refreshed when the project or the screen changes.
+  useEffect(() => {
+    if (!token || !activeProject?.id) {
+      setTourPercent(null);
+      return undefined;
+    }
+    let cancelled = false;
+    axios.get(`${API_URL}/api/demo-tour/${activeProject.id}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+      .then(response => { if (!cancelled) setTourPercent(Number(response.data?.percent) || 0); })
+      .catch(() => { if (!cancelled) setTourPercent(null); });
+    return () => { cancelled = true; };
+  }, [token, activeProject?.id, currentScreen, projects.length, tourRefresh]);
+
   const locked = commandOpen || aiOpen;
   useEffect(() => {
     if (!locked) return undefined;
@@ -630,12 +667,23 @@ export default function AppShell({
         onOpenCommand={() => setCommandOpen(true)}
         onOpenAI={() => setAiOpen(true)}
         onOpenGuide={() => setGuideTrigger(value => value + 1)}
+        onOpenTour={() => setTourOpen(true)}
+        tourPercent={tourPercent}
         theme={theme}
         onToggleTheme={toggleTheme}
         activeTab={activeTab}
       />
 
       <main className={`app-main${currentScreen === 'gis' ? ' app-main--gis' : ''}`}>{children}</main>
+
+      <GuidedTourDrawer
+        open={tourOpen}
+        onClose={() => { setTourOpen(false); setTourRefresh(value => value + 1); }}
+        token={token}
+        activeProject={activeProject}
+        onNavigate={navigate}
+        onDemoSeeded={onDemoSeeded}
+      />
 
       <nav className="mobile-bottom" aria-label={tr('Field navigation')}>
         {[
