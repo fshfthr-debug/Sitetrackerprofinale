@@ -29,8 +29,9 @@ CREATE TABLE IF NOT EXISTS project_contract_terms (
   -- NULL means no cap. When set, retention stops once this much has been held across the project.
   retention_cap_amount      DECIMAL(18,2),
   advance_amount            DECIMAL(18,2) NOT NULL DEFAULT 0,
-  -- Percentage of each certificate's gross value recovered against the advance; 0 when the
-  -- contract recovers fixed instalments instead (those go in other_deductions).
+  -- Percentage of each certificate's gross value recovered against the advance. A contract that
+  -- recovers fixed monthly instalments instead cannot be represented yet: the certificate has
+  -- other_deductions, but no route sets it, so such a contract needs SQL.
   advance_recovery_percent  DECIMAL(6,3)  NOT NULL DEFAULT 0,
   vat_percent               DECIMAL(6,3)  NOT NULL DEFAULT 15,
   -- VAT is charged on the value of the supply, so retention and advance recovery (payment timing)
@@ -175,14 +176,18 @@ CREATE TABLE IF NOT EXISTS boq_measurements (
 );
 CREATE INDEX IF NOT EXISTS boq_measurements_item_idx
   ON boq_measurements (boq_item_id, period_end);
--- One claim per line per period end. Two measurements for the same line may share a period, but
--- only one of them can be on a certificate.
+-- This index is wrong and was dropped by 2026-12-05-measurement-claim-index.sql: two measurements
+-- of one line in one period are normal, and a draft claims every unclaimed measurement in its
+-- period, so the index made recalculation fail with a duplicate key. The claim is still safe
+-- without it - a row has one certificate_id and certificates may not overlap periods. It stays in
+-- this file because a database that already ran it needs the later migration to drop it.
 CREATE UNIQUE INDEX IF NOT EXISTS boq_measurements_claimed_idx
   ON boq_measurements (boq_item_id, period_end) WHERE certificate_id IS NOT NULL;
 
 -- ---------- 7. Receipts -------------------------------------------------------
--- Partial payment is the normal case, so a certificate is `paid` when the sum of its receipts
--- reaches net_payable, not when one receipt matches it.
+-- A certificate becomes `paid` when the pay step writes one receipt for the whole net_payable,
+-- dated today. The table can hold several receipts (partial payment is the normal case on site),
+-- but nothing in the app records an instalment yet: that needs a payments route.
 CREATE TABLE IF NOT EXISTS certificate_payments (
   id             SERIAL PRIMARY KEY,
   certificate_id INTEGER NOT NULL REFERENCES payment_certificates(id) ON DELETE CASCADE,

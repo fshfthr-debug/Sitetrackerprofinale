@@ -18,7 +18,7 @@ One project record carries the survey points, the map layers, the BIM model, the
 
 ## Modules
 
-Sixteen screens, grouped the way a site team works.
+Nineteen screens and their workspaces, grouped the way a site team works. (Payment assurance and Progress & budget are workspace views inside the same frame; Site AI is the drawer available on every screen.)
 
 | Screen | What it is for |
 | --- | --- |
@@ -30,6 +30,9 @@ Sixteen screens, grouped the way a site team works.
 | **Terrain & Survey** | Control points, total-station work, DEM terrain (contours, hillshade, slope, aspect) and cut/fill. |
 | **3D BIM / IFC** | Opens IFC 2x3 / IFC4 and GLB models next to the records they describe, with levels, section, measurement and element identity. |
 | **Cost & Quantities** | Take-off, priced and unpriced rows, BOM generation, rate build-up, export. |
+| **Measurements** | Period quantities per BOQ line, the unclaimed balance the next certificate will value, and corrections entered as negative rows. |
+| **Certificates** | The interim payment certificate: valuation at contract rates, retention, advance recovery, VAT and withholding, and the draft-to-paid workflow. |
+| **Contract terms** | The money rules a project's certificates are calculated with: retention and its cap, the advance, VAT and withholding. |
 | **Payment assurance** | Progress against spend, budget forecast, risk flags, and the payment gate. |
 | **Materials** | The Ethiopian standard material library (80+ records, seven categories) plus custom materials and the live regional price feed. |
 | **Machinery & fleet** | The plant catalogue with reference rates and fuel burn, plus daily logs and the anti-fraud checks on each log. |
@@ -78,6 +81,9 @@ Sixteen screens, grouped the way a site team works.
 - Rate build-up and budget forecast; budget utilisation against physical progress.
 - The Ethiopian standard material library (80+ records, seven categories) with Amharic and Afaan Oromo names; custom materials per project; live regional market prices (KoboToolbox quotes and the Conmart index) with a 14-day median benchmark.
 - Machinery catalogue with hourly/daily rates and fuel burn, daily logs, and server-side checks on every log.
+- Rated contract BOQ: item number, unit, contract quantity and rate, imported from CSV, with certified-to-date per line. A line stays editable until it appears on a certificate.
+- Contract terms per project — retention and its cap, the advance and the percentage recovered, VAT (on gross or on gross less retention), withholding and other deductions — frozen onto each certificate when it is drafted, so a later change cannot rewrite a signed one.
+- Payment certificates: the period's measurements valued at contract rates, then retention, advance recovery, VAT and withholding. The workflow is draft → submitted → approved → paid, with rejected as the way out of submitted (rejecting returns the measurements to the register). Approval runs a reconciliation check, and every step writes an audit entry.
 
 ### Payment assurance and risk
 - Progress entries recorded over time, with history, so a variance can be read rather than remembered.
@@ -178,6 +184,7 @@ Grouped by module; all routes are under `/api` except `/auth/*` and `/health`.
 - **BIM / CAD** — models, GLB, components, element identity, convert (`/api/cad/convert`, `/api/cad/status`)
 - **Cost** — quantity survey, rates, materials (standard, category, search, custom), BOM and BOM generate
 - **Commercial** — progress (update, history), budget forecast, fraud detection (`/smart`), machinery (catalog, logs, verify, summary), market (prices, stats, benchmark, Kobo webhook)
+- **Payment certificates** — contract terms (read, save), BOQ (read, items, import, edit, delete), measurements (register, record), certificates (list, draft, read, recalculate, submit, approve, reject, pay)
 - **AI** — `POST /api/ai/chat`
 - **Admin** — users and roles, audit log and CSV export, market-price sync
 
@@ -209,6 +216,7 @@ Interface coverage of the phrase tables can be counted in `frontend/src/i18n` (s
 
 ## Recent changes
 
+- **Payment certificates are in the app.** Measure the work for a period, draft an interim certificate valued at contract rates, then submit, approve and record payment — with contract terms, retention and its cap, advance recovery, VAT and withholding set per project.
 - **Map drawing can be undone.** Undo button in the drawing toolbar and Ctrl/Cmd+Z, one vertex at a time.
 - **The materials library opens in the interface language.** Previously every row showed Amharic and Afaan Oromo names even in English; the trilingual view is still one click away.
 - **The map tool rail is translated at render time.** It used to freeze in whatever language was active when the app loaded.

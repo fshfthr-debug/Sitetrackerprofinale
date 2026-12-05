@@ -697,8 +697,16 @@ $$ LANGUAGE plpgsql;
 -- ==================== PAYMENT CERTIFICATES ====================
 -- Contract terms, variations, the rated contract BOQ, period measurements, certificates and their
 -- line snapshots, and receipts. Copied from database/migrations/2026-12-04-payment-certificates.sql
--- so a fresh install has them: keep the two in step. On an existing database run that migration
--- instead (psql "$DATABASE_URL" -1 -f ...), which is idempotent.
+-- so a fresh install has them: keep the two in step. On an existing database run the migrations
+-- instead, in filename order (each is idempotent and runs in one transaction):
+--
+--   psql "$DATABASE_URL" -1 -f database/migrations/2026-12-04-payment-certificates.sql
+--   psql "$DATABASE_URL" -1 -f database/migrations/2026-12-05-certificate-rejected-reason.sql
+--   psql "$DATABASE_URL" -1 -f database/migrations/2026-12-05-measurement-claim-index.sql
+--
+-- The last two add payment_certificates.rejected_reason (rejecting fails without it) and drop the
+-- measurement-claim index that made certificate recalculation fail. A database that has run only
+-- the first file is missing both.
 
 CREATE TABLE IF NOT EXISTS project_contract_terms (
   id                        SERIAL PRIMARY KEY,

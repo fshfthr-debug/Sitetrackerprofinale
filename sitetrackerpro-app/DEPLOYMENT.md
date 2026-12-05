@@ -624,9 +624,22 @@ docker compose up -d --build      # rebuilds and restarts; downtime ~10–30 sec
 docker compose ps                 # confirm api is healthy again
 ```
 
-Database changes: this version ships a single `database/schema.sql` and has no migration
-tool. Never re-run it against a live database (it duplicates the 51 seed materials). Apply
-schema changes by hand as SQL, taking a backup first.
+Database changes: a fresh database gets everything from `database/schema.sql`. An existing one is
+brought up to date by the numbered files in `database/migrations/`, applied **in filename order**,
+each in its own transaction:
+
+```bash
+psql "$DATABASE_URL" -1 -f database/migrations/2026-12-04-payment-certificates.sql
+psql "$DATABASE_URL" -1 -f database/migrations/2026-12-05-certificate-rejected-reason.sql
+psql "$DATABASE_URL" -1 -f database/migrations/2026-12-05-measurement-claim-index.sql
+```
+
+The first adds the payment-certificate tables; the second adds `payment_certificates.rejected_reason`
+(without it, rejecting a certificate fails); the third drops a measurement index that broke
+certificate recalculation. A database that has run only the first is not up to date.
+
+Never re-run `database/schema.sql` against a live database (it duplicates the 51 seed materials).
+There is still no migration tool: each file is applied by hand, after a backup.
 
 Rolling back: keep the previous version's folder, or tag images
 (`docker build -t sitetrackerpro:2026-11-16 -f deploy/Dockerfile .`) and change the `api`
