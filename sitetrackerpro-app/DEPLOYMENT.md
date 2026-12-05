@@ -501,8 +501,15 @@ psql "postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require" -f database/schema
 ### 6.3 Create the Render service
 
 1. <https://render.com> → **New → Web Service** → connect the GitHub repo.
-2. Runtime: **Docker**. Dockerfile path: `deploy/Dockerfile`. (Build context stays the repo
-   root, which is what the Dockerfile expects.)
+2. Runtime: **Docker**. Set the Dockerfile path to match whichever folder is the repository root,
+   because the path is read from there:
+   - repository root is the folder holding `render.yaml` (this repository): **`./Dockerfile`**,
+     build context `.`;
+   - repository root is the `sitetrackerpro-app` folder (the layout §6.1 assumes):
+     **`deploy/Dockerfile`**, build context `.`.
+
+   A path that is one folder off fails the build straight away with
+   `open .../Dockerfile: no such file or directory`.
 3. Instance type: **Free**.
 4. Environment variables:
 
