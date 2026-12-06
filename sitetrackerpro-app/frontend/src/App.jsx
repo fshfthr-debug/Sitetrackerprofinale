@@ -23,6 +23,7 @@ import ScheduleScreen from './components/ScheduleScreen';
 import MeasurementScreen from './components/MeasurementScreen';
 import CertificatesScreen from './components/CertificatesScreen';
 import ContractTermsScreen from './components/ContractTermsScreen';
+import FieldEvidenceDrawer from './components/FieldEvidenceDrawer';
 
 const BimViewer = React.lazy(() => import('./BimViewer'));
 
@@ -45,6 +46,8 @@ const ratesMissing = (lines) => (lines || []).some(line => !line.priced);
 // ===================== MAIN APPLICATION COMPONENT =====================
 export default function SiteTrackerPro() {
   const [currentScreen, setCurrentScreen] = useState('dashboard');
+  // Field evidence is global rather than a screen: on site it is opened over whatever is shown.
+  const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [token, setToken] = useState(localStorage.getItem('token'));
   const [projects, setProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useState(null);
@@ -193,6 +196,22 @@ export default function SiteTrackerPro() {
       {currentScreen === 'team' && <TeamScreen token={token} />}
       {currentScreen === 'audit' && <AuditScreen token={token} />}
       {currentScreen === 'account' && <AccountScreen token={token} />}
+
+      {activeProject && (
+        <>
+          <button type="button" className="evidence-launcher" onClick={() => setEvidenceOpen(true)}>
+            <Icon name="camera" size={15} />
+            <span>Field evidence</span>
+          </button>
+          <FieldEvidenceDrawer
+            token={token}
+            projectId={activeProject.id}
+            projectName={activeProject.name}
+            open={evidenceOpen}
+            onClose={() => setEvidenceOpen(false)}
+          />
+        </>
+      )}
     </AppShell>
   );
 }

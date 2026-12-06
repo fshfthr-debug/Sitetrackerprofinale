@@ -1,0 +1,274 @@
+/* Field Evidence drawer — mobile first, because it is used on site at 390px. */
+
+.evidence-body {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.evidence-capture {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.evidence-picker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 148px;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: 13px;
+  background: var(--surface-2);
+  border: 1px dashed var(--line-strong);
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.evidence-picker input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.evidence-picker-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px;
+  text-align: center;
+}
+
+.evidence-preview {
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+}
+
+.evidence-file-meta,
+.evidence-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink-3);
+  font-size: var(--text-micro);
+}
+
+.evidence-field { display: flex; flex-direction: column; gap: 6px; }
+
+.evidence-label {
+  color: var(--ink-2);
+  font-size: var(--text-micro);
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.evidence-field input,
+.evidence-field select {
+  width: 100%;
+  padding: 10px 12px;
+  color: var(--ink);
+  font-size: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.evidence-entity-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.evidence-chip {
+  padding: 7px 11px;
+  color: var(--ink-2);
+  font-size: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.evidence-chip.is-active {
+  color: var(--copper-bright);
+  background: rgba(0, 99, 163, 0.12);
+  border-color: var(--copper-bright);
+}
+
+.evidence-hint {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--text-micro);
+}
+
+.evidence-geo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 11px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.evidence-error,
+.evidence-notice {
+  margin: 0;
+  padding: 9px 11px;
+  font-size: 12px;
+  border-radius: 10px;
+}
+
+.evidence-error { color: #ffd9d2; background: rgba(190, 60, 40, 0.22); }
+.evidence-notice { color: #d6f5e3; background: rgba(28, 120, 80, 0.24); }
+
+.evidence-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+}
+
+.evidence-gallery-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.evidence-gallery-head h4 { margin: 0; font-size: 13px; }
+
+.evidence-empty {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.evidence-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 10px;
+}
+
+.evidence-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.evidence-thumb-img,
+.evidence-thumb-fallback {
+  width: 100%;
+  height: 104px;
+}
+
+.evidence-thumb-img { object-fit: cover; display: block; }
+
+.evidence-thumb-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-3);
+  background: var(--surface);
+}
+
+.evidence-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px 10px;
+}
+
+.evidence-card-title {
+  /* Two lines at 390px: a 150px card shows about eighteen characters on one, which cut
+     "Waybill 4471 scanned at the gate" down to "Waybill 4471 scann…". */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.evidence-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.evidence-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  color: var(--ink-3);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.evidence-badge-gps { color: var(--copper-bright); border-color: rgba(0, 99, 163, 0.35); }
+.evidence-badge-ok { color: #7ee0b0; border-color: rgba(28, 120, 80, 0.45); }
+
+.evidence-card-time { color: var(--ink-3); font-size: 10px; }
+
+/* Cards in a row can carry one or two title lines; keep Open/size on the same baseline. */
+.evidence-card-actions { margin-top: auto; }
+
+@media (max-width: 640px) {
+  /* The shared .drawer sizes itself with 100vw, which includes the scrollbar: at 390px it
+     started at x = -7 and lost its left border. Anchor both edges instead. */
+  .evidence-drawer { left: 8px; width: auto; }
+}
+
+@media (max-width: 420px) {
+  .evidence-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .evidence-picker { min-height: 132px; }
+  .evidence-thumb-img, .evidence-thumb-fallback { height: 92px; }
+}
+
+/* The one entry point: a thumb-sized button above the AI launcher, never over the map controls. */
+.evidence-launcher {
+  position: fixed;
+  right: 16px;
+  bottom: 84px;
+  z-index: 440;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 14px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  box-shadow: var(--shadow-lg);
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  /* On a phone the label is hidden, so the icon alone has to be a full 44px target. */
+  .evidence-launcher {
+    right: 12px;
+    bottom: 76px;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 10px 12px;
+  }
+  .evidence-launcher span { display: none; }
+}

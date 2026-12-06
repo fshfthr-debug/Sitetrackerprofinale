@@ -87,14 +87,28 @@ function tierRank(tier) {
 }
 
 /** Does `tier` include `featureKey`? An unknown feature or tier grants nothing. */
-function tierAllows(tier, featureKey) {
-  const needed = FEATURES[featureKey];
+function tierAllows(tier, featureKey, table = FEATURES) {
+  const needed = table[featureKey];
   if (!needed) return false;
   return tierRank(tier) >= tierRank(needed);
 }
 
 function seatsForTier(tier) {
   return Object.prototype.hasOwnProperty.call(TIER_SEATS, tier) ? TIER_SEATS[tier] : 0;
+}
+
+//
+// A deployment can lower one feature for every company without editing code: the Field Evidence
+// module is premium by default, and FIELD_EVIDENCE_MIN_TIER=pro opens it to the SME plan on a
+// server whose owners have decided they want it there. Only a real tier name is accepted, so a
+// typo cannot accidentally unlock anything.
+function featureTable(env = process.env) {
+  const table = { ...FEATURES };
+  const override = String((env && env.FIELD_EVIDENCE_MIN_TIER) || '').trim().toLowerCase();
+  if (override && Object.prototype.hasOwnProperty.call(TIER_RANK, override)) {
+    table.field_evidence = override;
+  }
+  return table;
 }
 
 // ==================== ERRORS ====================
@@ -113,7 +127,8 @@ function forbidden(res, message, code, extra) {
 // ==================== FACTORY ====================
 
 function createAuthorization(options) {
-  const { pool, jwt, secret, features = FEATURES } = options || {};
+  const { pool, jwt, secret, env = process.env } = options || {};
+  const features = options && options.features ? options.features : featureTable(env);
   if (!pool) throw new Error('authorization: a pg pool is required');
   if (!jwt || !secret) throw new Error('authorization: a jwt implementation and secret are required');
 
@@ -424,7 +439,7 @@ function createAuthorization(options) {
       if (!company) {
         return forbidden(res, 'This action needs a company plan.', 'no_company');
       }
-      if (!tierAllows(company.tier, featureKey)) {
+      if (!tierAllows(company.tier, featureKey, features)) {
         return res.status(403).json({
           error: 'Your ' + company.tier + ' plan does not include ' + featureKey.replace(/_/g, ' ') + '.',
           code: 'tier_feature_locked',

@@ -49,6 +49,8 @@ const ACTIONS = {
   DELETE_GIS_DATASET: 'delete.gis_dataset',
   DELETE_GIS_QUERY: 'delete.gis_query',
   DELETE_ALIGNMENT_POINT: 'delete.alignment_point',
+  EVIDENCE_UPLOADED: 'evidence.uploaded',
+  EVIDENCE_LINKED: 'evidence.linked',
   MACHINERY_LOG: 'machinery.log',
   MACHINERY_VERIFY: 'machinery.verify',
   DELETE_MACHINERY_LOG: 'delete.machinery_log',
@@ -63,6 +65,8 @@ const ACTIONS = {
 // The same wording the screen uses, kept server-side so the CSV reads like the app instead of
 // like a code book ('auth.login' means nothing to the client receiving the file).
 const ACTION_LABELS = {
+  'evidence.uploaded': 'Evidence uploaded',
+  'evidence.linked': 'Site record saved',
   'auth.login': 'Signed in',
   'auth.login_failed': 'Failed sign-in',
   'auth.mfa_login': 'Signed in with authenticator',
@@ -263,9 +267,17 @@ function asDate(value) {
  * Builds the WHERE clause for a list request. `action` may be exact ('delete.project') or a
  * whole family ending in a dot ('upload.'), which is what the screen's group filter sends.
  */
-function buildFilter({ action, actor, projectId, from, to }) {
+function buildFilter({ action, actor, projectId, from, to, companyId }) {
   const conditions = [];
   const params = [];
+
+  // Tenant first, and unconditionally when the caller names one: an audit screen that forgot
+  // this filter would show another company's history.
+  const tenant = Number.parseInt(companyId, 10);
+  if (Number.isInteger(tenant) && tenant > 0) {
+    params.push(tenant);
+    conditions.push(`company_id = $${params.length}`);
+  }
 
   if (action) {
     const value = String(action).trim();
