@@ -759,6 +759,13 @@ paymentCertificatesModule.createPaymentCertificatesModule({
   app, pool, verifyToken, requireProjectAccess, requireAdmin, serverError, audit
 });
 
+// 4D digital twin: the project's storeys, the footprint drawn on the map, and the floor-by-floor
+// roll-up of quantities, money and evidence that the twin screen draws and inspects.
+const twinProgressModule = require('./twin-progress');
+twinProgressModule.createTwinProgressModule({
+  app, pool, verifyToken, requireProjectAccess, requireAdmin, serverError, audit
+});
+
 // ==================== AUTHENTICATION ENDPOINTS ====================
 
 // Register
