@@ -5,9 +5,12 @@ Awash Tatariwoch 2026 pitch build
 NOTE — THIS HANDOVER IS NOW OUT OF DATE IN TWO PLACES
   Payment certificates have shipped since it was written (contract terms, the rated
   contract BOQ, measurements and the draft-to-paid workflow). So:
-    - the backend suite is 277 tests, not the 257 quoted below;
+    - the backend suite is 295 tests, not the 257 quoted below (283 pass; the other
+      12 are the payment-certificate tests, which skip unless TEST_DATABASE_URL or
+      DATABASE_URL names a database);
     - an existing database now does need SQL run by hand for those tables -
-      database/migrations/, three files, in filename order. A fresh database still
+      database/migrations/, four files in filename order, the last being
+      2026-12-06-backfill-member-company.sql. A fresh database still
       gets everything from database/schema.sql. See DEPLOYMENT.md section 10.
   Everything else here describes the schedule and Peachtree work as it was built.
 
