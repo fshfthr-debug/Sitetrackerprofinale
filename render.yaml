@@ -95,6 +95,16 @@ services:
       - key: AI_RATE_LIMIT
         value: "30"
 
+      # ---------- live market prices (KoboToolbox supplier quotes) ----------
+      # Shared secret for POST /api/kobo-price-webhook, compared against the x-kobo-secret
+      # header. `sync: false` keeps the value out of this repository and in the dashboard:
+      # paste it under Environment -> KOBO_WEBHOOK_SECRET. Declaring the key here is what
+      # stops a blueprint sync from dropping it, exactly like the storage keys above.
+      # Without a value the webhook answers 503 kobo_not_configured rather than accepting
+      # anonymous prices into a benchmark that decides payments.
+      - key: KOBO_WEBHOOK_SECRET
+        sync: false
+
     # DISK — needed for "starter" and above, NOT allowed on the free plan.
     # To move to Starter: change `plan:` above to "starter" and uncomment these
     # four lines, then commit. Existing uploads start surviving deploys again.

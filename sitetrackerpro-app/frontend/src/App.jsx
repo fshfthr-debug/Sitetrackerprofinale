@@ -18,6 +18,12 @@ import moduleCostPhoto from './assets/module-cost.jpg';
 import moduleAssurancePhoto from './assets/module-assurance.jpg';
 import { tr } from './i18n/ui';
 import BaselineTerrainButton from './terrain/BaselineTerrainButton';
+import TaxAuditScreen from './components/TaxAuditScreen';
+import ScheduleScreen from './components/ScheduleScreen';
+import MeasurementScreen from './components/MeasurementScreen';
+import CertificatesScreen from './components/CertificatesScreen';
+import ContractTermsScreen from './components/ContractTermsScreen';
+import FieldEvidenceDrawer from './components/FieldEvidenceDrawer';
 
 const BimViewer = React.lazy(() => import('./BimViewer'));
 
@@ -40,6 +46,8 @@ const ratesMissing = (lines) => (lines || []).some(line => !line.priced);
 // ===================== MAIN APPLICATION COMPONENT =====================
 export default function SiteTrackerPro() {
   const [currentScreen, setCurrentScreen] = useState('dashboard');
+  // Field evidence is global rather than a screen: on site it is opened over whatever is shown.
+  const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [token, setToken] = useState(localStorage.getItem('token'));
   const [projects, setProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useState(null);
@@ -132,6 +140,13 @@ export default function SiteTrackerPro() {
       activeProject={activeProject}
       onSelectProject={setSelectedProject}
       onLogout={() => { localStorage.removeItem('token'); setToken(null); }}
+      onDemoSeeded={(project) => {
+        // The reference project arrives after the page loaded, so adopt it straight away: make it
+        // the active project and refresh the top-bar list without a reload.
+        setSelectedProject(project);
+        fetchProjects();
+        setCurrentScreen('project-details');
+      }}
     >
       {currentScreen === 'dashboard' && (
         <DashboardScreen
@@ -173,9 +188,30 @@ export default function SiteTrackerPro() {
       {currentScreen === 'materials' && <MaterialsDatabaseScreen token={token} projects={projects} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'machinery' && <MachineryFleetScreen token={token} projects={projects} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'fraud' && <FraudDetectionScreen token={token} projects={projects} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
+      {currentScreen === 'tax-audit' && <TaxAuditScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
+      {currentScreen === 'schedule' && <ScheduleScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
+      {currentScreen === 'measurements' && <MeasurementScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
+      {currentScreen === 'certificates' && <CertificatesScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
+      {currentScreen === 'contract-terms' && <ContractTermsScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'team' && <TeamScreen token={token} />}
       {currentScreen === 'audit' && <AuditScreen token={token} />}
       {currentScreen === 'account' && <AccountScreen token={token} />}
+
+      {activeProject && (
+        <>
+          <button type="button" className="evidence-launcher" onClick={() => setEvidenceOpen(true)}>
+            <Icon name="camera" size={15} />
+            <span>Field evidence</span>
+          </button>
+          <FieldEvidenceDrawer
+            token={token}
+            projectId={activeProject.id}
+            projectName={activeProject.name}
+            open={evidenceOpen}
+            onClose={() => setEvidenceOpen(false)}
+          />
+        </>
+      )}
     </AppShell>
   );
 }
@@ -872,6 +908,7 @@ const AUDIT_LABELS = {
   'upload.gis_dataset': 'GIS dataset upload',
   'upload.survey_points': 'Survey points upload',
   'upload.control_points': 'Control points upload',
+  'upload.schedule': 'Programme schedule imported',
   'delete.project': 'Project deleted',
   'delete.bim_components': 'Take-off rows deleted',
   'delete.gis_dataset': 'GIS dataset deleted',

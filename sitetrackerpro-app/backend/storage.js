@@ -57,13 +57,16 @@ function normaliseS3Config(env = process.env) {
   const bucket = text(env.S3_BUCKET);
   const region = text(env.S3_REGION) || DEFAULT_REGION;
   const endpoint = text(env.S3_ENDPOINT) || '';
-  const accessKeyId = text(env.S3_ACCESS_KEY_ID);
-  const secretAccessKey = text(env.S3_SECRET_ACCESS_KEY);
+  // S3_ACCESS_KEY_ID/S3_SECRET_ACCESS_KEY are the historical names; the shorter S3_ACCESS_KEY/
+  // S3_SECRET_KEY are what the MinIO runbook and most S3-compatible providers document, so both
+  // are accepted and the long form wins when a deployment sets it.
+  const accessKeyId = text(env.S3_ACCESS_KEY_ID) || text(env.S3_ACCESS_KEY);
+  const secretAccessKey = text(env.S3_SECRET_ACCESS_KEY) || text(env.S3_SECRET_KEY);
   const prefix = normalisePrefix(env.S3_PREFIX);
 
   const problems = [];
-  if (bucket && !accessKeyId) problems.push('S3_ACCESS_KEY_ID is not set.');
-  if (bucket && !secretAccessKey) problems.push('S3_SECRET_ACCESS_KEY is not set.');
+  if (bucket && !accessKeyId) problems.push('S3_ACCESS_KEY_ID (or S3_ACCESS_KEY) is not set.');
+  if (bucket && !secretAccessKey) problems.push('S3_SECRET_ACCESS_KEY (or S3_SECRET_KEY) is not set.');
 
   return {
     bucket,
@@ -165,7 +168,9 @@ function createLocalStorage({ rootDir, prefix = '' } = {}) {
       return key;
     },
 
-    async writeBuffer(buffer, key) {
+    // The options argument keeps the same signature as the S3 version (content type, metadata);
+    // the local volume stores the bytes and their hash lives in the database row.
+    async writeBuffer(buffer, key, _options = {}) {
       const destination = absolute(key);
       await fs.promises.mkdir(path.dirname(destination), { recursive: true });
       await fs.promises.writeFile(destination, buffer);
@@ -296,6 +301,7 @@ function loadS3Sdk() {
       DeleteObjectCommand: core.DeleteObjectCommand,
       DeleteObjectsCommand: core.DeleteObjectsCommand,
       ListObjectsV2Command: core.ListObjectsV2Command,
+      HeadBucketCommand: core.HeadBucketCommand,
       getSignedUrl: presigner.getSignedUrl
     };
   } catch (err) {
@@ -384,13 +390,14 @@ function createS3Storage({ config, sdk, client } = {}) {
       return key;
     },
 
-    async writeBuffer(buffer, key, { contentType } = {}) {
+    async writeBuffer(buffer, key, { contentType, metadata } = {}) {
       await send(new aws.PutObjectCommand({
         Bucket: config.bucket,
         Key: key,
         Body: buffer,
         ContentLength: buffer.length,
-        ...(contentType ? { ContentType: contentType } : {})
+        ...(contentType ? { ContentType: contentType } : {}),
+        ...(metadata && Object.keys(metadata).length > 0 ? { Metadata: metadata } : {})
       }));
       return key;
     },
@@ -419,6 +426,16 @@ function createS3Storage({ config, sdk, client } = {}) {
     async checkAccess({ timeoutMs = 5000 } = {}) {
       const startedAt = Date.now();
       await sendWithin(new aws.ListObjectsV2Command({ Bucket: config.bucket, MaxKeys: 1 }), timeoutMs);
+      return { latencyMs: Date.now() - startedAt };
+    },
+
+    /**
+     * The lightweight probe GET /health uses: does this bucket exist and do these keys reach it?
+     * HeadBucket needs no list permission, so a write-only deployment still answers honestly.
+     */
+    async headBucket({ timeoutMs = 5000 } = {}) {
+      const startedAt = Date.now();
+      await sendWithin(new aws.HeadBucketCommand({ Bucket: config.bucket }), timeoutMs);
       return { latencyMs: Date.now() - startedAt };
     },
 
@@ -602,7 +619,7 @@ function describeStorageFailure(err) {
   const status = err.$metadata ? err.$metadata.httpStatusCode : null;
 
   if (/InvalidAccessKeyId|SignatureDoesNotMatch|CredentialsProviderError|InvalidToken|UnrecognizedClientException/i.test(code)) {
-    return 'the storage keys were rejected — check S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY';
+    return 'the storage keys were rejected — check S3_ACCESS_KEY_ID (or S3_ACCESS_KEY) and S3_SECRET_ACCESS_KEY (or S3_SECRET_KEY)';
   }
   if (/NoSuchBucket/i.test(code)) {
     return 'the bucket does not exist — check S3_BUCKET';

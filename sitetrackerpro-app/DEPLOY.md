@@ -43,7 +43,8 @@ are not needed here.
 3. Load the tables: open **SQL Editor** in Neon, paste the whole contents of
    `database/schema.sql` from this folder, and run it once. (Alternative, if you
    have `psql` installed: `psql "PASTE_THE_URL" -f database/schema.sql`.)
-   Running it twice is harmless — every statement is `IF NOT EXISTS`.
+   It is not repeatable: the tables are `IF NOT EXISTS`, but the material library is a
+   plain `INSERT`, so a second run duplicates its 51 seed rows instead of doing nothing.
 
 ### 2. Put the app online (Render)
 

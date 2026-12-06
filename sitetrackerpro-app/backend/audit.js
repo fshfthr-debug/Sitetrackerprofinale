@@ -43,11 +43,14 @@ const ACTIONS = {
   UPLOAD_GIS_DATASET: 'upload.gis_dataset',
   UPLOAD_SURVEY_POINTS: 'upload.survey_points',
   UPLOAD_CONTROL_POINTS: 'upload.control_points',
+  UPLOAD_SCHEDULE: 'upload.schedule',
   DELETE_PROJECT: 'delete.project',
   DELETE_BIM_COMPONENTS: 'delete.bim_components',
   DELETE_GIS_DATASET: 'delete.gis_dataset',
   DELETE_GIS_QUERY: 'delete.gis_query',
   DELETE_ALIGNMENT_POINT: 'delete.alignment_point',
+  EVIDENCE_UPLOADED: 'evidence.uploaded',
+  EVIDENCE_LINKED: 'evidence.linked',
   MACHINERY_LOG: 'machinery.log',
   MACHINERY_VERIFY: 'machinery.verify',
   DELETE_MACHINERY_LOG: 'delete.machinery_log',
@@ -62,6 +65,8 @@ const ACTIONS = {
 // The same wording the screen uses, kept server-side so the CSV reads like the app instead of
 // like a code book ('auth.login' means nothing to the client receiving the file).
 const ACTION_LABELS = {
+  'evidence.uploaded': 'Evidence uploaded',
+  'evidence.linked': 'Site record saved',
   'auth.login': 'Signed in',
   'auth.login_failed': 'Failed sign-in',
   'auth.mfa_login': 'Signed in with authenticator',
@@ -73,6 +78,7 @@ const ACTION_LABELS = {
   'upload.gis_dataset': 'GIS dataset upload',
   'upload.survey_points': 'Survey points upload',
   'upload.control_points': 'Control points upload',
+  'upload.schedule': 'Programme schedule imported (Microsoft Project)',
   'delete.project': 'Project deleted',
   'delete.bim_components': 'Take-off rows deleted',
   'delete.gis_dataset': 'GIS dataset deleted',
@@ -261,9 +267,17 @@ function asDate(value) {
  * Builds the WHERE clause for a list request. `action` may be exact ('delete.project') or a
  * whole family ending in a dot ('upload.'), which is what the screen's group filter sends.
  */
-function buildFilter({ action, actor, projectId, from, to }) {
+function buildFilter({ action, actor, projectId, from, to, companyId }) {
   const conditions = [];
   const params = [];
+
+  // Tenant first, and unconditionally when the caller names one: an audit screen that forgot
+  // this filter would show another company's history.
+  const tenant = Number.parseInt(companyId, 10);
+  if (Number.isInteger(tenant) && tenant > 0) {
+    params.push(tenant);
+    conditions.push(`company_id = $${params.length}`);
+  }
 
   if (action) {
     const value = String(action).trim();

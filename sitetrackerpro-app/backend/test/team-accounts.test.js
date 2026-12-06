@@ -102,13 +102,17 @@ test('createMember hashes the password and returns no hash to the caller', async
     password: 'gravel-orbit-lantern-42',
     role: 'analyst',
     fullName: 'A Person',
-    company: null
+    company: null,
+    companyId: 42
   });
 
   assert.deepEqual(hashes, ['gravel-orbit-lantern-42']);
   assert.equal(pool.writes.length, 1);
-  assert.match(pool.writes[0].sql, /INSERT INTO users \(email, password, full_name, company, role\)/);
-  assert.deepEqual(pool.writes[0].params, ['a@b.co', '$2a$10$stub', 'A Person', null, 'analyst']);
+  // The account is created inside the inviter's company, with the company-level role the
+  // multi-tenant schema expects, so an invite can never land outside a tenant.
+  assert.match(pool.writes[0].sql, /INSERT INTO users \(email, password, full_name, company, role, company_id, company_role\)/);
+  assert.match(pool.writes[0].sql, /'member'/);
+  assert.deepEqual(pool.writes[0].params, ['a@b.co', '$2a$10$stub', 'A Person', null, 'analyst', 42]);
   assert.equal(user.id, 7);
   assert.equal(user.password, undefined);
 });

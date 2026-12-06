@@ -694,4 +694,163 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- ==================== PAYMENT CERTIFICATES ====================
+-- Contract terms, variations, the rated contract BOQ, period measurements, certificates and their
+-- line snapshots, and receipts. Copied from database/migrations/2026-12-04-payment-certificates.sql
+-- so a fresh install has them: keep the two in step. On an existing database run the migrations
+-- instead, in filename order (each is idempotent and runs in one transaction):
+--
+--   psql "$DATABASE_URL" -1 -f database/migrations/2026-12-04-payment-certificates.sql
+--   psql "$DATABASE_URL" -1 -f database/migrations/2026-12-05-certificate-rejected-reason.sql
+--   psql "$DATABASE_URL" -1 -f database/migrations/2026-12-05-measurement-claim-index.sql
+--
+-- The last two add payment_certificates.rejected_reason (rejecting fails without it) and drop the
+-- measurement-claim index that made certificate recalculation fail. A database that has run only
+-- the first file is missing both.
+
+CREATE TABLE IF NOT EXISTS project_contract_terms (
+  id                        SERIAL PRIMARY KEY,
+  project_id                INTEGER NOT NULL UNIQUE REFERENCES projects(id) ON DELETE CASCADE,
+  currency                  VARCHAR(8)    NOT NULL DEFAULT 'ETB',
+  contract_sum              DECIMAL(18,2) NOT NULL DEFAULT 0,
+  retention_percent         DECIMAL(6,3)  NOT NULL DEFAULT 5,
+  retention_cap_amount      DECIMAL(18,2),
+  advance_amount            DECIMAL(18,2) NOT NULL DEFAULT 0,
+  advance_recovery_percent  DECIMAL(6,3)  NOT NULL DEFAULT 0,
+  vat_percent               DECIMAL(6,3)  NOT NULL DEFAULT 15,
+  vat_on_gross              BOOLEAN       NOT NULL DEFAULT TRUE,
+  withholding_percent       DECIMAL(6,3)  NOT NULL DEFAULT 2,
+  updated_at                TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_by                INTEGER REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS boq_variations (
+  id              SERIAL PRIMARY KEY,
+  project_id      INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  ref             VARCHAR(40)  NOT NULL,
+  title           VARCHAR(200) NOT NULL,
+  description     TEXT,
+  status          VARCHAR(16)  NOT NULL DEFAULT 'draft',
+  amount_etb      DECIMAL(18,2),
+  approved_at     TIMESTAMP,
+  approved_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  rejected_reason TEXT,
+  created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (project_id, ref)
+);
+
+CREATE TABLE IF NOT EXISTS boq_items (
+  id              SERIAL PRIMARY KEY,
+  project_id      INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  variation_id    INTEGER REFERENCES boq_variations(id) ON DELETE RESTRICT,
+  item_no         VARCHAR(40)  NOT NULL,
+  section         VARCHAR(120),
+  description     TEXT         NOT NULL,
+  unit            VARCHAR(24)  NOT NULL,
+  contract_qty    DECIMAL(14,3) NOT NULL,
+  rate            DECIMAL(18,2) NOT NULL,
+  contract_amount DECIMAL(18,2) GENERATED ALWAYS AS (ROUND(contract_qty * rate, 2)) STORED,
+  status          VARCHAR(16)  NOT NULL DEFAULT 'active',
+  created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (project_id, item_no),
+  CHECK (contract_qty >= 0),
+  CHECK (rate >= 0)
+);
+CREATE INDEX IF NOT EXISTS boq_items_project_idx ON boq_items (project_id, section, item_no);
+
+CREATE TABLE IF NOT EXISTS payment_certificates (
+  id                       SERIAL PRIMARY KEY,
+  project_id               INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  certificate_no           INTEGER NOT NULL,
+  kind                     VARCHAR(24) NOT NULL DEFAULT 'interim',
+  period_start             DATE NOT NULL,
+  period_end               DATE NOT NULL,
+  status                   VARCHAR(16) NOT NULL DEFAULT 'draft',
+  retention_percent        DECIMAL(6,3)  NOT NULL,
+  retention_cap_amount     DECIMAL(18,2),
+  advance_recovery_percent DECIMAL(6,3)  NOT NULL,
+  vat_percent              DECIMAL(6,3)  NOT NULL,
+  withholding_percent      DECIMAL(6,3)  NOT NULL,
+  gross_amount             DECIMAL(18,2) NOT NULL DEFAULT 0,
+  retention_amount         DECIMAL(18,2) NOT NULL DEFAULT 0,
+  advance_recovered        DECIMAL(18,2) NOT NULL DEFAULT 0,
+  vat_amount               DECIMAL(18,2) NOT NULL DEFAULT 0,
+  withholding_amount       DECIMAL(18,2) NOT NULL DEFAULT 0,
+  other_deductions         DECIMAL(18,2) NOT NULL DEFAULT 0,
+  net_payable              DECIMAL(18,2) NOT NULL DEFAULT 0,
+  cumulative_gross         DECIMAL(18,2) NOT NULL DEFAULT 0,
+  notes                    TEXT,
+  -- Set when a submitted certificate is rejected; it is what the surveyor reads before redrafting.
+  rejected_reason          TEXT,
+  created_by               INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at               TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  submitted_at             TIMESTAMP,
+  approved_by              INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  approved_at              TIMESTAMP,
+  paid_at                  TIMESTAMP,
+  locked_at                TIMESTAMP,
+  UNIQUE (project_id, certificate_no),
+  CHECK (period_end >= period_start),
+  CHECK (status <> 'approved' OR approved_at IS NOT NULL),
+  CHECK (status <> 'paid' OR paid_at IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS payment_certificates_project_idx
+  ON payment_certificates (project_id, period_end DESC);
+
+CREATE TABLE IF NOT EXISTS payment_certificate_lines (
+  id                 SERIAL PRIMARY KEY,
+  certificate_id     INTEGER NOT NULL REFERENCES payment_certificates(id) ON DELETE CASCADE,
+  boq_item_id        INTEGER NOT NULL REFERENCES boq_items(id) ON DELETE RESTRICT,
+  item_no            VARCHAR(40) NOT NULL,
+  description        TEXT NOT NULL,
+  unit               VARCHAR(24) NOT NULL,
+  rate               DECIMAL(18,2) NOT NULL,
+  contract_qty       DECIMAL(14,3) NOT NULL,
+  previous_qty       DECIMAL(14,3) NOT NULL,
+  period_qty         DECIMAL(14,3) NOT NULL,
+  cumulative_qty     DECIMAL(14,3) NOT NULL,
+  previous_amount    DECIMAL(18,2) NOT NULL,
+  amount_this_period DECIMAL(18,2) NOT NULL,
+  cumulative_amount  DECIMAL(18,2) NOT NULL,
+  position           INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (certificate_id, boq_item_id)
+);
+CREATE INDEX IF NOT EXISTS payment_certificate_lines_cert_idx
+  ON payment_certificate_lines (certificate_id, position);
+
+CREATE TABLE IF NOT EXISTS boq_measurements (
+  id             SERIAL PRIMARY KEY,
+  boq_item_id    INTEGER NOT NULL REFERENCES boq_items(id) ON DELETE CASCADE,
+  project_id     INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  period_start   DATE NOT NULL,
+  period_end     DATE NOT NULL,
+  qty            DECIMAL(14,3) NOT NULL,
+  note           TEXT,
+  evidence_url   TEXT,
+  source         VARCHAR(24) NOT NULL DEFAULT 'manual',
+  measured_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  measured_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  certificate_id INTEGER REFERENCES payment_certificates(id) ON DELETE SET NULL,
+  CHECK (period_end >= period_start)
+);
+CREATE INDEX IF NOT EXISTS boq_measurements_item_idx
+  ON boq_measurements (boq_item_id, period_end);
+-- No unique index on (boq_item_id, period_end). Two measurements of the same line in the same
+-- period are normal, and a draft claims every unclaimed measurement in its period, so that index
+-- made recalculation fail. A row has one certificate_id (claimed once) and certificates may not
+-- cover overlapping periods, which is what actually prevents certifying a quantity twice.
+-- See database/migrations/2026-12-05-measurement-claim-index.sql.
+
+CREATE TABLE IF NOT EXISTS certificate_payments (
+  id             SERIAL PRIMARY KEY,
+  certificate_id INTEGER NOT NULL REFERENCES payment_certificates(id) ON DELETE CASCADE,
+  amount         DECIMAL(18,2) NOT NULL CHECK (amount > 0),
+  paid_on        DATE NOT NULL,
+  reference      VARCHAR(120),
+  recorded_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS certificate_payments_cert_idx ON certificate_payments (certificate_id, paid_on);
+
 -- ==================== END OF SCHEMA ====================

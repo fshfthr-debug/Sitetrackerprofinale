@@ -228,7 +228,54 @@ The base map and theme are chosen in the top bar. Coordinates are shown in WGS84
 
 ---
 
-### 4.7 Payment assurance
+### 4.7 Measurements
+
+**What it is:** what was measured on site, per BOQ line and per period — the input a certificate is valued from.
+
+**When to use it:** at every valuation, and whenever a quantity needs correcting.
+
+**How:**
+1. Delivery → **Measurements**. Pick the BOQ line, the period start and end, and the quantity; add a note and, if you have one, evidence.
+2. The register keeps history: a correction is a **new negative row with a note**, never an edit of the old one. A negative quantity without a note is refused.
+3. Each line shows its **unclaimed** quantity — the amount the next certificate will actually pick up.
+4. A quantity already on a certificate is locked; a line on a variation that is not approved cannot be measured.
+
+---
+
+### 4.8 Contract terms
+
+**What it is:** the money rules a project's certificates are calculated with.
+
+**When to use it:** before the first certificate, and whenever the contract is amended.
+
+It holds the **retention** percentage and its cap, the **advance** and the percentage recovered from each certificate, **VAT** (on gross, or on gross less retention), **withholding** and other deductions.
+
+Two things worth knowing:
+- A certificate **freezes the terms it was drafted with**, so changing the terms later cannot rewrite one that has been signed. A change affects the next certificate.
+- Saving terms is an admin action.
+
+---
+
+### 4.9 Payment certificates
+
+**What it is:** the document that turns measured work into an amount payable.
+
+**When to use it:** monthly, or at each milestone.
+
+**How:**
+1. Delivery → **Certificates**, set the period, then **Draft a certificate**. Every unclaimed measurement in that period is valued at its line's contract rate.
+2. Read the totals down the certificate: gross value of work, less retention, less advance recovery, plus VAT, less withholding, less other deductions — the **net payable**.
+3. **Warnings** appear above the totals when a line is measured beyond its contract quantity, the retention cap is reached, or the advance is fully recovered. They do not block you; they are what the approver needs to see.
+4. Recorded more measurements? **Recalculate draft** rebuilds the lines from the unclaimed ones.
+5. **Submit for approval** locks the draft. It cannot be recalculated after this.
+6. **Approve** (which checks the certificate reconciles) or **Reject** with a reason. A rejected certificate ends there — its measurements go back to the register so a corrected certificate can certify them.
+7. **Mark as paid** records the net payable as received today.
+
+The register beside the certificate lists every certificate with its period, status, gross, net and cumulative value. Drafting and every status step are admin actions.
+
+---
+
+### 4.10 Payment assurance
 
 **What it is:** the gate between "work done" and "money out".
 
@@ -257,14 +304,14 @@ Each invoice is scored on three factors. A factor scores 0 inside its tolerance 
 
 ---
 
-### 4.8 Team & access, Account
+### 4.11 Team & access, Account
 
 - **Team & access** — invite accounts and set their role: `admin` (everything, including users), `analyst` (records and analysis), `viewer` (read only).
 - **Account** — password, two-factor authentication, profile.
 
 ---
 
-### 4.9 Site AI
+### 4.12 Site AI
 
 **What it is:** a drawer that answers questions about the records on screen — *what is the budget utilisation, which layers are empty, what should I do next on this project*.
 
@@ -274,7 +321,7 @@ It answers from the current project record and replies in the language you are u
 
 ---
 
-### 4.10 Feature guides (the `?` button)
+### 4.13 Feature guides (the `?` button)
 
 Every major screen has a guide: **why this screen exists**, **how to use it**, and **what to watch for**, with links to the related screens. Open it with the `?` button, or from **Team → Feature guide** in the command bar. Turn off *Open on first visit* once you know the screens.
 
@@ -295,6 +342,10 @@ Every major screen has a guide: **why this screen exists**, **how to use it**, a
 | "What is this machine costing per hour?" | Machinery & fleet → catalogue, then daily logs |
 | "Is this invoice fair?" | Payment assurance → risk & fraud delivery check |
 | "Is the contractor's progress claim believable?" | Progress & budget → progress history vs spend |
+| "What have we measured this month?" | Measurements → register, unclaimed quantity per line |
+| "How did they reach this net payable?" | Certificates → the totals rows under the selected certificate |
+| "Why is this certificate held up?" | Certificates → its status, its warnings, and the rejection reason |
+| "What retention and VAT apply to this contract?" | Contract terms |
 | "Who changed this number?" | Audit trail |
 | "What should I look at first today?" | Overview → Needs attention |
 | "I need a map for the meeting" | Map & GIS → Print layout |
@@ -325,6 +376,8 @@ Knowing the limits avoids wrong decisions:
 - **It does not measure for you.** Every number is as good as the control points, the DEM or the model behind it. The Addis Ababa baseline DEM is 30 m Copernicus data — for orientation and screening, not for setting out.
 - **A risk score is a flag, not a verdict.** 70 points blocks payment until someone explains it; it is not proof of fraud.
 - **A price with no rate cannot be certified.** Unpriced rows are deliberately visible rather than assumed.
+- **A rejected certificate stays rejected.** Rejecting returns its measurements to the register; the fix is a new certificate for the period, not reopening the old one.
+- **Certificates cannot be printed yet**, there is no variations screen, and **Mark as paid records the whole net payable as one receipt** — partial payments are not in the app.
 - **Model quantities are only as good as the model.** Compare them with surveyed quantities before approving.
 - **Translations follow the interface, not your data.** Names you type stay exactly as you typed them.
 - **The Tigrinya and Somali interfaces use English material names**, because the material library has Amharic and Afaan Oromo names only.

@@ -13,10 +13,15 @@ const { calculateEarthworksVolumes } = require('./earthworks');
 const { createAiModule } = require('./ai');
 const { emailDeliveryChannel, sendPasswordResetEmail } = require('./email');
 const { createStorage, describeStorageFailure } = require('./storage');
+const { createObjectStorage } = require('./services/objectStorage');
+const { createFieldEvidenceModule } = require('./routes/fieldEvidence');
+const { detectFileType } = require('./lib/file-signatures');
 const totp = require('./totp');
 const mfa = require('./mfa');
 const audit = require('./audit');
 const AUDIT = audit.ACTIONS;
+const demoProject = require('./demo-project');
+const taxAuditModule = require('./tax-audit');
 const {
   CONTROL_POINT_STATUSES,
   INITIAL_CONTROL_POINT_STATUSES,
@@ -145,12 +150,48 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 // is configured, and stay on the uploads volume otherwise. Multer always stages the request on
 // this disk first, so a large upload is streamed to the bucket rather than buffered in memory.
 const storage = createStorage({ rootDir: UPLOAD_DIR });
+// The evidence module's three-call storage API (upload with SHA-256, presigned URL, health
+// probe) over the instance above, so there is still exactly one S3 client in the process.
+const objectStorage = createObjectStorage({ storage });
 console.log('📦 Storage: ' + storage.describe());
 
 const upload = multer({ 
   dest: UPLOAD_DIR,
   limits: { fileSize: 100 * 1024 * 1024 } // 100MB
 });
+
+// The BIM take-off upload checks the extension in multer's fileFilter, which runs on the request
+// stream before anything is written to disk. It used to check after the file had been stored and
+// a bim_models row inserted, so a rejected file left both behind.
+const bimUpload = multer({
+  dest: UPLOAD_DIR,
+  limits: { fileSize: 100 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const extension = path.extname(String(file.originalname || '')).toLowerCase();
+    // SUPPORTED_TAKEOFF_EXTENSIONS is declared below; this closure runs per request, long after
+    // module evaluation, so the value is ready by then.
+    if (!SUPPORTED_TAKEOFF_EXTENSIONS.includes(extension)) {
+      const err = new Error('Cannot read ' + (extension || 'this file type') + '. Export a CSV or TSV quantity take-off from your BIM tool.');
+      err.code = 'UNSUPPORTED_FILE_TYPE';
+      err.supportedExtensions = SUPPORTED_TAKEOFF_EXTENSIONS;
+      return cb(err);
+    }
+    cb(null, true);
+  }
+});
+
+function receiveBimUpload(req, res, next) {
+  bimUpload.single('file')(req, res, err => {
+    if (!err) return next();
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ success: false, error: 'Models are limited to 100 MB.' });
+    }
+    if (err.code === 'UNSUPPORTED_FILE_TYPE') {
+      return res.status(415).json({ success: false, error: err.message, supportedExtensions: err.supportedExtensions });
+    }
+    return next(err);
+  });
+}
 
 // Initialize PostgreSQL Pool
 //
@@ -217,6 +258,11 @@ function requireJwtSecret() {
 }
 
 const JWT_SECRET = requireJwtSecret();
+
+// Multi-tenant authorization: token versioning, company scoping, project collaborators and
+// subscription tiers. The schema it reads is database/migrations/002_multitenant_and_tiers.sql.
+const createAuthorization = require('./authorization');
+const authz = createAuthorization({ pool, jwt, secret: JWT_SECRET });
 
 // ==================== ERROR REPORTING ====================
 // Responses never carry database text, table names or stack traces - those tell an
@@ -579,29 +625,24 @@ async function insertComponents(projectId, components) {
   return result.rows.map(row => ({ ...row, quantity: toNum(row.quantity) }));
 }
 
-// Ownership check: a token alone must not grant access to someone else's project.
+// Ownership check for the two routes that predate requireProjectAccess (project delete and the
+// BIM upload): a token alone still grants nothing, and the caller must be in the project's
+// owning company. user_id remains the creator, not the access rule.
 async function userOwnsProject(userId, projectId) {
   if (!userId || !projectId) return false;
-  const result = await pool.query('SELECT 1 FROM projects WHERE id = $1 AND user_id = $2', [projectId, userId]);
+  const result = await pool.query(
+    `SELECT 1 FROM projects p JOIN users u ON u.id = $2
+      WHERE p.id = $1 AND u.company_id = p.company_id`,
+    [projectId, userId]
+  );
   return result.rows.length > 0;
 }
 
-function requireProjectAccess(getProjectId) {
-  return async (req, res, next) => {
-    try {
-      const projectId = getProjectId(req);
-      if (!projectId) return res.status(400).json({ error: 'projectId is required' });
-
-      if (!(await userOwnsProject(req.userId, projectId))) {
-        return res.status(404).json({ error: 'Project not found' });
-      }
-
-      req.projectId = projectId;
-      next();
-    } catch (err) {
-      serverError(res, req.method + ' ' + req.path, err);
-    }
-  };
+// The rule lives in authorization.js: the project's owning company, or an explicit
+// project_members grant for the caller's company or account with a role the route allows.
+// Kept as a wrapper so the modules that receive it as a parameter keep their signature.
+function requireProjectAccess(getProjectId, allowedRoles) {
+  return authz.requireProjectAccess(getProjectId, allowedRoles);
 }
 
 // Status changes are a verification decision, not an edit. Keep the owner check
@@ -650,6 +691,21 @@ async function withTransaction(work) {
   }
 }
 
+// ==================== SUBSCRIPTION GATES ====================
+// Registered before the modules that own these paths, because Express applies middleware in
+// registration order. verifyToken is hoisted, and the route's own verifyToken reuses the
+// account this gate already resolved, so a request still costs one user lookup.
+//
+//   premium    cad_bim (BIM import, conversion, GLB) and dem_terrain (DEM, cut & fill)
+//   enterprise fraud_engine (payment risk) and market_price_benchmarks (regional prices)
+//
+// GIS, survey points, materials, progress and machinery are pro features and carry no gate.
+app.use('/api/bim', verifyToken, authz.requireTierFeature('cad_bim'));
+app.use('/api/terrain', verifyToken, authz.requireTierFeature('dem_terrain'));
+app.use('/api/projects/:id/terrain', verifyToken, authz.requireTierFeature('dem_terrain'));
+app.use('/api/fraud-detection', verifyToken, authz.requireTierFeature('fraud_engine'));
+app.use('/api/market', verifyToken, authz.requireTierFeature('market_price_benchmarks'));
+
 // ==================== GIS & GEOSPATIAL INTELLIGENCE ====================
 // Routes live in gis.js (OpenStreetMap/Overpass, datasets, CRS transforms, georeferencing).
 const createGisModule = require('./gis');
@@ -677,6 +733,31 @@ const gisWorkspaceModule = createGisWorkspaceModule({ app, pool, verifyToken, re
 // Spatial analysis is its own module: it only reads datasets and writes derived datasets.
 const createGisAnalysisModule = require('./gis-analysis');
 const gisAnalysisModule = createGisAnalysisModule({ app, pool, verifyToken, requireProjectAccess, uploadDir: UPLOAD_DIR, storage });
+
+// Field Evidence & Site Log: evidence on its own (photos, waybills, PDFs with GPS and a SHA-256)
+// plus the deliveries, workers and safety-incident records it attaches to. Premium and above;
+// FIELD_EVIDENCE_MIN_TIER=pro opens it to the SME plan on a deployment that wants that.
+createFieldEvidenceModule({
+  app,
+  pool,
+  storage,
+  objectStorage,
+  verifyToken,
+  requireProjectAccess,
+  requireTierFeature: authz.requireTierFeature,
+  audit
+});
+
+// Programme schedule (WBS): Microsoft Project XML in, Gantt rows out.
+const scheduleModule = require('./schedule');
+scheduleModule.createScheduleModule({ app, pool, verifyToken, requireProjectAccess, upload, serverError, audit });
+
+// Payment certificates: the rated contract BOQ, and the draft certificate valuation that turns
+// measured quantities into a payable amount (retention, advance recovery, VAT, withholding).
+const paymentCertificatesModule = require('./payment-certificates');
+paymentCertificatesModule.createPaymentCertificatesModule({
+  app, pool, verifyToken, requireProjectAccess, requireAdmin, serverError, audit
+});
 
 // ==================== AUTHENTICATION ENDPOINTS ====================
 
@@ -707,16 +788,52 @@ app.post('/auth/register', registerLimiter, async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // No role is passed: the column defaults to 'viewer', so a public sign-up can look
-    // around but cannot change data until an administrator promotes the account.
-    const result = await pool.query(
-      'INSERT INTO users (email, password, full_name, company) VALUES ($1, $2, $3, $4) RETURNING id, email, role',
-      [cleanEmail, hashedPassword, fullName, company]
-    );
+    // Sign-up now creates the tenant as well as the account. Without a company the new owner
+    // would have no project space and the authorization layer would refuse every write. One
+    // transaction, so a failure cannot leave an account with no company or a company with no
+    // owner.
+    const companyName = (typeof company === 'string' && company.trim())
+      || cleanEmail.split('@')[1]
+      || 'New company';
 
-    const token = jwt.sign({ userId: result.rows[0].id }, JWT_SECRET, { expiresIn: '7d' });
+    const client = await pool.connect();
+    let createdCompany;
+    let createdUser;
+    try {
+      await client.query('BEGIN');
 
-    res.json({ success: true, token, user: { ...result.rows[0], role: normaliseRole(result.rows[0].role) } });
+      createdCompany = (await client.query(
+        `INSERT INTO companies (name, tier, max_seats, subscription_status, billing_email)
+         VALUES ($1, 'pro', 5, 'trial', $2)
+         RETURNING id, name, tier, max_seats, subscription_status`,
+        [companyName, cleanEmail]
+      )).rows[0];
+
+      // The account that creates a company owns it and needs the legacy admin role to manage
+      // that company's team. Both grants stop at this company: every tenant route filters on
+      // company_id, so this is not the deployment-wide admin the old build handed out.
+      createdUser = (await client.query(
+        `INSERT INTO users (email, password, full_name, company, company_id, company_role, role)
+         VALUES ($1, $2, $3, $4, $5, 'owner', 'admin')
+         RETURNING id, email, full_name, role, company_id, company_role, token_version`,
+        [cleanEmail, hashedPassword, fullName, createdCompany.name, createdCompany.id]
+      )).rows[0];
+
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    const token = jwt.sign(authz.tokenClaims(createdUser), JWT_SECRET, { expiresIn: '7d' });
+
+    res.json({
+      success: true,
+      token,
+      user: { ...createdUser, role: normaliseRole(createdUser.role), company: createdCompany }
+    });
   } catch (err) {
     // 23505 = unique violation, i.e. the email is taken. Everything else is ours.
     if (err.code === '23505') {
@@ -789,12 +906,12 @@ app.post('/auth/login', loginLimiter, async (req, res) => {
     const mfaSwitchedOff = mfa.disabledByEnv();
 
     if (!mfaSwitchedOff && twoFactor && twoFactor.enabled) {
-      const challenge = jwt.sign({ userId: user.id, mfa: 'challenge' }, JWT_SECRET, { expiresIn: '5m' });
+      const challenge = jwt.sign({ ...authz.tokenClaims(user), mfa: 'challenge' }, JWT_SECRET, { expiresIn: '5m' });
       return res.json({ success: true, mfaRequired: true, challenge, method: 'totp' });
     }
 
     if (!mfaSwitchedOff && mfa.mfaRequiredFor(role)) {
-      const setupToken = jwt.sign({ userId: user.id, mfa: 'setup' }, JWT_SECRET, { expiresIn: '15m' });
+      const setupToken = jwt.sign({ ...authz.tokenClaims(user), mfa: 'setup' }, JWT_SECRET, { expiresIn: '15m' });
       await audit.record(pool, {
         action: AUDIT.LOGIN,
         outcome: 'mfa_setup',
@@ -808,7 +925,7 @@ app.post('/auth/login', loginLimiter, async (req, res) => {
       return res.json({ success: true, mfaSetupRequired: true, token: setupToken });
     }
 
-    const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '7d' });
+    const token = jwt.sign(authz.tokenClaims(user), JWT_SECRET, { expiresIn: '7d' });
 
     await audit.record(pool, {
       action: AUDIT.LOGIN,
@@ -863,56 +980,36 @@ function requiredRoleFor(req) {
 //
 // The role is read from the database on every request rather than trusted from the
 // token: a token lasts seven days, and a demotion has to take effect immediately.
-async function verifyToken(req, res, next) {
-  const token = req.headers.authorization?.split(' ')[1];
-  if (!token) return res.status(401).json({ error: 'No token' });
-
-  try {
-    const decoded = jwt.verify(token, JWT_SECRET);
-    const result = await pool.query('SELECT role, email, full_name FROM users WHERE id = $1', [decoded.userId]);
-    if (result.rows.length === 0) return res.status(401).json({ error: 'Invalid token' });
-
-    const role = normaliseRole(result.rows[0].role);
-    const needed = requiredRoleFor(req);
-    if (ROLE_RANK[role] < ROLE_RANK[needed]) {
-      return res.status(403).json({
-        error: 'Your ' + ROLE_LABELS[role].toLowerCase() + ' access does not allow this action. ' +
-          'Ask an administrator for ' + ROLE_LABELS[needed].toLowerCase() + ' access.',
-        code: 'insufficient_role',
-        role,
-        requiredRole: needed
-      });
-    }
-
-    if (decoded.mfa === 'setup' && !MFA_SETUP_PATHS.has(req.path)) {
-      return res.status(403).json({
-        error: 'Finish setting up two-factor authentication to continue.',
-        code: 'mfa_setup_required'
-      });
-    }
-
-    req.userId = decoded.userId;
-    req.userRole = role;
-    // Stored on the request so an audit row can snapshot the actor without a second query.
-    req.userEmail = result.rows[0].email || null;
-    req.userName = result.rows[0].full_name || null;
-    next();
-  } catch (err) {
-    if (err && (err.name === 'JsonWebTokenError' || err.name === 'TokenExpiredError' || err.name === 'NotBeforeError')) {
-      return res.status(401).json({ error: 'Invalid token' });
-    }
-    // 42703 = the role column is not there yet. This happens during the deploy that adds
-    // it, and on a database restored from a pre-roles backup. Treat those accounts as
-    // admins (the pre-roles behaviour) rather than locking everybody out until the
-    // migration on the next boot finishes.
-    if (err && err.code === '42703') {
-      console.warn('[' + new Date().toISOString() + '] users.role is missing; treating this request as admin until ensureSchema() finishes.');
-      req.userId = req.userId || null;
-      req.userRole = 'admin';
-      return next();
-    }
-    serverError(res, req.method + ' ' + req.path, err);
+// Every authenticated route goes through authorization.js: it verifies the signature, compares
+// the token's tv claim with users.token_version (a password change, reset or sign-out moves it,
+// which revokes the token on its next request), attaches the account's company and refuses a
+// suspended subscription. What stays here is the per-method role rule this build has always
+// applied, so the routes below keep their existing behaviour.
+function enforceRoleForRequest(req, res, next) {
+  const role = req.user.role;
+  const needed = requiredRoleFor(req);
+  if (ROLE_RANK[role] < ROLE_RANK[needed]) {
+    return res.status(403).json({
+      error: 'Your ' + ROLE_LABELS[role].toLowerCase() + ' access does not allow this action. ' +
+        'Ask an administrator for ' + ROLE_LABELS[needed].toLowerCase() + ' access.',
+      code: 'insufficient_role',
+      role,
+      requiredRole: needed
+    });
   }
+
+  // Stored on the request so an audit row can snapshot the actor without a second query.
+  req.userRole = role;
+  req.userEmail = req.user.email || null;
+  req.userName = req.user.fullName || null;
+  next();
+}
+
+async function verifyToken(req, res, next) {
+  // A tier gate registered on the same path prefix may have authenticated this request already;
+  // reusing it keeps one user lookup per request.
+  if (req.user) return enforceRoleForRequest(req, res, next);
+  return authz.authenticateToken(req, res, () => enforceRoleForRequest(req, res, next));
 }
 
 // Account management is not a project edit: a role can never be "earned" by using the API.
@@ -988,7 +1085,7 @@ app.post('/auth/login/mfa', mfaLimiter, async (req, res) => {
     }
 
     clearAccountFailures(cleanEmail);
-    const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '7d' });
+    const token = jwt.sign(authz.tokenClaims(user), JWT_SECRET, { expiresIn: '7d' });
 
     await audit.record(pool, {
       action: AUDIT.MFA_LOGIN,
@@ -1069,9 +1166,9 @@ app.post('/auth/mfa/enable', verifyToken, async (req, res) => {
     await mfa.enableTotp(pool, req.userId, recoveryCodes.map(totp.hashRecoveryCode));
 
     // The session that set this up is upgraded here, so nobody has to sign in twice.
-    const token = jwt.sign({ userId: req.userId }, JWT_SECRET, { expiresIn: '7d' });
-    const me = await pool.query('SELECT id, email, full_name, role FROM users WHERE id = $1', [req.userId]);
+    const me = await pool.query('SELECT id, email, full_name, role, token_version FROM users WHERE id = $1', [req.userId]);
     const user = me.rows[0];
+    const token = jwt.sign(authz.tokenClaims(user), JWT_SECRET, { expiresIn: '7d' });
 
     console.log('[' + new Date().toISOString() + '] Two-factor enabled for user ' + req.userId + ' (' + user.email + ')');
 
@@ -1156,14 +1253,17 @@ app.get('/auth/me', verifyToken, async (req, res) => {
   }
 });
 
-app.get('/api/users', verifyToken, requireAdmin, async (req, res) => {
+app.get('/api/users', verifyToken, requireAdmin, authz.requireTenantScope(), async (req, res) => {
   try {
+    // Scoped to the caller's company: this is the query that used to hand every administrator
+    // the whole deployment's accounts.
     const result = await pool.query(`
-      SELECT u.id, u.email, u.full_name, u.company, u.role, u.created_at,
+      SELECT u.id, u.email, u.full_name, u.company, u.company_id, u.company_role, u.role, u.created_at,
              (SELECT COUNT(*)::int FROM projects p WHERE p.user_id = u.id) AS project_count
         FROM users u
+       WHERE u.company_id = $1
        ORDER BY u.id ASC
-    `);
+    `, [req.companyId]);
     res.json(result.rows.map(row => ({ ...row, role: normaliseRole(row.role) })));
   } catch (err) {
     serverError(res, 'GET /api/users', err);
@@ -1183,20 +1283,31 @@ app.patch('/api/users/:id/role', verifyToken, requireAdmin, async (req, res) => 
       return res.status(400).json({ error: 'You cannot change your own role. Ask another administrator.' });
     }
 
-    const target = await pool.query('SELECT id, email, role FROM users WHERE id = $1', [userId]);
+    // 404, not 403: an account in another company must not even be confirmed to exist.
+    const target = await pool.query(
+      'SELECT id, email, role FROM users WHERE id = $1 AND company_id = $2',
+      [userId, req.companyId]
+    );
     if (target.rows.length === 0) return res.status(404).json({ error: 'Account not found.' });
 
     if (normaliseRole(target.rows[0].role) === 'admin' && role !== 'admin') {
-      const admins = await pool.query("SELECT COUNT(*)::int AS count FROM users WHERE role = 'admin'");
+      const admins = await pool.query(
+        "SELECT COUNT(*)::int AS count FROM users WHERE role = 'admin' AND company_id = $1",
+        [req.companyId]
+      );
       if (admins.rows[0].count <= 1) {
         return res.status(400).json({ error: 'This is the only administrator account. Give another account admin access first.' });
       }
     }
 
     const updated = await pool.query(
-      'UPDATE users SET role = $1 WHERE id = $2 RETURNING id, email, full_name, company, role, created_at',
-      [role, userId]
+      'UPDATE users SET role = $1 WHERE id = $2 AND company_id = $3 RETURNING id, email, full_name, company, company_id, company_role, role, created_at',
+      [role, userId, req.companyId]
     );
+
+    // A demotion has to end the sessions it applies to: the role is read per request, but the
+    // account may also have been looking at screens its new role cannot open.
+    await authz.revokeUserTokens(userId);
 
     console.log('[' + new Date().toISOString() + '] Role change: user ' + userId + ' (' +
       updated.rows[0].email + ') is now ' + role + ', by user ' + req.userId);
@@ -1220,15 +1331,25 @@ app.patch('/api/users/:id/role', verifyToken, requireAdmin, async (req, res) => 
 // starts with a temporary password, which the person replaces in Account after signing in.
 const { readMember, createMember } = require('./team-accounts');
 
-app.post('/api/users', verifyToken, requireAdmin, async (req, res) => {
+app.post('/api/users', verifyToken, requireAdmin, authz.requireTenantScope(), authz.enforceSeatLimit(), async (req, res) => {
   const { problems, values } = readMember(req.body || {}, validatePassword);
   if (problems.length > 0) return res.status(400).json({ error: problems[0], problems });
+
+  // The free-text company column is only what the Team list prints under a name. An
+  // invite always belongs to the inviter's company, so a blank field is filled from the
+  // tenant: the colleague then reads the same as the owner's own row.
+  const tenantName = req.user && req.user.company && req.user.company.name
+    ? String(req.user.company.name).slice(0, 255)
+    : null;
 
   try {
     const user = await createMember({
       pool,
       hash: password => bcrypt.hash(password, 10),
-      ...values
+      // A new colleague joins the inviter's company, never another one.
+      companyId: req.companyId,
+      ...values,
+      company: values.company || tenantName
     });
 
     console.log('[' + new Date().toISOString() + '] Account created: user ' + user.id + ' (' +
@@ -1257,7 +1378,7 @@ app.post('/api/users', verifyToken, requireAdmin, async (req, res) => {
 // Read-only by design. There is no update or delete route for audit_events: the history is
 // only ever appended to by the actions themselves, so "who did what" cannot be edited from
 // the application afterwards.
-app.get('/api/audit', verifyToken, async (req, res) => {
+app.get('/api/audit', verifyToken, authz.requireTenantScope(), async (req, res) => {
   // A dedicated refusal: requireAdmin's message talks about team access, which is the wrong
   // sentence to show somebody who opened the audit screen.
   if (req.userRole !== 'admin') {
@@ -1271,6 +1392,7 @@ app.get('/api/audit', verifyToken, async (req, res) => {
 
   try {
     const page = await audit.listEvents(pool, {
+      companyId: req.companyId,
       action: req.query.action,
       actor: req.query.actor,
       projectId: req.query.projectId,
@@ -1288,7 +1410,7 @@ app.get('/api/audit', verifyToken, async (req, res) => {
 // The same trail as a file, for a client or an auditor who will not be given a login. It takes
 // the filters the screen is showing and returns the whole range in one document rather than a
 // page at a time.
-app.get('/api/audit/export.csv', verifyToken, async (req, res) => {
+app.get('/api/audit/export.csv', verifyToken, authz.requireTenantScope(), async (req, res) => {
   if (req.userRole !== 'admin') {
     return res.status(403).json({
       error: 'The audit trail is limited to administrators.',
@@ -1300,6 +1422,7 @@ app.get('/api/audit/export.csv', verifyToken, async (req, res) => {
 
   try {
     const result = await audit.exportEvents(pool, {
+      companyId: req.companyId,
       action: req.query.action,
       actor: req.query.actor,
       projectId: req.query.projectId,
@@ -1350,9 +1473,23 @@ app.post('/auth/change-password', verifyToken, async (req, res) => {
       return res.status(400).json({ error: problems[0], problems });
     }
 
-    await pool.query('UPDATE users SET password = $1 WHERE id = $2', [await bcrypt.hash(newPassword, 10), user.id]);
+    // The password and the revocation commit together: otherwise a failure between them would
+    // leave the old tokens valid against the password they were issued for.
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('UPDATE users SET password = $1 WHERE id = $2', [await bcrypt.hash(newPassword, 10), user.id]);
+      await authz.revokeUserTokens(user.id, client);
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+
     clearAccountFailures(String(user.email || '').toLowerCase());
-    res.json({ success: true, message: 'Password updated.' });
+    res.json({ success: true, message: 'Password updated. Any session signed in with the old password has ended.' });
   } catch (err) {
     serverError(res, 'POST /auth/change-password', err);
   }
@@ -1454,6 +1591,8 @@ app.post('/auth/reset-password', resetLimiter, async (req, res) => {
     try {
       await client.query('BEGIN');
       await client.query('UPDATE users SET password = $1 WHERE id = $2', [hashedPassword, row.user_id]);
+      // A reset is the classic account-takeover path: every session that existed before it ends.
+      await authz.revokeUserTokens(row.user_id, client);
       // Every outstanding link for this account dies with the one just used.
       await client.query('UPDATE password_reset_tokens SET used_at = CURRENT_TIMESTAMP WHERE user_id = $1 AND used_at IS NULL', [row.user_id]);
       await client.query('COMMIT');
@@ -1478,9 +1617,11 @@ app.post('/api/projects', verifyToken, async (req, res) => {
   try {
     const { name, description, budget, location, timeline } = req.body;
     
+    // user_id stays as the creator; company_id is what every access check reads.
     const result = await pool.query(
-      'INSERT INTO projects (user_id, name, description, budget, location, timeline) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
-      [req.userId, name, description, budget, location, timeline]
+      `INSERT INTO projects (user_id, company_id, created_by, name, description, budget, location, timeline)
+       VALUES ($1, $2, $1, $3, $4, $5, $6, $7) RETURNING *`,
+      [req.userId, req.companyId, name, description, budget, location, timeline]
     );
     
     res.json(result.rows[0]);
@@ -1492,7 +1633,9 @@ app.post('/api/projects', verifyToken, async (req, res) => {
 // Get all projects for user
 app.get('/api/projects', verifyToken, async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM projects WHERE user_id = $1 ORDER BY created_at DESC', [req.userId]);
+    // The company's portfolio, not one person's: colleagues and invited collaborators work on
+    // the same projects, and the old user_id filter hid them from each other.
+    const result = await pool.query('SELECT * FROM projects WHERE company_id = $1 ORDER BY created_at DESC', [req.companyId]);
     res.json(result.rows);
   } catch (err) {
     serverError(res, req.method + ' ' + req.path, err);
@@ -1502,7 +1645,7 @@ app.get('/api/projects', verifyToken, async (req, res) => {
 // Get project details
 app.get('/api/projects/:id', verifyToken, async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM projects WHERE id = $1 AND user_id = $2', [req.params.id, req.userId]);
+    const result = await pool.query('SELECT * FROM projects WHERE id = $1 AND company_id = $2', [req.params.id, req.companyId]);
     if (result.rows.length === 0) return res.status(404).json({ error: 'Project not found' });
     res.json(result.rows[0]);
   } catch (err) {
@@ -1606,7 +1749,10 @@ const PROJECT_CHILD_TABLES = [
 // whole thing back rather than leaving orphaned rows behind.
 app.delete('/api/projects/:id', verifyToken, async (req, res) => {
   try {
-    const existing = await pool.query('SELECT id, name FROM projects WHERE id = $1 AND user_id = $2', [req.params.id, req.userId]);
+    const existing = await pool.query(
+      'SELECT id, name FROM projects WHERE id = $1 AND company_id = $2',
+      [req.params.id, req.companyId]
+    );
     if (existing.rows.length === 0) return res.status(404).json({ error: 'Project not found' });
 
     await withTransaction(async (client) => {
@@ -1650,7 +1796,7 @@ app.delete('/api/projects/:id', verifyToken, async (req, res) => {
 
 // Import a BIM model / take-off file: stores the upload, then parses it into
 // bim_components so quantity survey, BOM and the 3D viewer have real rows.
-app.post('/api/bim/import', verifyToken, upload.single('file'), async (req, res) => {
+app.post('/api/bim/import', verifyToken, receiveBimUpload, async (req, res) => {
   // Multer has already staged the upload on disk. Every exit path either moves it into storage
   // or deletes it, so a rejected request never leaves a stray file behind.
   const discardStaged = () => (req.file ? fs.promises.unlink(req.file.path).catch(() => {}) : Promise.resolve());
@@ -1679,6 +1825,26 @@ app.post('/api/bim/import', verifyToken, upload.single('file'), async (req, res)
       return res.status(404).json({ error: 'Project not found' });
     }
 
+    // The bytes decide, not the name: a PDF or a ZIP renamed to .csv is refused here, before
+    // the object is stored. Text take-offs (CSV/TSV) sniff as text and pass.
+    const head = Buffer.alloc(1024);
+    const handle = await fs.promises.open(req.file.path, 'r');
+    try {
+      await handle.read(head, 0, head.length, 0);
+    } finally {
+      await handle.close();
+    }
+    const sniffed = detectFileType(head);
+    const containerTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'model/gltf-binary', 'application/x-step'];
+    if (sniffed && containerTypes.includes(sniffed.mime)) {
+      await discardStaged();
+      return res.status(415).json({
+        success: false,
+        error: 'This file is a ' + sniffed.label + ', not a quantity take-off. Export a CSV or TSV from your BIM tool.',
+        supportedExtensions: SUPPORTED_TAKEOFF_EXTENSIONS
+      });
+    }
+
     const originalName = String(req.file.originalname || 'model.bin').slice(0, 255);
     storedKey = await storage.putFromTemp(
       req.file.path,
@@ -1699,17 +1865,7 @@ app.post('/api/bim/import', verifyToken, upload.single('file'), async (req, res)
       throw err;
     }
 
-    const extension = path.extname(originalName).toLowerCase();
-
-    if (!SUPPORTED_TAKEOFF_EXTENSIONS.includes(extension)) {
-      await discardStaged();
-      return res.status(415).json({
-        success: false,
-        model: modelResult.rows[0],
-        error: `Cannot extract components from ${extension || 'this file type'}. Export a CSV or TSV quantity take-off from your BIM tool and import that.`,
-        supportedExtensions: SUPPORTED_TAKEOFF_EXTENSIONS
-      });
-    }
+    // The extension was already enforced by the upload's fileFilter, before the file was stored.
 
     // Local storage has already moved the staged file into place; remote storage still has it.
     const sourcePath = storage.localPath(storedKey) || req.file.path;
@@ -3281,6 +3437,98 @@ app.get('/api/progress/:projectId', verifyToken, requireProjectAccess(req => req
   }
 });
 
+// ==================== DEMO PROJECT (NEFAS SILK) ====================
+// One click populates the reference project so the whole lifecycle can be demonstrated
+// without typing coordinates on stage. Admin-only, because it writes a complete project.
+app.post('/api/admin/seed-demo-project', verifyToken, requireAdmin, async (req, res) => {
+  try {
+    const result = await demoProject.seedNefasSilkDemo({
+      pool,
+      userId: req.userId,
+      actor: { id: req.userId, email: req.userEmail, name: req.userName },
+      audit
+    });
+
+    // The terrain clip is read from the stored baseline GeoTIFF, which only the terrain module
+    // knows how to slice. Rather than duplicate that reader here, the request is passed to the
+    // existing route with the caller's own token; a missing baseline is reported, never fatal.
+    let terrain = { attached: false, error: null };
+    if (typeof fetch === 'function' && req.headers.authorization) {
+      try {
+        const response = await fetch(`http://127.0.0.1:${PORT}/api/terrain/${result.project.id}/baseline`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: req.headers.authorization },
+          body: JSON.stringify({ verticalDatum: 'Project benchmark as recorded' })
+        });
+        const payload = await response.json().catch(() => ({}));
+        terrain = response.ok
+          ? { attached: true, survey: payload.survey || null }
+          : { attached: false, error: payload.error || `The terrain baseline returned HTTP ${response.status}.` };
+      } catch (err) {
+        terrain = { attached: false, error: err.message || 'The terrain baseline could not be reached.' };
+      }
+    } else {
+      terrain = { attached: false, error: 'Terrain was not requested: this runtime has no fetch() or no session token to forward.' };
+    }
+
+    res.status(201).json({ ...result, terrain });
+  } catch (err) {
+    serverError(res, req.method + ' ' + req.path, err);
+  }
+});
+
+// Real completion state for the guided tour. Every value is read from the tables the app writes.
+app.get('/api/demo-tour/:projectId', verifyToken, requireProjectAccess(req => req.params.projectId), async (req, res) => {
+  try {
+    const status = await demoProject.tourStatus({ db: pool, projectId: req.projectId });
+    if (!status) return res.status(404).json({ error: 'Project not found.' });
+    res.json(status);
+  } catch (err) {
+    serverError(res, req.method + ' ' + req.path, err);
+  }
+});
+
+// Ministry of Revenue working papers: the project's saved payment checks read back as an
+// audit pack. Derived on read, so nothing here can drift from Risk & fraud.
+app.get('/api/tax-audit/:projectId', verifyToken, requireProjectAccess(req => req.params.projectId), async (req, res) => {
+  try {
+    const pack = await taxAuditModule.buildTaxAudit({ db: pool, projectId: req.projectId });
+    if (!pack) return res.status(404).json({ error: 'Project not found.' });
+    res.json(pack);
+  } catch (err) {
+    serverError(res, req.method + ' ' + req.path, err);
+  }
+});
+
+// The same working papers as a balanced general journal, in the CSV layout Peachtree (Sage 50)
+// imports. Held invoices are excluded: a disputed cost must not reach the ledger.
+app.get('/api/tax-audit/:projectId/peachtree.csv', verifyToken, requireProjectAccess(req => req.params.projectId), async (req, res) => {
+  try {
+    const pack = await taxAuditModule.buildTaxAudit({ db: pool, projectId: req.projectId });
+    if (!pack) return res.status(404).json({ error: 'Project not found.' });
+
+    const journal = taxAuditModule.buildPeachtreeJournal(pack);
+    if (journal.invoices === 0) {
+      return res.status(409).json({
+        error: 'There is no released invoice with invoice detail to post yet. Run a payment check on Risk & fraud first.',
+        code: 'nothing_to_post'
+      });
+    }
+
+    const safeName = String(pack.project.name || 'schedule').replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase();
+    res.set('Content-Type', 'text/csv; charset=utf-8');
+    res.set('Content-Disposition', `attachment; filename="peachtree-${safeName || 'journal'}-${new Date().toISOString().slice(0, 10)}.csv"`);
+    // Lets the screen state the size of the journal without parsing the file.
+    res.set('X-Journal-Invoices', String(journal.invoices));
+    res.set('X-Journal-Lines', String(journal.lines));
+    res.set('X-Journal-Balanced', journal.balanced ? 'true' : 'false');
+    res.set('X-Journal-Total', journal.totalDebit.toFixed(2));
+    res.send(journal.csv);
+  } catch (err) {
+    serverError(res, req.method + ' ' + req.path, err);
+  }
+});
+
 // ==================== DASHBOARD ENDPOINTS ====================
 
 // Get dashboard summary
@@ -3476,6 +3724,9 @@ async function marketHealth() {
 
 app.get('/health', async (req, res) => {
   const maptiler = maptilerConfig(process.env);
+  // One storage probe per request, reported in two shapes: the detailed check the ops runbook
+  // reads, and the flat ok/provider pair a demo or uptime monitor can read at a glance.
+  const storageState = await storageCheck();
   // The DWG converter is a separate executable in the image. Probing it here is how an operator
   // confirms the deployed image can actually convert, rather than trusting the build.
   let dwg;
@@ -3511,13 +3762,16 @@ app.get('/health', async (req, res) => {
       exportFormats: ['geojson', 'csv', 'dxf', 'kml', 'shp']
     },
     storage: {
+      ok: Boolean(storageState && storageState.ok),
+      provider: storage.isRemote ? 's3' : 'local',
       driver: storage.driver,
       durable: storage.isRemote,
       bucket: storage.isRemote ? storage.bucket : null,
+      endpoint: storage.isRemote ? (process.env.S3_ENDPOINT || null) : null,
       // ok:false here means the keys were rejected or the bucket is unreachable - uploads will
       // fail until it is fixed. The app still answers 200: a failing health check makes the
       // host restart the service over and over, which hides the cause instead of showing it.
-      check: await storageCheck()
+      check: storageState
     },
     // Market price engine: the two intake channels and the last Conmart run, so an operator can
     // see from one request whether the index is still current instead of waiting for a buyer to
@@ -3617,6 +3871,29 @@ async function ensureSchema() {
     )
   `);
   await pool.query('CREATE INDEX IF NOT EXISTS idx_rates_project_id ON project_material_rates(project_id)');
+
+  // The programme schedule imported from Microsoft Project. One row per task, replaced as a set
+  // on every import; the WBS code is kept as text because '1.10.2' is not a number.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS project_schedule_tasks (
+      id SERIAL PRIMARY KEY,
+      project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      uid INTEGER,
+      task_id INTEGER,
+      wbs VARCHAR(40),
+      name VARCHAR(500) NOT NULL,
+      outline_level INTEGER NOT NULL DEFAULT 1,
+      is_summary BOOLEAN NOT NULL DEFAULT FALSE,
+      is_milestone BOOLEAN NOT NULL DEFAULT FALSE,
+      start_date DATE,
+      finish_date DATE,
+      duration_days NUMERIC(10,2),
+      percent_complete NUMERIC(5,2) NOT NULL DEFAULT 0,
+      predecessors VARCHAR(500),
+      imported_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_schedule_project ON project_schedule_tasks(project_id, start_date)');
 
   // Existing installations predate named control points, vertical datums and
   // lifecycle statuses. Adding the columns here keeps upgrades safe without a

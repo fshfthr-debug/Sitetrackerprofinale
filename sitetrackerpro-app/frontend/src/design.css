@@ -2953,3 +2953,246 @@ input[type="file"].input::file-selector-button {
      trapping the region list inside its own scroll area. */
   .eth-body { max-height: none; }
 }
+
+/* -------------------------------------------------- Step-by-step project guide */
+
+.drawer--tour {
+  width: min(420px, calc(100vw - 24px));
+  z-index: 460;
+}
+
+.tour-head-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  color: var(--copper-bright);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.tour-progress {
+  padding: 13px 13px 11px;
+  margin-bottom: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.tour-progress-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.tour-progress-top strong {
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1;
+  color: var(--signal);
+}
+
+.tour-progress-top span {
+  color: var(--ink-3);
+  font-size: var(--text-micro);
+}
+
+.tour-bar {
+  height: 6px;
+  overflow: hidden;
+  background: var(--line);
+  border-radius: 999px;
+}
+
+.tour-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--signal), var(--copper-bright));
+  border-radius: inherit;
+  transition: width 240ms var(--ease);
+}
+
+.tour-progress-note {
+  margin: 9px 0 0;
+  color: var(--ink-3);
+  font-size: var(--text-micro);
+  line-height: 1.45;
+}
+
+.tour-loading {
+  padding: 18px 4px;
+  color: var(--ink-3);
+  font-size: var(--text-micro);
+}
+
+.tour-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tour-step {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+  transition: border-color 140ms var(--ease), background 140ms var(--ease);
+}
+
+.tour-step:hover { border-color: var(--line-strong); }
+.tour-step.is-done { border-color: color-mix(in srgb, var(--signal) 40%, var(--line)); }
+
+.tour-step-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 11px;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tour-step-main:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+.tour-step-marker {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+}
+
+.is-done .tour-step-marker {
+  color: var(--navy-900);
+  background: var(--signal);
+  border-color: var(--signal);
+}
+
+.tour-step-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.tour-step-copy strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-data);
+  font-weight: 600;
+}
+
+.tour-step-copy > span {
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--text-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tour-step-go { color: var(--ink-3); flex: 0 0 auto; }
+
+.tour-step-hint {
+  margin: -2px 12px 10px 43px;
+  color: var(--ink-2);
+  font-size: var(--text-micro);
+  line-height: 1.5;
+}
+
+.tour-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 10px 12px;
+  margin-top: 12px;
+  color: var(--ink-2);
+  font-size: var(--text-micro);
+  line-height: 1.5;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.tour-note svg { flex: 0 0 auto; margin-top: 1px; }
+.tour-note--error { color: var(--ink); border-color: var(--danger); }
+
+.tour-demo {
+  padding: 13px;
+  margin-top: 16px;
+  background:
+    radial-gradient(220px 130px at 100% 0%, rgba(255, 165, 63, 0.12), transparent 70%),
+    var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.tour-demo-copy strong { display: block; font-size: var(--text-data); }
+.tour-demo-copy p {
+  margin: 5px 0 10px;
+  color: var(--ink-3);
+  font-size: var(--text-micro);
+  line-height: 1.5;
+}
+
+.tour-demo-btn { width: 100%; justify-content: center; }
+
+.tour-demo-admin {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--text-micro);
+}
+
+.tour-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 22px 10px;
+  text-align: center;
+}
+
+.tour-empty h4 { margin: 0; }
+.tour-empty p { margin: 0; color: var(--ink-3); font-size: var(--text-micro); line-height: 1.5; }
+
+@media (max-width: 720px) {
+  .drawer--tour { top: 8px; right: 8px; bottom: 8px; width: calc(100vw - 16px); border-radius: 16px; }
+}
+
+/* Completion badge on the header's Project guide button */
+
+.cmd-tour-pct {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  margin-left: 2px;
+  padding: 1px 5px;
+  color: var(--navy-900);
+  background: var(--signal);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}

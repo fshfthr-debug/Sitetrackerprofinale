@@ -63,15 +63,17 @@ function readMember(body = {}, validatePassword = () => []) {
  * Inserts the account and returns the row the interface needs (never the hash).
  * A duplicate address surfaces as a unique violation, which the route turns into a 409.
  */
-async function createMember({ pool, hash, email, password, role = 'viewer', fullName = null, company = null }) {
+async function createMember({ pool, hash, email, password, role = 'viewer', fullName = null, company = null, companyId = null }) {
   if (!ROLES.includes(role)) throw new Error('Choose Viewer, Analyst or Admin.');
 
   const hashed = await hash(password);
+  // companyId is the inviter's tenant. A member can never be created without one: an
+  // unattached account would be visible to nobody and usable by nobody.
   const { rows } = await pool.query(
-    `INSERT INTO users (email, password, full_name, company, role)
-     VALUES ($1, $2, $3, $4, $5)
-     RETURNING id, email, full_name, company, role, created_at`,
-    [email, hashed, fullName, company, role]
+    `INSERT INTO users (email, password, full_name, company, role, company_id, company_role)
+     VALUES ($1, $2, $3, $4, $5, $6, 'member')
+     RETURNING id, email, full_name, company, company_id, company_role, role, created_at`,
+    [email, hashed, fullName, company, role, companyId]
   );
   return rows[0];
 }

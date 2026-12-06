@@ -113,6 +113,8 @@ export default function CommandBar({
   onOpenCommand,
   onOpenAI,
   onOpenGuide,
+  onOpenTour,
+  tourPercent = null,
   theme,
   onToggleTheme,
   activeTab
@@ -320,7 +322,9 @@ export default function CommandBar({
       items: [
         { label: tr('Progress & budget'), icon: 'chart', run: () => navigate('project-dashboard') },
         { label: tr('Quantity survey'), icon: 'clipboard', run: () => navigate('quantity-survey') },
+        { label: tr('Schedule & WBS'), icon: 'clock', run: () => navigate('schedule') },
         { label: tr('Risk & fraud'), icon: 'shield', run: () => navigate('fraud') },
+        { label: tr('MoR tax audit'), icon: 'receipt', run: () => navigate('tax-audit') },
         { label: tr('Print layout'), icon: 'file', hint: 'P', run: () => goGis('map:print') }
       ]
     },
@@ -373,6 +377,7 @@ export default function CommandBar({
     ],
     payment: [
       { label: tr('Progress report'), icon: 'chart', run: () => navigate('project-dashboard') },
+      { label: tr('Schedule & WBS'), icon: 'clock', run: () => navigate('schedule') },
       { label: tr('Risk register'), icon: 'shield', run: () => navigate('fraud') },
       { label: tr('Audit trail'), icon: 'receipt', run: () => navigate('audit') }
     ]
@@ -628,6 +633,23 @@ export default function CommandBar({
         )}
         </div>
         <div className="cmd-ribbon-actions" role="toolbar" aria-label={tr('Contextual actions')}>
+          <button
+            type="button"
+            className="cmd-ribbon-btn cmd-ribbon-btn--tour"
+            onClick={() => onOpenTour?.()}
+            title={tourPercent === null
+              ? tr('Step-by-Step Project Guide (0 → 100%)')
+              : tr('Step-by-Step Project Guide — {percent}% complete').replace('{percent}', tourPercent)}
+            aria-label={tourPercent === null
+              ? tr('Project guide')
+              : tr('Project guide, {percent}% complete').replace('{percent}', tourPercent)}
+          >
+            <Icon name="route" size={14} />
+            <span>{tr('Project guide')}</span>
+            {tourPercent !== null && (
+              <span className="cmd-tour-pct" aria-hidden="true">{tourPercent}%</span>
+            )}
+          </button>
           {ribbonActions.map(action => (
             <button
               key={action.label}

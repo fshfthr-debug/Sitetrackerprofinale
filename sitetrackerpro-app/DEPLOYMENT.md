@@ -501,8 +501,15 @@ psql "postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require" -f database/schema
 ### 6.3 Create the Render service
 
 1. <https://render.com> → **New → Web Service** → connect the GitHub repo.
-2. Runtime: **Docker**. Dockerfile path: `deploy/Dockerfile`. (Build context stays the repo
-   root, which is what the Dockerfile expects.)
+2. Runtime: **Docker**. Set the Dockerfile path to match whichever folder is the repository root,
+   because the path is read from there:
+   - repository root is the folder holding `render.yaml` (this repository): **`./Dockerfile`**,
+     build context `.`;
+   - repository root is the `sitetrackerpro-app` folder (the layout §6.1 assumes):
+     **`deploy/Dockerfile`**, build context `.`.
+
+   A path that is one folder off fails the build straight away with
+   `open .../Dockerfile: no such file or directory`.
 3. Instance type: **Free**.
 4. Environment variables:
 
@@ -624,9 +631,26 @@ docker compose up -d --build      # rebuilds and restarts; downtime ~10–30 sec
 docker compose ps                 # confirm api is healthy again
 ```
 
-Database changes: this version ships a single `database/schema.sql` and has no migration
-tool. Never re-run it against a live database (it duplicates the 51 seed materials). Apply
-schema changes by hand as SQL, taking a backup first.
+Database changes: a fresh database gets everything from `database/schema.sql`. An existing one is
+brought up to date by the numbered files in `database/migrations/`, applied **in filename order**,
+each in its own transaction:
+
+```bash
+psql "$DATABASE_URL" -1 -f database/migrations/2026-12-04-payment-certificates.sql
+psql "$DATABASE_URL" -1 -f database/migrations/2026-12-05-certificate-rejected-reason.sql
+psql "$DATABASE_URL" -1 -f database/migrations/2026-12-05-measurement-claim-index.sql
+psql "$DATABASE_URL" -1 -f database/migrations/2026-12-06-backfill-member-company.sql
+```
+
+The first adds the payment-certificate tables; the second adds `payment_certificates.rejected_reason`
+(without it, rejecting a certificate fails); the third drops a measurement index that broke
+certificate recalculation; the fourth copies each company's name into the free-text `company`
+column of colleagues invited before the Team screen filled it, so the Team list shows their
+company. Only empty member rows are touched, and re-running it does nothing. A database that has
+run only the first is not up to date.
+
+Never re-run `database/schema.sql` against a live database (it duplicates the 51 seed materials).
+There is still no migration tool: each file is applied by hand, after a backup.
 
 Rolling back: keep the previous version's folder, or tag images
 (`docker build -t sitetrackerpro:2026-11-16 -f deploy/Dockerfile .`) and change the `api`
