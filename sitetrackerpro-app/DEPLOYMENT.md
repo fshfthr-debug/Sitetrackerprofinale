@@ -639,11 +639,15 @@ each in its own transaction:
 psql "$DATABASE_URL" -1 -f database/migrations/2026-12-04-payment-certificates.sql
 psql "$DATABASE_URL" -1 -f database/migrations/2026-12-05-certificate-rejected-reason.sql
 psql "$DATABASE_URL" -1 -f database/migrations/2026-12-05-measurement-claim-index.sql
+psql "$DATABASE_URL" -1 -f database/migrations/2026-12-06-backfill-member-company.sql
 ```
 
 The first adds the payment-certificate tables; the second adds `payment_certificates.rejected_reason`
 (without it, rejecting a certificate fails); the third drops a measurement index that broke
-certificate recalculation. A database that has run only the first is not up to date.
+certificate recalculation; the fourth copies each company's name into the free-text `company`
+column of colleagues invited before the Team screen filled it, so the Team list shows their
+company. Only empty member rows are touched, and re-running it does nothing. A database that has
+run only the first is not up to date.
 
 Never re-run `database/schema.sql` against a live database (it duplicates the 51 seed materials).
 There is still no migration tool: each file is applied by hand, after a backup.
