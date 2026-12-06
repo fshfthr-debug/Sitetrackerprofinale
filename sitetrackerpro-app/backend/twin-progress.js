@@ -251,6 +251,56 @@ function normaliseFootprint(body) {
 // Database reads
 // ---------------------------------------------------------------------------------------------
 
+function numericOrNull(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+/**
+ * Where the survey puts the building.
+ *
+ * gis_georeferencing holds the two numbers that decide how the twin is drawn: the anchor, which
+ * is the model's own origin on the ground, and rotation_deg, which turns model axes onto grid
+ * north. The twin screen places from those when they are saved. When they are not, the
+ * footprint's centroid and its longest edge stay the fallback, and the response says so rather
+ * than passing a guess off as a surveyed position.
+ */
+async function readPlacement(db, projectId) {
+  // An older database has no georeferencing table; that is a project without a survey record,
+  // not a failed twin read.
+  const result = await db.query(
+    `SELECT crs, anchor_lat, anchor_lon, anchor_elevation, rotation_deg, scale, north_reference
+       FROM gis_georeferencing WHERE project_id = $1`,
+    [projectId]
+  ).catch(() => ({ rows: [] }));
+
+  const row = result.rows[0];
+  if (!row) {
+    return { configured: false, usable: false, source: 'footprint', reason: null };
+  }
+
+  const anchorLat = numericOrNull(row.anchor_lat);
+  const anchorLon = numericOrNull(row.anchor_lon);
+  const rotationDeg = numericOrNull(row.rotation_deg);
+  const scale = numericOrNull(row.scale);
+  const usable = anchorLat !== null && anchorLon !== null && rotationDeg !== null;
+
+  return {
+    configured: true,
+    usable,
+    source: usable ? 'georeferencing' : 'footprint',
+    crs: row.crs || null,
+    northReference: row.north_reference === 'true' ? 'true' : 'grid',
+    anchor: { lat: anchorLat, lon: anchorLon, elevation: numericOrNull(row.anchor_elevation) },
+    rotationDeg,
+    scale: scale !== null && scale > 0 ? scale : 1,
+    reason: usable
+      ? null
+      : 'The survey record has no anchor or no rotation saved, so the building is placed from its footprint.'
+  };
+}
+
 async function readProject(db, projectId) {
   const result = await db.query(
     `SELECT id, name, footprint_geojson, total_storeys, typical_storey_height_m
@@ -366,7 +416,7 @@ async function twinSummary(db, projectId) {
   const project = await readProject(db, projectId);
   const storeys = await provisionStoreys(db, projectId);
 
-  const [planned, measured, certificates, evidence, model] = await Promise.all([
+  const [planned, measured, certificates, evidence, model, placement] = await Promise.all([
     db.query(
       `SELECT storey_id, material_type, component_name, unit, SUM(quantity) AS qty, COUNT(*) AS rows
          FROM bim_components
@@ -406,7 +456,8 @@ async function twinSummary(db, projectId) {
     db.query(
       `SELECT id, file_name FROM bim_models WHERE project_id = $1 ORDER BY id DESC LIMIT 1`,
       [projectId]
-    ).catch(() => ({ rows: [] }))
+    ).catch(() => ({ rows: [] })),
+    readPlacement(db, projectId)
   ]);
 
   const byStorey = { planned: new Map(), measured: new Map(), certificates: new Map(), evidence: new Map() };
@@ -466,6 +517,8 @@ async function twinSummary(db, projectId) {
     },
     // Mode A when a model is linked, Mode B when only the footprint is known.
     mode: latestModel && /\.(ifc|glb|gltf)$/i.test(String(latestModel.file_name || '')) ? 'ifc' : 'parametric',
+    // The survey anchor and rotation the stage places from, when the project has them.
+    placement,
     model: latestModel ? { id: latestModel.id, fileName: latestModel.file_name } : null,
     storeys: levels,
     timeline: buildTimeline(levels),
@@ -587,6 +640,7 @@ function createTwinProgressModule({ app, pool, verifyToken, requireProjectAccess
 module.exports = {
   createTwinProgressModule,
   twinSummary,
+  readPlacement,
   provisionStoreys,
   updateStorey,
   saveFootprint,

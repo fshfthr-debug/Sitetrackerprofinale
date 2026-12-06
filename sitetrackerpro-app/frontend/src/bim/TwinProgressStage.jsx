@@ -11,6 +11,7 @@ import {
   footprintFrame,
   formatEtb,
   latestProgressIndex,
+  modelTurnRadians,
   scrubLabel,
   storeyLevels,
   storeyVisualState
@@ -165,7 +166,12 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
 
   const buildingName = summary?.project?.name || projectName || 'This project';
   const detail = selectedIndex === null ? null : (summary?.storeys || [])[selectedIndex] || null;
-  const frame = useMemo(() => footprintFrame(summary?.project?.footprintGeojson), [summary]);
+  // The survey anchor and rotation place the building when the project has a survey record;
+  // the footprint's own centroid is the fallback.
+  const frame = useMemo(
+    () => footprintFrame(summary?.project?.footprintGeojson, summary?.placement),
+    [summary]
+  );
   const usedFallbackFootprint = Boolean(summary) && !frame.valid;
 
   // ---------------------------------------------------------------- data -----
@@ -231,8 +237,15 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       typicalStoreyHeightM: summary.project?.typicalStoreyHeightM
     });
     const heightM = Number(summary.project?.typicalStoreyHeightM) || 3.2;
-    const footprint = footprintFrame(summary.project?.footprintGeojson);
-    const points = footprint.valid ? footprint.points : footprintFrame(fallbackFootprint()).points;
+    const footprint = footprintFrame(summary.project?.footprintGeojson, summary.placement);
+    // The stand-in rectangle goes on the surveyed anchor when there is one, so a project with
+    // no drawn footprint is still not shown at an invented site.
+    const anchorPoint = summary.placement?.usable && summary.placement.anchor
+      ? { lat: Number(summary.placement.anchor.lat), lng: Number(summary.placement.anchor.lon) }
+      : {};
+    const points = footprint.valid
+      ? footprint.points
+      : footprintFrame(fallbackFootprint(anchorPoint), summary.placement).points;
     const totalHeight = Math.max(levelsForScene.length * heightM, heightM);
 
     const storeyGroups = new Map(); // storeyIndex -> [mesh]
@@ -284,8 +297,14 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
         const extra = realWidth > 0.5 ? widthTarget / realWidth : 1;
         const holder = loaded.group;
         holder.scale.multiplyScalar(extra);
-        // Line the model's own axis up with the footprint's longest edge.
-        holder.rotation.y = footprint.valid ? -THREE.MathUtils.degToRad(footprint.bearingDeg) : 0;
+        // Turned by the saved survey rotation when there is one; the longest-edge bearing is
+        // only the guess used when no survey record places the model.
+        holder.rotation.y = footprint.valid ? modelTurnRadians(footprint) : 0;
+        // Measured from the anchor, the model's middle sits away from the scene origin; move
+        // the model onto its own footprint so the two never drift apart.
+        if (footprint.valid && footprint.origin === 'anchor') {
+          holder.position.set(footprint.centreOffsetM[0], 0, -footprint.centreOffsetM[1]);
+        }
         root.add(holder);
         holder.updateMatrixWorld(true);
 
@@ -433,6 +452,16 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
         {frame.valid && (
           <span style={{ fontSize: 10, color: 'var(--ink-3)' }}>
             {frame.widthM} × {frame.depthM} m · {frame.areaM2.toLocaleString()} m² · {levels.length} {levels.length === 1 ? 'level' : 'levels'}
+          </span>
+        )}
+        {summary?.placement?.usable && (
+          <span style={styles.badge('model')} title={tr('Placed from the project’s survey anchor and rotation, not from the footprint’s centre.')}>
+            {tr('Survey anchor')} · {Number(summary.placement.rotationDeg).toFixed(1)}°
+          </span>
+        )}
+        {summary?.placement?.configured && !summary.placement.usable && (
+          <span style={styles.badge('footprint')} title={summary.placement.reason || ''}>
+            {tr('Survey record incomplete')}
           </span>
         )}
         <button type="button" className="btn-small" style={{ marginLeft: 'auto' }} onClick={() => sceneRef.current?.frameScene()}>

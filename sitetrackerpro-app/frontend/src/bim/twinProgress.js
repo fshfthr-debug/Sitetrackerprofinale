@@ -57,17 +57,49 @@ function cleanRing(ring) {
 }
 
 /**
+ * The survey record only places a building when it can actually place one: an anchor and a
+ * rotation. A half-saved record (an anchor but no rotation, say) is reported as unusable by the
+ * API and is not used here either.
+ */
+function surveyOrigin(placement) {
+  if (!placement || placement.usable !== true) return null;
+  const lat = Number(placement.anchor?.lat);
+  const lon = Number(placement.anchor?.lon);
+  const rotationDeg = Number(placement.rotationDeg);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(rotationDeg)) return null;
+  return { lat, lon, rotationDeg };
+}
+
+/**
  * Place a lon/lat footprint in local metres.
  *
- * Returns { points, centre, widthM, depthM, areaM2, bearingDeg } where `points` are
- * [east, north] metres relative to the centroid (north positive), and `bearingDeg` is the
- * clockwise angle of the footprint's first edge from north — the rotation to apply to an IFC
- * model so its own walls line up with the drawn shape.
+ * Returns { points, centre, centreOffsetM, widthM, depthM, areaM2, bearingDeg, origin,
+ * anchor, rotationDeg, valid } where `points` are [east, north] metres relative to the origin
+ * (north positive).
+ *
+ * `placement` is the project's saved survey record from GET /api/projects/:id/twin. When it is
+ * usable the metres are measured from the survey anchor — the point the survey says the model's
+ * own origin sits on — and `rotationDeg` is the surveyed turn from model axes to grid north, so
+ * the building is drawn where the survey put it and turned the way the survey turned it. Without
+ * it the footprint's centroid is the only reference available: `origin` then reads 'centroid' and
+ * `rotationDeg` is null, which is the signal to fall back to the longest-edge bearing.
  */
-export function footprintFrame(geojson) {
+export function footprintFrame(geojson, placement = null) {
   const ring = cleanRing(footprintRing(geojson));
   if (ring.length < 3) {
-    return { points: [], centre: null, widthM: 0, depthM: 0, areaM2: 0, bearingDeg: 0, valid: false };
+    return {
+      points: [],
+      centre: null,
+      centreOffsetM: [0, 0],
+      widthM: 0,
+      depthM: 0,
+      areaM2: 0,
+      bearingDeg: 0,
+      origin: 'centroid',
+      anchor: null,
+      rotationDeg: null,
+      valid: false
+    };
   }
 
   const lngs = ring.map((point) => point[0]);
@@ -77,13 +109,22 @@ export function footprintFrame(geojson) {
     lats.reduce((total, value) => total + value, 0) / lats.length
   ];
 
+  const survey = surveyOrigin(placement);
+  const origin = survey ? [survey.lon, survey.lat] : centre;
+
   const metresPerDegreeLat = toRadians(1) * EARTH_RADIUS_M;
   const metresPerDegreeLng = metresPerDegreeLat * Math.cos(toRadians(centre[1]));
 
   const points = ring.map(([lng, lat]) => [
-    (lng - centre[0]) * metresPerDegreeLng,
-    (lat - centre[1]) * metresPerDegreeLat
+    (lng - origin[0]) * metresPerDegreeLng,
+    (lat - origin[1]) * metresPerDegreeLat
   ]);
+  // Where the footprint's middle sits relative to the anchor: the model is centred on its own
+  // footprint, so this is how far the model has to move to stand on the surveyed site.
+  const centreOffsetM = [
+    (centre[0] - origin[0]) * metresPerDegreeLng,
+    (centre[1] - origin[1]) * metresPerDegreeLat
+  ];
 
   const eastings = points.map((point) => point[0]);
   const northings = points.map((point) => point[1]);
@@ -115,12 +156,35 @@ export function footprintFrame(geojson) {
   return {
     points,
     centre,
+    centreOffsetM: [
+      Math.round(centreOffsetM[0] * 100) / 100,
+      Math.round(centreOffsetM[1] * 100) / 100
+    ],
     widthM: Math.round(widthM * 100) / 100,
     depthM: Math.round(depthM * 100) / 100,
     areaM2: Math.round(areaM2 * 100) / 100,
     bearingDeg: Math.round(bearingDeg * 100) / 100,
+    origin: survey ? 'anchor' : 'centroid',
+    anchor: survey ? { lat: survey.lat, lon: survey.lon } : null,
+    rotationDeg: survey ? survey.rotationDeg : null,
     valid: true
   };
+}
+
+/**
+ * The turn to apply to a model that is loaded in its own coordinates, in radians, for the
+ * scene's Y rotation.
+ *
+ * The survey rotation is the angle that takes model eastings/northings onto the grid
+ * (gis-placement.js: modelToSurvey), and with the scene laid out as x = east, z = −north that is
+ * a positive Y rotation. The longest-edge bearing is the opposite-signed guess the stage used
+ * before any survey record existed; it is kept only as the fallback.
+ */
+export function modelTurnRadians(frame) {
+  if (!frame) return 0;
+  const rotation = Number(frame.rotationDeg);
+  if (frame.rotationDeg !== null && Number.isFinite(rotation)) return toRadians(rotation);
+  return -toRadians(Number(frame.bearingDeg) || 0);
 }
 
 /** A rectangle footprint for a project that has not drawn one yet: say so, do not pretend. */

@@ -5,6 +5,7 @@ import {
   footprintFrame,
   formatEtb,
   latestProgressIndex,
+  modelTurnRadians,
   scrubLabel,
   storeyLevels,
   storeyName,
@@ -37,6 +38,65 @@ test('a drawn footprint becomes local metres with a real area', () => {
   expect(frame.depthM).toBeCloseTo(10, 1);
   expect(frame.areaM2).toBeCloseTo(100, 0);
   expect(frame.points).toHaveLength(4);
+});
+
+test('a saved survey anchor places the footprint from the anchor, not from its centre', () => {
+  const placement = {
+    configured: true,
+    usable: true,
+    anchor: { lat: 8.98, lon: 38.75, elevation: 2410.5 },
+    rotationDeg: 17.5,
+    scale: 1
+  };
+  const frame = footprintFrame(square, placement);
+  expect(frame.valid).toBe(true);
+  expect(frame.origin).toBe('anchor');
+  expect(frame.rotationDeg).toBe(17.5);
+  expect(frame.anchor).toEqual({ lat: 8.98, lon: 38.75 });
+  // The square starts at the anchor, so its first point is the scene origin.
+  expect(frame.points[0][0]).toBeCloseTo(0, 6);
+  expect(frame.points[0][1]).toBeCloseTo(0, 6);
+  // Its middle sits 5 m east and 5 m north of the anchor: where the model has to stand.
+  expect(frame.centreOffsetM[0]).toBeCloseTo(5, 1);
+  expect(frame.centreOffsetM[1]).toBeCloseTo(5, 1);
+  // The shape itself is unchanged by where it is measured from.
+  expect(frame.widthM).toBeCloseTo(10, 1);
+  expect(frame.areaM2).toBeCloseTo(100, 0);
+});
+
+test('without a survey record the footprint is still measured from its own centroid', () => {
+  const frame = footprintFrame(square);
+  expect(frame.origin).toBe('centroid');
+  expect(frame.rotationDeg).toBe(null);
+  expect(frame.anchor).toBe(null);
+  const meanX = frame.points.reduce((total, point) => total + point[0], 0) / frame.points.length;
+  const meanY = frame.points.reduce((total, point) => total + point[1], 0) / frame.points.length;
+  expect(meanX).toBeCloseTo(0, 6);
+  expect(meanY).toBeCloseTo(0, 6);
+});
+
+test('a half-saved survey record is not used as if it were surveyed', () => {
+  const frame = footprintFrame(square, {
+    configured: true,
+    usable: false,
+    anchor: { lat: 8.98, lon: 38.75 },
+    rotationDeg: null
+  });
+  expect(frame.origin).toBe('centroid');
+  expect(frame.rotationDeg).toBe(null);
+});
+
+test('the model turns by the survey rotation, and only guesses from the edge when unsaved', () => {
+  const surveyed = footprintFrame(square, {
+    usable: true,
+    anchor: { lat: 8.98, lon: 38.75 },
+    rotationDeg: 30
+  });
+  expect(modelTurnRadians(surveyed)).toBeCloseTo(Math.PI / 6, 6);
+
+  const guessed = footprintFrame(square);
+  expect(modelTurnRadians(guessed)).toBeCloseTo((-guessed.bearingDeg * Math.PI) / 180, 6);
+  expect(modelTurnRadians(null)).toBe(0);
 });
 
 test('a Feature wrapping the polygon is read the same way', () => {

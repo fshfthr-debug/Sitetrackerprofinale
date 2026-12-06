@@ -181,6 +181,19 @@ function fakeDb() {
       if (/FROM bim_models/.test(text)) {
         return { rows: [{ id: 2, file_name: 'block-c.ifc' }] };
       }
+      if (/FROM gis_georeferencing/.test(text)) {
+        return {
+          rows: [{
+            crs: 'EPSG:32637',
+            anchor_lat: '8.98000000',
+            anchor_lon: '38.75000000',
+            anchor_elevation: '2410.500',
+            rotation_deg: '17.5000',
+            scale: '1.00000000',
+            north_reference: 'grid'
+          }]
+        };
+      }
       if (/INSERT INTO project_storeys/.test(text)) return { rows: [] };
       throw new Error(`unexpected query: ${text.slice(0, 60)}`);
     }
@@ -209,10 +222,63 @@ test('the twin summary rolls quantities, money, certificates and photos onto the
   assert.equal(summary.storeys[1].visualState, 'active');
   assert.equal(summary.storeys[2].visualState, 'not_started');
 
+  // The survey record travels with the summary so the stage can place from it.
+  assert.equal(summary.placement.configured, true);
+  assert.equal(summary.placement.usable, true);
+  assert.equal(summary.placement.source, 'georeferencing');
+  assert.equal(summary.placement.anchor.lat, 8.98);
+  assert.equal(summary.placement.anchor.lon, 38.75);
+  assert.equal(summary.placement.anchor.elevation, 2410.5);
+  assert.equal(summary.placement.rotationDeg, 17.5);
+  assert.equal(summary.placement.scale, 1);
+  assert.equal(summary.placement.northReference, 'grid');
+
   assert.deepEqual(summary.timeline.map((row) => row.cumulativeEtb), [1480, 1480, 1480]);
   assert.equal(summary.totals.measuredEtb, 1480);
   assert.equal(summary.totals.completed, 1);
   assert.equal(summary.totals.evidencePhotos, 3);
+});
+
+test('a project with no survey record says so, rather than inventing a placement', async () => {
+  const db = fakeDb();
+  const original = db.query;
+  db.query = async (sql, params) => {
+    if (/FROM gis_georeferencing/.test(String(sql))) return { rows: [] };
+    return original(sql, params);
+  };
+  const summary = await twin.twinSummary(db, 7);
+  assert.equal(summary.placement.configured, false);
+  assert.equal(summary.placement.usable, false);
+  assert.equal(summary.placement.source, 'footprint');
+});
+
+test('half a survey record is kept but not used to place the building', async () => {
+  const db = fakeDb();
+  const original = db.query;
+  db.query = async (sql, params) => {
+    if (/FROM gis_georeferencing/.test(String(sql))) {
+      return { rows: [{ crs: 'EPSG:32637', anchor_lat: '8.98', anchor_lon: '38.75', rotation_deg: null, scale: null }] };
+    }
+    return original(sql, params);
+  };
+  const summary = await twin.twinSummary(db, 7);
+  assert.equal(summary.placement.configured, true);
+  assert.equal(summary.placement.usable, false);
+  assert.equal(summary.placement.source, 'footprint');
+  // A missing rotation is named, not replaced with a zero that would look surveyed.
+  assert.equal(summary.placement.rotationDeg, null);
+  assert.match(summary.placement.reason, /anchor or no rotation/);
+});
+
+test('a database without a georeferencing table reads as no survey record', async () => {
+  const db = fakeDb();
+  const original = db.query;
+  db.query = async (sql, params) => {
+    if (/FROM gis_georeferencing/.test(String(sql))) throw new Error('relation "gis_georeferencing" does not exist');
+    return original(sql, params);
+  };
+  const summary = await twin.twinSummary(db, 7);
+  assert.equal(summary.placement.configured, false);
 });
 
 test('a project with no linked model reports the parametric mode, not an empty IFC one', async () => {
