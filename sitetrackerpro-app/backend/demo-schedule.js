@@ -4,8 +4,9 @@
 //
 // Kept as data rather than a file the seeder reads: the container starts from whatever was
 // copied into the image, and a seeding step that depends on a relative path is a seeding step
-// that fails on the day it matters. The dates, weights and predecessors are the same ones in
-// demo/nefas-silk-schedule.xml, so the same file can be imported live in a demonstration.
+// that fails on the day it matters. A Microsoft Project XML export of this programme imports
+// with the same dates, weights and predecessors, so a demonstration can still be run from a
+// plan file exported out of Project.
 //
 // Weighted by duration, the activities come to 18.0% complete, which is the physical progress
 // the rest of the demo records.

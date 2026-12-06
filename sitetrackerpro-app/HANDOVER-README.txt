@@ -84,8 +84,11 @@ As an admin:
      The programme arrives with the rest of the reference project.
   2. Delivery -> Schedule & WBS. Bars are positioned from the plan dates;
      progress 18.0%, weighted by duration, matches the progress screen.
-  3. Re-import a plan live: use demo/nefas-silk-schedule.xml (this is the same
-     file the seeder writes, exported the way Microsoft Project exports it).
+  3. Re-import a plan live: export a plan from Microsoft Project
+     (File > Save As > "XML Format (*.xml)") and import it. The sample file this
+     handover used to ship, demo/nefas-silk-schedule.xml, has been removed; the
+     programme the seeder writes in backend/demo-schedule.js is the reference
+     for the XML shape the parser expects.
   4. Assurance -> MoR tax audit -> "Peachtree journal (CSV)". The notice under
      the header states the line count and that debits equal credits.
 
@@ -111,7 +114,8 @@ Not verified here:
     workspace (DATABASE_URL is unset, port 5432 refuses connections), so the
     insert into project_schedule_tasks has never run against a real database.
   - A real Microsoft Project export. The parser was tested against Project's
-    documented XML shape, and demo/nefas-silk-schedule.xml is written in it.
+    documented XML shape, which the reference programme in
+    backend/demo-schedule.js is written in.
     If you export a real .mpp and something is off, send it and it will be
     fixed against that file.
   - The Peachtree import itself: the CSV is standard and balanced, but Sage 50
@@ -148,5 +152,5 @@ frontend/src/i18n/translations.js       nav.schedule (en, am, om)
 frontend/src/i18n/so.js                 nav.schedule (Somali)
 frontend/src/i18n/ti.js                 nav.schedule (Tigrinya)
 frontend/src/i18n/ui/part32.js          new — the screen in am / om
-demo/nefas-silk-schedule.xml            sample MS Project XML to import live
+demo/nefas-silk-schedule.xml            removed — export a plan from Project instead
 HANDOVER-EDITS.md                       the three edits for backend-v3-enhanced.js
