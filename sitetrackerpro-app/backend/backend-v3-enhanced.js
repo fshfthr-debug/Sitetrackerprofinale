@@ -1335,13 +1335,21 @@ app.post('/api/users', verifyToken, requireAdmin, authz.requireTenantScope(), au
   const { problems, values } = readMember(req.body || {}, validatePassword);
   if (problems.length > 0) return res.status(400).json({ error: problems[0], problems });
 
+  // The free-text company column is only what the Team list prints under a name. An
+  // invite always belongs to the inviter's company, so a blank field is filled from the
+  // tenant: the colleague then reads the same as the owner's own row.
+  const tenantName = req.user && req.user.company && req.user.company.name
+    ? String(req.user.company.name).slice(0, 255)
+    : null;
+
   try {
     const user = await createMember({
       pool,
       hash: password => bcrypt.hash(password, 10),
       // A new colleague joins the inviter's company, never another one.
       companyId: req.companyId,
-      ...values
+      ...values,
+      company: values.company || tenantName
     });
 
     console.log('[' + new Date().toISOString() + '] Account created: user ' + user.id + ' (' +
