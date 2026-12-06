@@ -11,6 +11,7 @@ import { buildCsv, downloadCsv, safeFilePart, todayStamp } from './csv';
 import { CONTROL_POINT_STATUSES, INITIAL_CONTROL_POINT_STATUSES, parseControlPointText, statusLabel } from './controlPoints';
 import { loadTwinModelWithConversion, twinModelKind, twinModelUrl } from './bim/twinModel';
 import { addStageEnvironment } from './bim/stageEnvironment';
+import TwinProgressStage from './bim/TwinProgressStage';
 import moduleGisPhoto from './assets/module-gis.jpg';
 import moduleBimPhoto from './assets/module-bim.jpg';
 import moduleSurveyPhoto from './assets/module-survey.jpg';
@@ -4906,6 +4907,7 @@ function ThreeDViewerScreen({ token, projects, activeProject, setCurrentScreen }
             <p>{tr('Preparing the IFC geometry engine. The first load downloads the WebAssembly module.')}</p>
           </div>
         }>
+          <TwinProgressStage token={token} projectId={activeProject?.id} projectName={activeProject?.name} />
           <BimViewer token={token} projects={projects} activeProject={activeProject} />
         </React.Suspense>
       ) : (

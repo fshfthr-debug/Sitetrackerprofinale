@@ -640,13 +640,18 @@ psql "$DATABASE_URL" -1 -f database/migrations/2026-12-04-payment-certificates.s
 psql "$DATABASE_URL" -1 -f database/migrations/2026-12-05-certificate-rejected-reason.sql
 psql "$DATABASE_URL" -1 -f database/migrations/2026-12-05-measurement-claim-index.sql
 psql "$DATABASE_URL" -1 -f database/migrations/2026-12-06-backfill-member-company.sql
+psql "$DATABASE_URL" -1 -f database/migrations/005_4d_digital_twin_progress.sql
 ```
 
 The first adds the payment-certificate tables; the second adds `payment_certificates.rejected_reason`
 (without it, rejecting a certificate fails); the third drops a measurement index that broke
 certificate recalculation; the fourth copies each company's name into the free-text `company`
 column of colleagues invited before the Team screen filled it, so the Team list shows their
-company. Only empty member rows are touched, and re-running it does nothing. A database that has
+company. Only empty member rows are touched, and re-running it does nothing. The last one adds the
+4D twin's levels (`project_storeys`), the footprint and storey-count columns on `projects`, and a
+`storey_id` on `boq_measurements` and `bim_components` so quantities roll up by floor; it is
+order-independent, because on a database that has not run the payment-certificate migration yet
+it skips `boq_measurements` with a notice and can be re-run afterwards. A database that has
 run only the first is not up to date.
 
 Never re-run `database/schema.sql` against a live database (it duplicates the 51 seed materials).
