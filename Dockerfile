@@ -24,7 +24,7 @@ RUN wget -q "https://ftp.gnu.org/gnu/libredwg/libredwg-${LIBREDWG_VERSION}.tar.x
  && tar -xf "libredwg-${LIBREDWG_VERSION}.tar.xz" \
  && cd "libredwg-${LIBREDWG_VERSION}" \
  && ./configure --prefix=/usr/local --disable-bindings --disable-python \
- && make -j"$(nproc)" \
+ && make -j2 \
  && make install \
  && strip --strip-unneeded /usr/local/lib/libredwg.so.* /usr/local/bin/dwg2dxf \
  && LD_LIBRARY_PATH=/usr/local/lib dwg2dxf --version
