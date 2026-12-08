@@ -19,6 +19,7 @@ const multer = require('multer');
 const rateLimit = require('express-rate-limit');
 const cadIo = require('./cad-io');
 const dxfReader = require('./dxf');
+const cadStructure = require('./cad-structure');
 const { createStorage, isStorageNotFound } = require('./storage');
 const dwgConverter = require('./dwg');
 const placementModule = require('./gis-placement');
@@ -1178,8 +1179,11 @@ module.exports = function createGisModule({
 
     let crsNote = '';
     let featureCollection;
+    // Kept for the structural reading returned with a DXF import (see cad-structure.js).
+    let dxfParsed = null;
     if (format === 'dxf') {
       const parsed = dxfReader.parseDxf(text);
+      dxfParsed = parsed;
       const drawable = parsed.featureCollection.features.filter(feature => feature.geometry
         && ['Point', 'MultiPoint', 'LineString', 'MultiLineString', 'Polygon', 'MultiPolygon'].includes(feature.geometry.type));
       if (!drawable.length) {
@@ -1295,7 +1299,17 @@ module.exports = function createGisModule({
       req
     });
 
-    res.status(201).json({ ...datasetSummary(result.rows[0]), crsNote });
+    // The same upload that became a map layer also answers what can be built from it: layers
+    // named COLS, BEAM, SLAB, WALL, STEEL, FOOTING or GLAZ come back grouped with sizes in metres.
+    const cadStructureReadout = dxfParsed
+      ? cadStructure.structureFromParsed(dxfParsed, {
+        unitCode: dxfReader.dxfUnits(text),
+        file: req.file.originalname,
+        format: 'dxf'
+      })
+      : null;
+
+    res.status(201).json({ ...datasetSummary(result.rows[0]), crsNote, cadStructure: cadStructureReadout });
   }));
 
   // Reproject stored coordinates into another supported CRS. This changes the dataset in place;
@@ -1603,6 +1617,7 @@ module.exports = function createGisModule({
   // The same 25 MB ceiling backend/dwg.js enforces, so the two messages cannot disagree.
   const cadUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } }).single('file');
   const cadLimiter = limiter('cad-convert', 10, 'Too many DWG conversions in a minute. Wait a moment before trying again.');
+  const cadParseLimiter = limiter('cad-structure', 20, 'Too many drawing reads in a minute. Wait a moment before trying again.');
 
   app.get('/api/cad/status', verifyToken, asyncHandler(async (req, res) => {
     const enabled = await dwgConverter.converterAvailable();
@@ -1649,6 +1664,67 @@ module.exports = function createGisModule({
       if (err && err.code && err.status) return res.status(err.status).json({ error: err.message });
       throw err;
     }
+  }));
+
+  // Read a floor plan as structure, without storing it.
+  //
+  // The map import keeps every entity for drawing. This endpoint answers the other question a 3D
+  // view asks: which layer is a column, which is a slab, where each member stands, and how big it
+  // is in metres. The BIM viewer and the 4D twin call it with the uploaded DXF or DWG, then build
+  // pad footings, bar cages, columns, beams, slabs, walls and glazing from what comes back.
+  // Nothing is written to the database here.
+  app.post('/api/cad/structure', verifyToken, cadParseLimiter, (req, res, next) => {
+    cadUpload(req, res, err => {
+      if (err) {
+        const message = err.code === 'LIMIT_FILE_SIZE'
+          ? 'The drawing is larger than 25 MB.'
+          : `The upload could not be read: ${err.message}`;
+        return res.status(400).json({ error: message });
+      }
+      next();
+    });
+  }, asyncHandler(async (req, res) => {
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({ error: 'Attach a .dxf or .dwg file in the "file" field.' });
+    }
+
+    const extension = String(req.file.originalname || '').split('.').pop().toLowerCase();
+    const isDwg = extension === 'dwg';
+    let dxfText = '';
+
+    try {
+      if (isDwg) {
+        const converted = await dwgConverter.convertDwg(req.file.buffer);
+        dxfText = converted.dxf;
+      } else {
+        dxfText = req.file.buffer.toString('utf8').replace(/^\uFEFF/, '');
+      }
+    } catch (err) {
+      if (err && err.code && err.status) return res.status(err.status).json({ error: err.message });
+      throw err;
+    }
+
+    if (!/ENTITIES/i.test(dxfText.slice(0, 400000))) {
+      return res.status(400).json({
+        error: isDwg
+          ? 'The DWG was converted but has no ENTITIES section, so no geometry could be read.'
+          : 'This file is not an ASCII DXF drawing. Save it as DXF R2000 (ASCII), or upload the DWG.'
+      });
+    }
+
+    const parsed = dxfReader.parseDxf(dxfText);
+    const structure = cadStructure.structureFromParsed(parsed, {
+      unitCode: dxfReader.dxfUnits(dxfText),
+      file: req.file.originalname,
+      format: isDwg ? 'dwg' : 'dxf'
+    });
+
+    res.json({
+      ...structure,
+      entityCounts: parsed.entityCounts,
+      skipped: parsed.skipped,
+      sizeBytes: req.file.size
+    });
   }));
 
   // Survey control points as CAD / interchange files. The table stores latitude and longitude,
