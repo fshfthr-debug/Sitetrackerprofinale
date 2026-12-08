@@ -3,7 +3,29 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
 import { tr } from '../i18n/ui';
 import { addStageEnvironment } from './stageEnvironment';
+import { GROUND_IMAGERY_ATTRIBUTION } from './siteImagery';
+import {
+  disposeGroundMarker,
+  formatLatLng,
+  groundMarker,
+  groundPointFromEvent,
+  latLngFromStageMetres,
+  placeGroundMarker,
+  sitePointFromTwin,
+  stagePointToMetres
+} from './siteCoordinates';
 import { loadTwinModelWithConversion, twinModelUrl } from './twinModel';
+import {
+  applyInspectMode,
+  applyTradeStage,
+  buildCadBuilding,
+  buildFootprintStorey,
+  disposeCadBuilding,
+  structuralTakeoffRows,
+  takeoffCsv,
+  TRADE_STAGES
+} from './structuralAssemblies';
+import { cadStructureLabel, readCadStructure } from './cadStructure';
 import {
   assignMeshesToStoreys,
   cumulativeEtb,
@@ -61,6 +83,7 @@ const styles = {
   canvasHost: { position: 'absolute', inset: 0 },
   overlay: { position: 'absolute', left: 10, top: 10, display: 'flex', gap: 6, flexWrap: 'wrap' },
   chip: { fontSize: 9.5, background: 'rgba(10,42,64,0.86)', color: '#fff', padding: '5px 9px', borderRadius: 6 },
+  chipButton: { fontSize: 9, fontFamily: 'inherit', background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,0.5)', borderRadius: 4, padding: '1px 5px', marginLeft: 6, cursor: 'pointer' },
   inspector: { borderLeft: '1px solid var(--line)', padding: 14, overflow: 'auto', maxHeight: 620 },
   card: { border: '1px solid var(--line)', borderRadius: 10, padding: 12, marginBottom: 10, background: 'var(--surface)' },
   label: { fontSize: 9, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--ink-3)', margin: '0 0 6px' },
@@ -109,38 +132,6 @@ function materialFor(kind) {
   });
 }
 
-function shapeFromRing(points) {
-  const shape = new THREE.Shape();
-  points.forEach(([east, north], index) => {
-    if (index === 0) shape.moveTo(east, north);
-    else shape.lineTo(east, north);
-  });
-  shape.closePath();
-  return shape;
-}
-
-/** A slab + columns for one level, laid on the footprint in metres. */
-function buildParametricLevel(points, { elevationM, heightM, kind }) {
-  const group = new THREE.Group();
-  const material = materialFor(kind);
-  const thickness = Math.min(Math.max(heightM * 0.08, 0.16), 0.35);
-
-  const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(shapeFromRing(points), { depth: thickness, bevelEnabled: false }), material);
-  // The shape is drawn in plan (east × north); lay it flat with its thickness going up.
-  slab.rotation.x = -Math.PI / 2;
-  slab.position.y = elevationM - thickness;
-  group.add(slab);
-
-  const columnSize = Math.min(Math.max(Math.min(...footprintSpan(points)) * 0.035, 0.22), 0.6);
-  points.forEach(([east, north]) => {
-    const column = new THREE.Mesh(new THREE.BoxGeometry(columnSize, heightM, columnSize), material);
-    column.position.set(east, elevationM + heightM / 2, -north);
-    group.add(column);
-  });
-
-  return group;
-}
-
 function footprintSpan(points) {
   const easts = points.map((point) => point[0]);
   const norths = points.map((point) => point[1]);
@@ -156,6 +147,23 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
   const [modelStatus, setModelStatus] = useState('');
   const [scrubIndex, setScrubIndex] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState(null);
+  // The coordinate of the last point clicked on the ground or on the building: what an operator
+  // needs to line a design up with the site rather than with a guessed place.
+  const [picked, setPicked] = useState(null);
+  const [copied, setCopied] = useState(false);
+  // See the concrete and the steel together, see the steel alone, or just the trade
+  // the site is working on: a real stage of the build, not a whole floor at once.
+  const [xray, setXray] = useState(false);
+  const [rebarOnly, setRebarOnly] = useState(false);
+  const [tradeStage, setTradeStage] = useState(TRADE_STAGES.length - 1);
+  const [storeyQuantities, setStoreyQuantities] = useState([]);
+  const [sendState, setSendState] = useState('');
+  const [sending, setSending] = useState(false);
+  // A 2D structural floor plan read by the server, used instead of the drawn footprint.
+  const [cadPlan, setCadPlan] = useState(null);
+  const [cadBusy, setCadBusy] = useState(false);
+  const [cadError, setCadError] = useState('');
+  const quantitiesRef = useRef([]);
 
   const authHeaders = useMemo(() => (token ? { Authorization: `Bearer ${token}` } : {}), [token]);
 
@@ -166,6 +174,12 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
 
   const buildingName = summary?.project?.name || projectName || 'This project';
   const detail = selectedIndex === null ? null : (summary?.storeys || [])[selectedIndex] || null;
+  const activeLevel = levels[Math.min(Math.max(scrubIndex, 0), Math.max(levels.length - 1, 0))] || null;
+  const activeQuantities = storeyQuantities.find((storey) => storey.index === activeLevel?.index) || null;
+  const buildingTotals = storeyQuantities.reduce((sum, storey) => ({
+    concreteM3: sum.concreteM3 + (storey.quantities.concreteM3 || 0),
+    steelKg: sum.steelKg + (storey.quantities.steelKg || 0)
+  }), { concreteM3: 0, steelKg: 0 });
   // The survey anchor and rotation place the building when the project has a survey record;
   // the footprint's own centroid is the fallback.
   const frame = useMemo(
@@ -173,6 +187,57 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     [summary]
   );
   const usedFallbackFootprint = Boolean(summary) && !frame.valid;
+  // Where the scene's origin sits on the earth: the survey anchor when the project has one,
+  // otherwise its drawn footprint's middle. That is what the ground imagery is centred on, so
+  // the satellite tiles line up with the building rather than with an invented place.
+  const sitePoint = useMemo(() => sitePointFromTwin(summary), [summary]);
+
+  const allRows = useMemo(() => structuralTakeoffRows(
+    storeyQuantities.map((storey) => ({ index: storey.index, phase: storey.name, quantities: storey.quantities }))
+  ), [storeyQuantities]);
+
+  // The concrete and steel the geometry was drawn from go into the same register the
+  // IFC take-off uses, through the same import. Nothing is typed by hand.
+  const sendToBoq = () => {
+    if (!projectId || !token) { setSendState('Choose the active project and sign in first.'); return; }
+    if (allRows.length === 0) { setSendState('This building has no calculated quantities yet.'); return; }
+    setSending(true);
+    setSendState('');
+    const form = new FormData();
+    form.append('projectId', String(projectId));
+    form.append('file', new Blob([takeoffCsv(allRows)], { type: 'text/csv' }), 'structural-takeoff.csv');
+    fetch(`${API_URL}/api/bim/import`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: form
+    })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || `HTTP ${response.status}`);
+        const saved = payload.parsed ? payload.parsed.rowsFound : null;
+        setSendState(`Saved${saved != null ? ` ${saved}` : ''} rows to the BOQ register.`);
+      })
+      .catch((err) => setSendState(`Failed: ${err.message}`))
+      .finally(() => setSending(false));
+  };
+
+  // Reads a CAD floor plan as structure and rebuilds the stage from its layers.
+  const openCadPlan = (file) => {
+    if (!file) return;
+    setCadBusy(true);
+    setCadError('');
+    readCadStructure(file, { token })
+      .then((read) => setCadPlan(read))
+      .catch((err) => setCadError(err.message))
+      .finally(() => setCadBusy(false));
+  };
+
+  // Copies the coordinate as text, so it can be pasted into a design file or a survey record.
+  const copyPicked = () => {
+    const text = formatLatLng(picked);
+    if (!text || !navigator.clipboard || !navigator.clipboard.writeText) return;
+    navigator.clipboard.writeText(text).then(() => setCopied(true)).catch(() => setCopied(false));
+  };
 
   // ---------------------------------------------------------------- data -----
   useEffect(() => {
@@ -231,6 +296,9 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
 
     const root = new THREE.Group();
     scene.add(root);
+    // Where the last click landed, drawn on the ground so the picked point stays visible.
+    const pickMarker = groundMarker();
+    scene.add(pickMarker);
 
     const levelsForScene = storeyLevels(summary.storeys || [], {
       totalStoreys: summary.project?.totalStoreys,
@@ -265,15 +333,50 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       const size = box.getSize(new THREE.Vector3());
       const distance = Math.max(size.length() * 1.5, 18);
       stage.setTileSize(Math.max(0.4, size.length() / 3));
+      // Real satellite ground under the model, sized to the building so the patch reaches well
+      // past its corners. It fades into the generated land, which still carries the horizon.
+      if (sitePoint) {
+        stage.showSiteImagery({
+          lat: sitePoint.lat,
+          lng: sitePoint.lon,
+          spanM: Math.max(size.length() * 2.4, 140)
+        });
+      }
       camera.near = Math.max(distance / 500, 0.01);
-      camera.far = Math.max(distance * 8, 2200);
+      // Far enough to contain the stage's sky dome (radius 4200 m) and the ground haze, or the
+      // sky is clipped away and the stage is left on the renderer's black clear colour.
+      camera.far = Math.max(distance * 8, 5200);
       camera.position.set(centre.x + distance * 0.62, centre.y + distance * 0.5, centre.z + distance * 0.78);
       camera.updateProjectionMatrix();
       controls.target.copy(centre);
       controls.update();
     };
 
-    if (summary.mode === 'ifc' && summary.model?.id) {
+    let cadBuilt = null;
+
+    if (cadPlan) {
+      // Mode C — the drawing: every structural layer becomes real parts, repeated on
+      // each storey, with the quantities the parts were built from.
+      cadBuilt = buildCadBuilding(cadPlan, {
+        storeyCount: Math.max(levelsForScene.length, 1),
+        heightM
+      });
+      const builtStoreys = cadBuilt.storeys.map((storey) => {
+        storey.group.userData.storeyIndex = storey.index;
+        storey.group.children.forEach((mesh) => register(storey.index, mesh));
+        root.add(storey.group);
+        return {
+          index: storey.index,
+          name: storey.name,
+          elevationM: storey.elevationM,
+          group: storey.group,
+          quantities: storey.quantities
+        };
+      });
+      quantitiesRef.current = builtStoreys;
+      setStoreyQuantities(builtStoreys.map(({ group, ...rest }) => rest));
+      frameScene();
+    } else if (summary.mode === 'ifc' && summary.model?.id) {
       // Mode A — the linked model, grouped onto the levels by elevation.
       loadTwinModelWithConversion(
         twinModelUrl(summary.project.id || projectId, summary.model.id),
@@ -335,25 +438,45 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
         if (!disposed) setError(`The model could not be drawn; the footprint view is shown instead. ${err.message}`);
       });
     } else {
-      // Mode B — extrude the drawn footprint, one slab and column set per level.
+      // Mode B — the drawn footprint built as real structure, one level at a time:
+      // pad footings and bar cages, RC columns and beams, a ribbed slab, HCB infill,
+      // a glazed facade and a steel frame. Each part carries the trade it belongs to.
+      const spans = footprintSpan(points);
+      const columnSize = Math.min(Math.max(Math.min(spans[0], spans[1]) * 0.018, 0.25), 0.55);
+      const built = [];
       levelsForScene.forEach((level) => {
-        const kindGuess = storeyVisualState(level, levelsForScene.length - 1);
-        const group = buildParametricLevel(points, {
+        const storey = buildFootprintStorey({
+          points,
           elevationM: level.elevationM,
           heightM,
-          kind: kindGuess
+          index: level.index,
+          columnSize
         });
-        group.userData.storeyIndex = level.index;
-        group.children.forEach((mesh) => register(level.index, mesh));
-        root.add(group);
+        storey.group.userData.storeyIndex = level.index;
+        storey.group.children.forEach((mesh) => register(level.index, mesh));
+        root.add(storey.group);
+        built.push({
+          index: level.index,
+          name: level.name,
+          elevationM: level.elevationM,
+          group: storey.group,
+          quantities: storey.quantities
+        });
       });
+      quantitiesRef.current = built;
+      setStoreyQuantities(built.map(({ group, ...rest }) => rest));
       frameScene();
     }
 
     // ------------------------------------------------------ visual state -----
-    const applyVisualState = (scrub) => {
+    // Kept here so a scrub or a trade change never undoes the inspection mode.
+    let inspectMode = 'solid';
+    const applyVisualState = (scrub, stage = TRADE_STAGES.length - 1) => {
       storeyGroups.forEach((meshes, index) => {
-        const level = levelsForScene[index] || { status: 'not_started', completionPct: 0, index };
+        const level = levelsForScene[index]
+          || (levelsForScene.length === 0
+            ? { status: 'completed', completionPct: 100, index }
+            : { status: 'not_started', completionPct: 0, index });
         const state = storeyVisualState(level, scrub);
         meshes.forEach((mesh) => {
           const base = mesh.userData.originalMaterial || mesh.userData.baseMaterial || mesh.material;
@@ -369,17 +492,36 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
             mesh.userData.stateMaterial = stateMaterial;
             mesh.material = stateMaterial;
           }
-          mesh.visible = true;
+          // On the level being worked on, only the trades already reached are standing.
+          // A finished level shows every trade; a future one stays a wireframe outline.
+          const trade = mesh.userData.tradeStage;
+          mesh.visible = state === 'active' && trade !== undefined ? trade <= stage : true;
         });
       });
+      // Footings and slabs live under and over a level, so trim the whole set once more.
+      if (quantitiesRef.current.length > 0) {
+        const activeLevel = levelsForScene[Math.min(scrub, Math.max(levelsForScene.length - 1, 0))];
+        quantitiesRef.current.forEach((storey) => {
+          const isActive = activeLevel && storey.index === activeLevel.index;
+          const state = storeyVisualState(activeLevel || {}, scrub);
+          if (isActive && (state === 'active' || state === 'complete')) {
+            applyTradeStage(storey.group, state === 'active' ? stage : TRADE_STAGES.length - 1);
+          } else {
+            applyTradeStage(storey.group, TRADE_STAGES.length - 1);
+          }
+        });
+      }
+      if (inspectMode !== 'solid') applyInspectMode(root, inspectMode);
     };
 
-    sceneRef.current = { applyVisualState, frameScene, dispose: () => {
+    sceneRef.current = { applyVisualState, frameScene, setInspect: (mode) => { inspectMode = mode; applyInspectMode(root, mode); }, dispose: () => {
       disposed = true;
       controls.dispose();
       stage.dispose();
+      disposeGroundMarker(pickMarker);
       renderer.dispose();
       if (modelHandle) modelHandle.dispose();
+      if (cadBuilt) disposeCadBuilding(cadBuilt);
       if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement);
     } };
 
@@ -404,6 +546,22 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
       const hit = raycaster.intersectObjects(root.children, true).find((entry) => entry.object.visible);
+
+      // The coordinate is read from the surface the click touched: the building's own face when it
+      // landed on the building, the ground plane otherwise. The stage's origin is the survey
+      // anchor (or the footprint's middle), so the metres become the place under the pointer.
+      const point = groundPointFromEvent(event, { camera, renderer, raycaster, hit });
+      if (point && sitePoint) {
+        const { eastM, northM } = stagePointToMetres(point);
+        const latLng = latLngFromStageMetres(sitePoint, eastM, northM);
+        if (latLng) {
+          const span = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3()).length();
+          placeGroundMarker(pickMarker, point, Math.max(span / 40, 0.35));
+          setPicked({ ...latLng, eastM, northM });
+          setCopied(false);
+        }
+      }
+
       if (!hit) { setSelectedIndex(null); return; }
       let node = hit.object;
       while (node && node.userData.storeyIndex === undefined && node !== root) node = node.parent;
@@ -424,12 +582,20 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       cleanup();
       sceneRef.current = null;
     };
-  }, [summary, projectId, projectName, authHeaders]);
+  }, [summary, projectId, projectName, authHeaders, sitePoint, cadPlan]);
 
   // Scrubbing recolours what is already built; it never reloads or re-reads the data.
   useEffect(() => {
-    if (sceneRef.current && sceneRef.current.applyVisualState) sceneRef.current.applyVisualState(scrubIndex);
-  }, [scrubIndex]);
+    if (sceneRef.current && sceneRef.current.applyVisualState) sceneRef.current.applyVisualState(scrubIndex, tradeStage);
+  }, [scrubIndex, tradeStage]);
+
+  // Seeing the concrete and the bars at the same time is a real inspection need, so
+  // the mode is on the stage itself rather than buried in a settings screen.
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene || !scene.setInspect) return;
+    scene.setInspect(rebarOnly ? 'rebar' : xray ? 'xray' : 'solid');
+  }, [xray, rebarOnly]);
 
   if (!projectId) {
     return (
@@ -446,8 +612,8 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     <div style={styles.panel}>
       <div style={styles.head}>
         <h3 style={styles.title}>{tr('4D progress — the building as it stands')}</h3>
-        <span style={styles.badge(summary?.mode === 'ifc' ? 'model' : 'footprint')}>
-          {summary?.mode === 'ifc' ? tr('IFC model') : tr('Footprint extrusion')}
+        <span style={styles.badge(summary?.mode === 'ifc' || cadPlan ? 'model' : 'footprint')}>
+          {summary?.mode === 'ifc' ? tr('IFC model') : cadPlan ? tr('CAD floor plan') : tr('Footprint extrusion')}
         </span>
         {frame.valid && (
           <span style={{ fontSize: 10, color: 'var(--ink-3)' }}>
@@ -464,12 +630,31 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
             {tr('Survey record incomplete')}
           </span>
         )}
-        <button type="button" className="btn-small" style={{ marginLeft: 'auto' }} onClick={() => sceneRef.current?.frameScene()}>
+        <label className="btn-small" style={{ marginLeft: 'auto', cursor: cadBusy ? 'wait' : 'pointer' }} title={tr('Build the stage from a DXF or DWG floor plan')}>
+          {cadBusy ? tr('Reading the drawing…') : tr('Open CAD floor plan')}
+          <input
+            type="file"
+            accept=".dxf,.dwg"
+            style={{ display: 'none' }}
+            disabled={cadBusy}
+            onChange={(event) => {
+              const file = event.target.files && event.target.files[0];
+              event.target.value = '';
+              openCadPlan(file);
+            }}
+          />
+        </label>
+        {cadPlan && (
+          <button type="button" className="btn-small" onClick={() => setCadPlan(null)}>
+            {tr('Use footprint')}
+          </button>
+        )}
+        <button type="button" className="btn-small" onClick={() => sceneRef.current?.frameScene()}>
           {tr('Fit')}
         </button>
       </div>
 
-      {error && <div style={styles.error}>{error}</div>}
+      {(error || cadError) && <div style={styles.error}>{error || cadError}</div>}
       {loading && <p style={{ ...styles.hint, padding: '0 16px' }}>{tr('Reading the levels and quantities…')}</p>}
 
       <div style={styles.body}>
@@ -485,6 +670,46 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
             {usedFallbackFootprint && (
               <span style={styles.chip}>{tr('No footprint drawn yet — a stand-in rectangle is shown')}</span>
             )}
+            {sitePoint && (
+              <span style={styles.chip}>{tr('Satellite ground')} · {GROUND_IMAGERY_ATTRIBUTION}</span>
+            )}
+            {cadPlan && (
+              <span style={styles.chip} title={cadPlan.unitsNote}>
+                {cadPlan.file} · {cadStructureLabel(cadPlan)} · {cadPlan.detectedUnit}
+              </span>
+            )}
+            {picked && (
+              <span style={styles.chip}>
+                {formatLatLng(picked)}
+                <button type="button" style={styles.chipButton} onClick={copyPicked}>
+                  {copied ? tr('Copied') : tr('Copy')}
+                </button>
+              </span>
+            )}
+            {summary?.mode !== 'ifc' && storeyQuantities.length > 0 && (
+              <>
+                <span style={styles.chip}>
+                  {tr('X-Ray concrete')}
+                  <button
+                    type="button"
+                    style={styles.chipButton}
+                    onClick={() => { setXray((on) => !on); setRebarOnly(false); }}
+                  >
+                    {xray ? tr('On') : tr('Off')}
+                  </button>
+                </span>
+                <span style={styles.chip}>
+                  {tr('Inspect rebar')}
+                  <button
+                    type="button"
+                    style={styles.chipButton}
+                    onClick={() => { setRebarOnly((on) => !on); setXray(false); }}
+                  >
+                    {rebarOnly ? tr('On') : tr('Off')}
+                  </button>
+                </span>
+              </>
+            )}
             {modelStatus && summary?.mode === 'ifc' && <span style={styles.chip}>{modelStatus}</span>}
           </div>
         </div>
@@ -499,6 +724,67 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
               <p style={styles.hint}>
                 {tr('Solid = complete · amber = level in progress · wireframe = not started yet.')}
               </p>
+              <p style={styles.hint}>
+                {tr('Clicking the ground or the building also reports the latitude and longitude of the point you touched, so a design can be lined up with the site.')}
+              </p>
+              {activeQuantities && (
+                <>
+                  <p style={{ ...styles.label, marginTop: 12 }}>
+                    {tr('Trades on')} {activeLevel ? activeLevel.name : '—'}
+                  </p>
+                  <table style={styles.table}>
+                    <thead>
+                      <tr>
+                        <th style={styles.th}>{tr('Trade')}</th>
+                        <th style={styles.th}>{tr('Concrete m³')}</th>
+                        <th style={styles.th}>{tr('Steel kg')}</th>
+                        <th style={styles.th}>{tr('Show')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {TRADE_STAGES.map((stage, index) => {
+                        const row = activeQuantities.quantities.stages[index] || {};
+                        return (
+                          <tr key={stage.key}>
+                            <td style={styles.td}>{tr(stage.name)}</td>
+                            <td style={styles.td}>{(row.concreteM3 || 0).toFixed(2)}</td>
+                            <td style={styles.td}>{(row.steelKg || 0).toFixed(1)}</td>
+                            <td style={styles.td}>
+                              <button
+                                type="button"
+                                style={{ ...styles.chipButton, color: 'var(--ink)', borderColor: 'var(--line)' }}
+                                onClick={() => setTradeStage(index)}
+                              >
+                                {index === tradeStage ? tr('Shown') : tr('Up to here')}
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  <p style={styles.meta}>
+                    {tr('This floor')}: {activeQuantities.quantities.concreteM3.toFixed(2)} m³ · {activeQuantities.quantities.steelKg.toFixed(1)} kg
+                    {activeQuantities.quantities.glassM2 > 0 ? ` · ${activeQuantities.quantities.glassM2.toFixed(1)} m² ${tr('glazing')}` : ''}
+                  </p>
+                  <p style={styles.meta}>
+                    {tr('Whole building')}: {buildingTotals.concreteM3.toFixed(2)} m³ · {buildingTotals.steelKg.toFixed(1)} kg
+                  </p>
+                  <button type="button" className="btn-small" style={{ marginTop: 8 }} onClick={sendToBoq} disabled={sending}>
+                    {sending ? tr('Sending…') : tr('Send concrete and steel to the BOQ register')}
+                  </button>
+                  {sendState && <p style={styles.hint}>{sendState}</p>}
+                </>
+              )}
+              {picked && (
+                <>
+                  <p style={styles.label}>{tr('Point you touched')}</p>
+                  <p style={{ margin: 0, fontSize: 12, fontFamily: 'var(--font-mono)' }}>{formatLatLng(picked)}</p>
+                  <p style={styles.meta}>
+                    {tr('Offset from the project origin')}: {picked.eastM.toFixed(2)} m E · {picked.northM.toFixed(2)} m N
+                  </p>
+                </>
+              )}
             </div>
           )}
 
@@ -589,6 +875,21 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
             </span>
           ))}
         </div>
+        {summary?.mode !== 'ifc' && storeyQuantities.length > 0 && (
+          <div style={{ ...styles.levelChips, marginTop: 10 }}>
+            {TRADE_STAGES.map((stage, index) => (
+              <button
+                key={stage.key}
+                type="button"
+                style={{ ...styles.levelChip(index === tradeStage, 'future'), cursor: 'pointer' }}
+                onClick={() => setTradeStage(index)}
+                title={tr('Show the trades up to this stage on the level being worked on.')}
+              >
+                {tr(stage.name)}
+              </button>
+            ))}
+          </div>
+        )}
         <p style={styles.hint}>
           {tr('The slider only moves through what has been logged — it never adds progress. Days with no measurement show the level as it was last recorded.')}
         </p>
