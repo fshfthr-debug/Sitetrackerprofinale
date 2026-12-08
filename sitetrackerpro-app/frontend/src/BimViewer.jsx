@@ -6,6 +6,26 @@ import { colourForType, geometryFromPlacedGeometry } from './bim/ifcGeometry';
 import { GLB_BROWSER_LIMIT_BYTES, isGltfFileName, tooLargeMessage } from './bim/gltfFile';
 import { gltfTextureWarning, parseGltfBuffer } from './bim/gltfLoader';
 import { addStageEnvironment } from './bim/stageEnvironment';
+import {
+  applyInspectMode,
+  assemblyKindForIfcType,
+  assemblyKindForLayer,
+  buildAssembly,
+  buildCadBuilding,
+  disposeAssemblies,
+  disposeCadBuilding
+} from './bim/structuralAssemblies';
+import { cadStructureLabel, readCadStructure } from './bim/cadStructure';
+import {
+  disposeGroundMarker,
+  formatLatLng,
+  groundMarker,
+  groundPointFromEvent,
+  latLngFromStageMetres,
+  placeGroundMarker,
+  sitePointFromTwin,
+  stagePointToMetres
+} from './bim/siteCoordinates';
 
 // ---------------------------------------------------------------------------
 // BIM viewer built on three.js (MIT) + web-ifc (MPL-2.0).
@@ -51,6 +71,10 @@ const styles = {
   chip: { fontSize: '9px', background: 'rgba(10,42,64,0.88)', color: '#ffffff', padding: '5px 9px', borderRadius: 'var(--radius-sm)' },
   chipWarn: { fontSize: '9px', background: 'var(--amber)', color: '#ffffff', padding: '5px 9px', borderRadius: 'var(--radius-sm)' },
   status: { position: 'absolute', left: '8px', bottom: '8px', right: '8px', display: 'flex', gap: '6px', flexWrap: 'wrap', pointerEvents: 'none' },
+  coordReadout: { position: 'absolute', right: '8px', bottom: '8px', zIndex: 7, display: 'flex', alignItems: 'center', gap: '7px', padding: '6px 9px', borderRadius: 'var(--radius-sm)', background: 'rgba(10,42,64,0.9)', color: '#ffffff', fontSize: '10px' },
+  coordLabel: { letterSpacing: '0.08em', textTransform: 'uppercase', fontSize: '8.5px', color: 'rgba(255,255,255,0.72)' },
+  coordValue: { fontFamily: 'var(--font-mono)', fontSize: '10.5px' },
+  coordCopy: { fontFamily: 'inherit', fontSize: '9px', background: 'transparent', color: '#ffffff', border: '1px solid rgba(255,255,255,0.5)', borderRadius: '4px', padding: '1px 5px', cursor: 'pointer' },
   table: { width: '100%', borderCollapse: 'collapse', fontSize: '11.5px', tableLayout: 'fixed' },
   th: { textAlign: 'left', color: 'var(--ink-3)', fontWeight: 600, fontSize: '10.5px', textTransform: 'uppercase', padding: '3px 4px', borderBottom: '1px solid var(--line)' },
   td: { padding: '3px 4px', borderBottom: '1px solid var(--line)', overflowWrap: 'break-word', verticalAlign: 'top' },
@@ -114,6 +138,50 @@ const quantitiesFromPsets = (psets) => {
   return result;
 };
 
+// Replacing every imported face with a full assembly would be slow on a large model,
+// so the first structural elements get real assemblies and the rest keep their mesh.
+const MAX_ASSEMBLY_ELEMENTS = 300;
+
+/**
+ * Build a real, parametric assembly for each structural element of an IFC model,
+ * using the element's own bounding size. IfcColumn becomes a reinforced column,
+ * IfcBeam a concrete beam, IfcMember a steel I/H section, IfcSlab a ribbed slab,
+ * IfcWall HCB blockwork, IfcReinforcingBar a bar cage, IfcFooting a pad footing.
+ *
+ * Returns nothing: the groups are added to the model root and recorded on each
+ * element, so visibility, clipping and picking keep working.
+ */
+function buildElementAssemblies(engine) {
+  engine.assemblyGroups = [];
+  const candidates = engine.elements.filter((element) => element.bbox && !element.bbox.isEmpty()
+    && assemblyKindForIfcType(element.type));
+  const used = candidates.slice(0, MAX_ASSEMBLY_ELEMENTS);
+
+  used.forEach((element) => {
+    const kind = assemblyKindForIfcType(element.type);
+    const size = element.bbox.getSize(new THREE.Vector3());
+    const group = buildAssembly(kind, { width: size.x, height: size.y, depth: size.z });
+    if (!group) return;
+    const centre = element.bbox.getCenter(new THREE.Vector3());
+    // Upright parts stand on their own base; beams and slabs sit on their centre.
+    const baseAtBottom = ['rc-column', 'hcb-wall', 'curtain-wall', 'pad-footing', 'rebar-cage'].includes(kind);
+    group.position.set(centre.x, baseAtBottom ? element.bbox.min.y : centre.y, centre.z);
+    // A member that runs across the model is turned with it, not built across the wrong axis.
+    if (size.z > size.x) group.rotation.y = Math.PI / 2;
+    group.traverse((object) => {
+      if (!object.isMesh && !object.isInstancedMesh) return;
+      object.userData.expressID = element.expressID;
+      object.userData.type = element.type;
+    });
+    element.assembly = group;
+    engine.modelRoot.add(group);
+    engine.assemblyGroups.push(group);
+  });
+
+  engine.assemblyCount = engine.assemblyGroups.length;
+  engine.assemblyLimited = candidates.length > used.length;
+}
+
 export default function BimViewer({ token, projects = [], projectId, activeProject }) {
   const hostRef = useRef(null);
   const engineRef = useRef(null);
@@ -130,6 +198,14 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
   const [mode, setMode] = useState('select');
   const [section, setSection] = useState({ on: false, axis: 'x', value: 50 });
   const [wireframe, setWireframe] = useState(false);
+  // Real structure instead of flat imported faces, and the two ways a site engineer
+  // checks it: through the concrete (X-Ray) and the bars on their own (Rebar).
+  const [assembliesOn, setAssembliesOn] = useState(true);
+  const [inspect, setInspect] = useState('solid');
+  // A 2D structural floor plan read by the server, and the storeys it repeats on.
+  const [cad, setCad] = useState(null);
+  const [cadFile, setCadFile] = useState(null);
+  const [storeyCount, setStoreyCount] = useState(3);
   const [ghost, setGhost] = useState(false);
   const [edges, setEdges] = useState(false);
   const [leftOpen, setLeftOpen] = useState(false);
@@ -139,6 +215,12 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
   const activeId = activeProject?.id ?? projectId;
   const [projectIdInput, setProjectIdInput] = useState(activeId ? String(activeId) : '');
   const [sendResult, setSendResult] = useState('');
+  // The place a click on the stage touched. The readout is only offered once the project has a
+  // survey anchor or a drawn footprint — the origin the stage's metres are measured from.
+  const [sitePoint, setSitePoint] = useState(null);
+  const sitePointRef = useRef(null);
+  const [groundPick, setGroundPick] = useState(null);
+  const [copiedGround, setCopiedGround] = useState(false);
 
   useEffect(() => {
     setProjectIdInput(activeId ? String(activeId) : '');
@@ -148,6 +230,26 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
   useEffect(() => {
     if (projectId) setProjectIdInput(String(projectId));
   }, [projectId]);
+
+  // The stage's origin: the survey anchor, or the middle of the drawn footprint. Read once per
+  // project, not once per click, so a click only has to do arithmetic.
+  useEffect(() => {
+    if (!activeId || !token) { setSitePoint(null); return undefined; }
+    let cancelled = false;
+    fetch(`${API_URL}/api/projects/${activeId}/twin`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => { if (!cancelled) setSitePoint(sitePointFromTwin(payload)); })
+      .catch(() => { if (!cancelled) setSitePoint(null); });
+    return () => { cancelled = true; };
+  }, [activeId, token]);
+
+  useEffect(() => { sitePointRef.current = sitePoint; }, [sitePoint]);
+
+  const copyGroundPick = () => {
+    const text = formatLatLng(groundPick);
+    if (!text || !navigator.clipboard || !navigator.clipboard.writeText) return;
+    navigator.clipboard.writeText(text).then(() => setCopiedGround(true)).catch(() => setCopiedGround(false));
+  };
 
   // ---------------------------------------------------------------- scene ----
   useEffect(() => {
@@ -191,6 +293,9 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
 
     const modelRoot = new THREE.Group();
     scene.add(modelRoot);
+    // A ring on the ground at the last click, so the reported coordinate has a place on the stage.
+    const pickMarker = groundMarker();
+    scene.add(pickMarker);
     const measureRoot = new THREE.Group();
     scene.add(measureRoot);
     const measureGroup = new THREE.Group();
@@ -202,11 +307,13 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
       storeys: [], unitScale: 1, api: null, modelID: null,
       visibleStoreys: new Set(), visibleTypes: new Set(),
       selected: null, mode: 'select', wireframe: false, ghost: false, edges: false,
+      assembliesOn: true, inspectMode: 'solid', assemblyGroups: [], assemblyCount: 0, cadBuilding: null,
       sectionOn: false, sectionAxis: 'x', sectionValue: 50,
       measurePoints: [], measureCount: 0,
       raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(),
       clipPlane: new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0)
     };
+    engine.pickMarker = pickMarker;
     engineRef.current = engine;
 
     const resize = () => {
@@ -278,7 +385,11 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
       engine.elements.forEach((element) => {
         const visible = engine.visibleTypes.has(element.type)
           && (engine.visibleStoreys.size === 0 || element.storeyId == null || engine.visibleStoreys.has(element.storeyId));
-        element.meshes.forEach((mesh) => { mesh.visible = visible; });
+        // An element drawn as a real assembly hides its imported face, so the two
+        // never sit on top of each other and z-fight.
+        const replaced = engine.assembliesOn && element.assembly;
+        element.meshes.forEach((mesh) => { mesh.visible = visible && !replaced; });
+        if (element.assembly) element.assembly.visible = visible && engine.assembliesOn;
       });
     };
     engine.applyVisibility = applyVisibility;
@@ -304,6 +415,11 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
         element.material.clipShadows = true;
         element.material.needsUpdate = true;
       });
+      engine.assemblyGroups.forEach((group) => group.traverse((object) => {
+        if (!object.material) return;
+        object.material.clippingPlanes = planes;
+        object.material.needsUpdate = true;
+      }));
     };
     engine.applyClipping = applyClipping;
 
@@ -396,6 +512,21 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
     renderer.domElement.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
       const hit = pick(event);
+
+      // Report the place the pointer touched: the element's own face when the click landed on the
+      // model, the ground plane otherwise. Without a survey anchor or a footprint there is no real
+      // place behind the metres, so only the offset is shown rather than an invented coordinate.
+      const point = groundPointFromEvent(event, { camera, renderer, raycaster: engine.raycaster, hit });
+      if (point) {
+        const { eastM, northM } = stagePointToMetres(point);
+        const origin = sitePointRef.current;
+        const latLng = origin ? latLngFromStageMetres(origin, eastM, northM) : null;
+        const span = engine.lastBox ? engine.lastBox.getSize(new THREE.Vector3()).length() : 20;
+        placeGroundMarker(engine.pickMarker, point, Math.max(span / 40, 0.12));
+        setGroundPick({ ...(latLng || {}), eastM, northM });
+        setCopiedGround(false);
+      }
+
       if (engine.mode === 'measure') { addMeasurePoint(hit); return; }
       if (!hit) { selectElement(null); return; }
       selectElement(engine.elementById.get(hit.object.userData.expressID) || null);
@@ -409,6 +540,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
 
     engine.dispose = () => {
       renderer.setAnimationLoop(null);
+      disposeGroundMarker(pickMarker);
       observer.disconnect();
       controls.dispose();
       stage.dispose();
@@ -442,6 +574,15 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
     engine.selected = null;
     engine.bbox = null;
     engine.meshes = [];
+    engine.assemblyGroups.forEach((group) => disposeAssemblies(group));
+    engine.assemblyGroups = [];
+    if (engine.cadBuilding) { disposeCadBuilding(engine.cadBuilding); engine.cadBuilding = null; }
+    setCad(null);
+    engine.assemblyCount = 0;
+    engine.assembliesOn = true;
+    setAssembliesOn(true);
+    engine.inspectMode = 'solid';
+    setInspect('solid');
     engine.modelRoot.clear();
     engine.measureGroup.clear();
     engine.measurePoints = [];
@@ -473,6 +614,8 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
     const byKey = new Map();
     engine.elements.forEach((element) => {
       if (!element.hasGeometry) return;
+      // An element drawn as an assembly is counted there, not twice.
+      if (element.assembly) return;
       const storey = engine.storeys.find((item) => item.id === element.storeyId);
       const material = element.materialName || element.type;
       let unit = 'no.';
@@ -502,6 +645,30 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
       row.count += 1;
       if (source === 'estimate' || source === 'count') row.source = source;
     });
+    // What the real assemblies were drawn from: the concrete of each pad, column, beam
+    // and slab, and the bars and profiles inside them. These are the numbers a
+    // quantity surveyor prices, so they go into the register instead of a count.
+    const addAssemblyRow = (component, material, unit, quantity, phase) => {
+      if (!(quantity > 0.0001)) return;
+      const key = `${component}|${material}|${unit}|${phase}`;
+      if (!byKey.has(key)) {
+        byKey.set(key, { component, material, unit, phase, quantity: 0, count: 0, source: 'assembly' });
+      }
+      const row = byKey.get(key);
+      row.quantity += quantity;
+      row.count += 1;
+    };
+    engine.elements.forEach((element) => {
+      if (!element.assembly) return;
+      const storey = engine.storeys.find((item) => item.id === element.storeyId);
+      const phase = storey ? storey.name : 'Unassigned';
+      const shortType = element.type.replace(/^Ifc/, '');
+      const data = element.assembly.userData;
+      addAssemblyRow(`${shortType} — concrete`, 'Concrete C25/30', 'm3', data.concreteM3 || 0, phase);
+      addAssemblyRow(`${shortType} — reinforcement`, 'Steel B500B', 'kg', data.steelKg || 0, phase);
+      addAssemblyRow(`${shortType} — glazing`, 'Double glazed unit', 'm2', data.glassM2 || 0, phase);
+    });
+
     return [...byKey.values()]
       .map((row) => ({ ...row, quantity: round(row.quantity) }))
       .sort((a, b) => a.phase.localeCompare(b.phase) || a.component.localeCompare(b.component));
@@ -698,6 +865,10 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
         bounds.union(box);
       });
 
+      // Real structure in place of plain imported faces, before the model is centred
+      // so the assemblies move with it and keep the file's own coordinates.
+      buildElementAssemblies(engine);
+
       // Centre on the origin and rest on the ground plane.
       const centre = bounds.getCenter(new THREE.Vector3());
       engine.modelRoot.position.set(-centre.x, -bounds.min.y, -centre.z);
@@ -735,8 +906,12 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
         storeys: engine.storeys.length,
         unit: engine.unitScale === 1 ? 'metre' : engine.unitScale === 0.001 ? 'millimetre' : 'centimetre',
         size: `${(size.x * engine.unitScale).toFixed(1)} × ${(size.y * engine.unitScale).toFixed(1)} × ${(size.z * engine.unitScale).toFixed(1)} m`,
-        source: 'ifc'
+        source: 'ifc',
+        assemblies: engine.assemblyCount,
+        assembliesLimited: engine.assemblyLimited,
+        nonStructural: engine.elements.length - engine.assemblyCount
       });
+      engine.applyVisibility();
       setStatus(`${engine.meshes.length} meshes · ${engine.elements.length} elements · ${engine.storeys.length} storeys`);
     } catch (loadError) {
       setError(`Could not read ${fileName}: ${loadError.message}`);
@@ -766,6 +941,9 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
       root.traverse((child) => {
         if (!child.isMesh) return;
         child.userData.type = child.name || 'Mesh';
+        // A glTF exported from CAD keeps its layer names on the meshes, so the same
+        // COLS / BEAM / SLAB / WALL / STEEL mapping still says what each part is.
+        child.userData.assemblyKind = assemblyKindForLayer(child.name);
         meshes.push(child);
       });
       engine.meshes = meshes;
@@ -813,6 +991,67 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
     } catch (loadError) {
       setError(`Could not read ${fileName}: ${loadError.message}`);
       setStatus('Load failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /**
+   * Read a DXF or DWG floor plan as structure and build it in 3D.
+   *
+   * The drawing is parsed on the server; the columns, beams, slabs, walls, steel,
+   * footings and glazing come back grouped by CAD layer with sizes in metres, and
+   * the same layers become pad footings, bar cages, RC members, steel sections,
+   * ribbed slabs and block or glass walls, repeated on every storey.
+   */
+  const openCadFile = async (file, levels = storeyCount) => {
+    if (!file) return;
+    const engine = engineRef.current;
+    if (!engine) return;
+    setBusy(true);
+    setError('');
+    setWarning('');
+    setStatus('Reading the drawing…');
+    try {
+      const read = await readCadStructure(file, { token });
+      const storeys = Math.max(1, Math.min(Number(levels) || 1, 40));
+      if (!resetEngine()) return;
+      const built = buildCadBuilding(read, { storeyCount: storeys, heightM: 3.2 });
+      if (built.storeys.length === 0) {
+        throw new Error('The drawing gave no structural members to build.');
+      }
+      engine.cadBuilding = built;
+      engine.modelRoot.add(built.group);
+      engine.modelRoot.updateMatrixWorld(true);
+      engine.assemblyGroups = built.storeys.map((storey) => storey.group);
+      const box = new THREE.Box3().setFromObject(built.group);
+      engine.bbox = box;
+      engine.frameBox(box);
+
+      setCad(read);
+      setCadFile(file);
+      setSummary({
+        fileName: file.name,
+        schema: read.format === 'dwg' ? 'DWG → DXF' : 'DXF',
+        kilobytes: Math.round(file.size / 1024),
+        elements: read.counts.total,
+        meshes: built.storeys.reduce((total, storey) => total + storey.assemblies.length, 0),
+        storeys,
+        unit: read.detectedUnit,
+        size: `${read.widths.xM} × ${read.widths.yM} m plan`,
+        source: 'cad',
+        assemblies: built.storeys.reduce((total, storey) => total + storey.assemblies.length, 0),
+        assembliesLimited: false,
+        cadLayers: read.layers.length
+      });
+      setTakeoff(built.rows.map((row) => ({ ...row, source: 'cad' })));
+      setStoreys([]);
+      setTypes([]);
+      setWarning([...(read.warnings || []), ...(built.notes || [])].filter(Boolean).join(' '));
+      setStatus(`Drawing: ${cadStructureLabel(read)} · ${storeys} ${storeys === 1 ? 'storey' : 'storeys'} · ${built.totals.concreteM3.toFixed(1)} m³ concrete · ${built.totals.steelKg.toFixed(0)} kg steel`);
+    } catch (loadError) {
+      setError(loadError.message);
+      setStatus('The drawing could not be built');
     } finally {
       setBusy(false);
     }
@@ -937,6 +1176,24 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
     engine.applyGhost();
   };
 
+  const toggleAssemblies = () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.assembliesOn = !engine.assembliesOn;
+    setAssembliesOn(engine.assembliesOn);
+    engine.applyVisibility();
+  };
+
+  // 'solid' → concrete and steel as built; 'xray' → see the bars through the
+  // concrete; 'rebar' → the reinforcement alone.
+  const setInspectMode = (mode) => {
+    const engine = engineRef.current;
+    setInspect(mode);
+    if (!engine) return;
+    engine.inspectMode = mode;
+    applyInspectMode(engine.modelRoot, mode);
+  };
+
   const toggleEdges = () => {
     const engine = engineRef.current;
     if (!engine) return;
@@ -1037,13 +1294,50 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
             onChange={(event) => { openFile(event.target.files && event.target.files[0]); event.target.value = ''; }}
           />
         </label>
+        <label className="bim-open-cad" style={{ ...styles.tab, display: 'inline-block' }}>
+          {tr('Open DXF / DWG floor plan')}
+          <input
+            id="bim-cad-file"
+            type="file"
+            accept=".dxf,.dwg"
+            style={{ display: 'none' }}
+            onChange={(event) => {
+              const file = event.target.files && event.target.files[0];
+              event.target.value = '';
+              openCadFile(file);
+            }}
+          />
+        </label>
+        <label style={{ fontSize: '11px', color: 'var(--ink-3)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+          {tr('Storeys')}
+          <input
+            type="number"
+            min="1"
+            max="40"
+            value={storeyCount}
+            onChange={(event) => setStoreyCount(Math.max(1, Math.min(Number(event.target.value) || 1, 40)))}
+            style={{ width: '52px', padding: '3px 5px', border: '1px solid var(--line)', borderRadius: '5px', fontFamily: 'inherit', fontSize: '11px' }}
+          />
+        </label>
+        {cad && (
+          <button type="button" className="bim-tool" onClick={() => openCadFile(cadFile, storeyCount)}>
+            {tr('Rebuild from drawing')}
+          </button>
+        )}
         {summary && (
           <span style={{ fontSize: '12px', color: 'var(--ink-3)' }}>
             {summary.fileName} · {summary.schema} · {summary.elements} elements
           </span>
         )}
+        {cad && (
+          <span style={{ fontSize: '11px', color: 'var(--ink-3)' }} title={cad.unitsNote}>
+            {cadStructureLabel(cad)} · {cad.detectedUnit}
+          </span>
+        )}
         <span style={{ fontSize: '11px', color: 'var(--ink-3)' }}>
-          geometry: {summary ? (summary.source === 'ifc' ? 'imported from IFC' : 'imported from glTF') : 'nothing loaded'}
+          geometry: {summary
+            ? (summary.source === 'ifc' ? 'imported from IFC' : summary.source === 'cad' ? 'built from the CAD layers' : 'imported from glTF')
+            : 'nothing loaded'}
         </span>
       </div>
 
@@ -1133,6 +1427,31 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
             <button type="button" className={wireframe ? 'bim-tool is-on' : 'bim-tool'} onClick={toggleWireframe}>{tr('Wireframe')}</button>
             <button type="button" className={edges ? 'bim-tool is-on' : 'bim-tool'} onClick={toggleEdges}>{tr('Edges')}</button>
             <button type="button" className={ghost ? 'bim-tool is-on' : 'bim-tool'} onClick={toggleGhost}>{tr('Ghost')}</button>
+            <button
+              type="button"
+              className={assembliesOn ? 'bim-tool is-on' : 'bim-tool'}
+              onClick={toggleAssemblies}
+              disabled={!summary || !summary.assemblies}
+              title={summary && summary.assemblies ? tr('Real structural parts instead of imported faces.') : tr('Open an IFC with columns, beams, slabs or walls.')}
+            >
+              {tr('Assemblies')}
+            </button>
+            <button
+              type="button"
+              className={inspect === 'xray' ? 'bim-tool is-on' : 'bim-tool'}
+              onClick={() => setInspectMode(inspect === 'xray' ? 'solid' : 'xray')}
+              disabled={!summary || !summary.assemblies}
+            >
+              {tr('X-Ray concrete')}
+            </button>
+            <button
+              type="button"
+              className={inspect === 'rebar' ? 'bim-tool is-on' : 'bim-tool'}
+              onClick={() => setInspectMode(inspect === 'rebar' ? 'solid' : 'rebar')}
+              disabled={!summary || !summary.assemblies}
+            >
+              {tr('Inspect rebar')}
+            </button>
           </div>
           <button
             type="button"
@@ -1154,6 +1473,20 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
           >
             Model
           </button>
+          {groundPick && (
+            <div style={styles.coordReadout} role="status">
+              <span style={styles.coordLabel}>{tr('Touched point')}</span>
+              <span style={styles.coordValue}>
+                {formatLatLng(groundPick)
+                  || `${round(groundPick.eastM)} m E · ${round(groundPick.northM)} m N`}
+              </span>
+              {formatLatLng(groundPick) && (
+                <button type="button" style={styles.coordCopy} onClick={copyGroundPick}>
+                  {copiedGround ? tr('Copied') : tr('Copy')}
+                </button>
+              )}
+            </div>
+          )}
           <div style={styles.status}>
             <span id="bim-status" style={busy ? styles.chipWarn : styles.chip}>{busy ? 'Working…' : status}</span>
             {selected && (
@@ -1176,7 +1509,20 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
               <dt style={styles.dt}>{tr('Storeys')}</dt><dd style={styles.dd}>{summary.storeys}</dd>
               <dt style={styles.dt}>{tr('Unit')}</dt><dd style={styles.dd}>{summary.unit}</dd>
               <dt style={styles.dt}>{tr('Extent')}</dt><dd style={styles.dd}>{summary.size}</dd>
+              {summary.assemblies > 0 && (
+                <>
+                  <dt style={styles.dt}>{tr('Assemblies')}</dt>
+                  <dd style={styles.dd}>
+                    {summary.assemblies} {tr('real structural parts')}
+                  </dd>
+                </>
+              )}
             </dl>
+          )}
+          {summary && summary.assembliesLimited && (
+            <p style={styles.hint}>
+              {tr('The first 300 structural elements are drawn as real assemblies; the rest keep their imported shape.')}
+            </p>
           )}
 
           <h4 style={{ ...styles.h4, marginTop: '16px' }}>{tr("Properties")}</h4>
