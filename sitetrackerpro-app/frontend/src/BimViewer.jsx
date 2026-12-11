@@ -211,6 +211,8 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
   // The CAD part under the last click: a column, a beam, a slab or a wall.
   const [cadPart, setCadPart] = useState(null);
   const [cadRemoved, setCadRemoved] = useState(0);
+  // Parts that Undo put back, so Redo can take them out again.
+  const [cadRedo, setCadRedo] = useState(0);
   const [takeoff, setTakeoff] = useState([]);
   const [measures, setMeasures] = useState([]);
   const [mode, setMode] = useState('select');
@@ -260,6 +262,35 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
       .catch(() => { if (!cancelled) setSitePoint(null); });
     return () => { cancelled = true; };
   }, [activeId, token]);
+
+  // Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes, as in every editor. Typing in a field
+  // keeps the browser's own undo.
+  useEffect(() => {
+    const onKey = (event) => {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      const tag = (event.target && event.target.tagName) || '';
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+      const engine = engineRef.current;
+      if (!engine) return;
+      const key = String(event.key || '').toLowerCase();
+      if (key === 'z' && event.shiftKey) {
+        event.preventDefault();
+        if (engine.redoCadDelete) engine.redoCadDelete();
+        return;
+      }
+      if (key === 'z') {
+        event.preventDefault();
+        if (engine.undoCadDelete) engine.undoCadDelete();
+        return;
+      }
+      if (key === 'y') {
+        event.preventDefault();
+        if (engine.redoCadDelete) engine.redoCadDelete();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => { sitePointRef.current = sitePoint; }, [sitePoint]);
 
@@ -519,32 +550,72 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
     };
     engine.showCadPart = showCadPart;
 
+    // One edit history for the drawing: every removed part is a step Undo takes back,
+    // and Redo takes it out again. A new delete starts a fresh branch, as in any editor.
+    if (!engine.cadRedo) engine.cadRedo = [];
+
+    const putBack = (action) => {
+      action.parent.add(action.object);
+      const list = action.parent.children;
+      const at = list.indexOf(action.object);
+      if (at >= 0) list.splice(at, 1);
+      list.splice(Math.max(0, Math.min(action.index, list.length)), 0, action.object);
+      action.object.visible = true;
+    };
+
+    const takeOut = (action) => {
+      const parent = action.object.parent;
+      if (!parent) return false;
+      action.parent = parent;
+      action.index = parent.children.indexOf(action.object);
+      parent.remove(action.object);
+      return true;
+    };
+
     // Deleting a part takes it out of this view only: the drawing file is untouched, so
     // the next Rebuild from drawing brings every member back.
     engine.deleteCadPart = () => {
       const object = engine.cadSelected;
       if (!object || !object.parent) return;
-      const parent = object.parent;
-      engine.cadUndo.push({ object, parent, index: parent.children.indexOf(object) });
-      parent.remove(object);
+      const action = { object, parent: object.parent, index: object.parent.children.indexOf(object) };
+      if (!takeOut(action)) return;
+      engine.cadUndo.push(action);
+      engine.cadRedo = [];
       engine.cadSelected = null;
       if (engine.cadBox) engine.cadBox.visible = false;
       setCadPart(null);
       setCadRemoved(engine.cadUndo.length);
+      setCadRedo(0);
       const label = (CAD_KIND_LABEL[object.userData.assemblyKind] || 'part').toLowerCase();
-      setStatus(`Removed 1 ${label} from the view. ${engine.cadUndo.length} removed in all. The drawing file is unchanged.`);
+      setStatus(`Removed 1 ${label} from the view. Undo brings it back. The drawing file is unchanged.`);
     };
 
     engine.undoCadDelete = () => {
       const last = engine.cadUndo.pop();
       if (!last) return;
-      last.parent.add(last.object);
-      if (last.index >= 0) {
-        last.parent.children.splice(last.parent.children.indexOf(last.object), 1);
-        last.parent.children.splice(last.index, 0, last.object);
+      putBack(last);
+      engine.cadRedo.push(last);
+      setCadRemoved(engine.cadUndo.length);
+      setCadRedo(engine.cadRedo.length);
+      setStatus(`Undo: 1 part is back in the view. ${engine.cadUndo.length} still removed.`);
+    };
+
+    engine.redoCadDelete = () => {
+      const last = engine.cadRedo.pop();
+      if (!last) return;
+      if (!takeOut(last)) {
+        engine.cadRedo.push(last);
+        return;
+      }
+      engine.cadUndo.push(last);
+      if (engine.cadSelected === last.object) {
+        engine.cadSelected = null;
+        if (engine.cadBox) engine.cadBox.visible = false;
+        setCadPart(null);
       }
       setCadRemoved(engine.cadUndo.length);
-      setStatus(`Restored 1 part. ${engine.cadUndo.length} still removed.`);
+      setCadRedo(engine.cadRedo.length);
+      setStatus(`Redo: 1 part removed again. ${engine.cadUndo.length} removed in all.`);
     };
 
     const pick = (event) => {
@@ -696,6 +767,8 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
     setCadRemoved(0);
     engine.cadSelected = null;
     engine.cadUndo = [];
+    engine.cadRedo = [];
+    setCadRedo(0);
     if (engine.cadBox) engine.cadBox.visible = false;
     setMeasures([]);
     setStoreys([]);
@@ -1637,6 +1710,32 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
             <p style={styles.hint}>
               {tr('The first 300 structural elements are drawn as real assemblies; the rest keep their imported shape.')}
             </p>
+          )}
+
+          {(cad || cadRemoved > 0 || cadRedo > 0) && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '14px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                style={{ ...styles.tool, opacity: cadRemoved === 0 ? 0.45 : 1 }}
+                disabled={cadRemoved === 0}
+                onClick={() => engineRef.current && engineRef.current.undoCadDelete()}
+                title={tr('Ctrl+Z')}
+              >
+                {cadRemoved > 0 ? `${tr('Undo')} (${cadRemoved})` : tr('Undo')}
+              </button>
+              <button
+                type="button"
+                style={{ ...styles.tool, opacity: cadRedo === 0 ? 0.45 : 1 }}
+                disabled={cadRedo === 0}
+                onClick={() => engineRef.current && engineRef.current.redoCadDelete()}
+                title={tr('Ctrl+Y')}
+              >
+                {cadRedo > 0 ? `${tr('Redo')} (${cadRedo})` : tr('Redo')}
+              </button>
+              <span style={styles.count}>
+                {cadRemoved > 0 ? `${cadRemoved} ${tr('removed from the view')}` : tr('no part removed')}
+              </span>
+            </div>
           )}
 
           <h4 style={{ ...styles.h4, marginTop: '16px' }}>{tr("Properties")}</h4>
