@@ -44,6 +44,18 @@ const WASM_PATH = `${process.env.PUBLIC_URL || ''}/`;
 
 const round = (value) => Math.round(value * 100) / 100;
 
+// The structural part kinds a CAD drawing builds, in words a site team uses.
+const CAD_KIND_LABEL = {
+  'rc-column': 'RC column',
+  'rc-beam': 'RC beam',
+  'ribbed-slab': 'Ribbed slab',
+  'hcb-wall': 'HCB wall',
+  'steel-beam': 'Steel beam',
+  'pad-footing': 'Pad footing',
+  'curtain-wall': 'Curtain wall',
+  'rebar-cage': 'Rebar cage'
+};
+
 const styles = {
   shell: { background: 'var(--surface)', borderRadius: 'var(--radius-md)', border: '1px solid var(--line)', boxShadow: 'none', overflow: 'hidden' },
   topBar: { display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 14px', borderBottom: '1px solid var(--line)', flexWrap: 'wrap' },
@@ -53,7 +65,10 @@ const styles = {
   // The model is the work, so it owns the frame: the level and model panels are drawers
   // that slide over the canvas instead of taking two permanent columns beside it.
   body: { position: 'relative', minHeight: '560px' },
-  drawer: { position: 'absolute', top: '58px', bottom: '10px', width: '262px', zIndex: 6, padding: '14px', overflow: 'auto', minWidth: 0, borderRadius: '12px', border: '1px solid rgba(147, 180, 190, 0.4)', background: 'rgba(255,255,255,0.72)', boxShadow: '0 22px 46px rgba(18,28,24,0.16)', backdropFilter: 'blur(24px) saturate(1.35)', transition: 'transform 220ms cubic-bezier(.2,.7,.3,1), opacity 160ms linear' },
+  // Both panels use the app's own dark surface, so the viewer matches the rest of the
+  // screens and the light text has strong contrast. The colours are fixed here, not
+  // theme variables, so the panel stays dark and readable in every theme.
+  drawer: { position: 'absolute', top: '58px', bottom: '10px', width: '278px', zIndex: 6, padding: '14px', overflow: 'auto', minWidth: 0, borderRadius: '12px', border: '1px solid rgba(140,190,200,0.34)', background: '#0b2129', color: '#e9f2f2', boxShadow: '0 20px 44px rgba(0,0,0,0.45), 0 1px 0 rgba(140,190,200,0.12) inset', transition: 'transform 220ms cubic-bezier(.2,.7,.3,1), opacity 160ms linear' },
   side: { left: '10px', transform: 'translateX(calc(-100% - 18px))', opacity: 0, pointerEvents: 'none' },
   sideRight: { right: '10px', transform: 'translateX(calc(100% + 18px))', opacity: 0, pointerEvents: 'none' },
   drawerOpen: { transform: 'none', opacity: 1, pointerEvents: 'auto' },
@@ -62,12 +77,12 @@ const styles = {
   toolbar: { position: 'absolute', top: '8px', left: '8px', right: '8px', display: 'flex', gap: '5px', flexWrap: 'wrap' },
   tool: { padding: '6px 9px', fontSize: '10px', fontWeight: 600, border: '1px solid var(--line)', borderRadius: 'var(--radius-sm)', background: 'rgba(255,255,255,0.95)', color: 'var(--ink-2)', cursor: 'pointer' },
   toolOn: { padding: '6px 9px', fontSize: '10px', fontWeight: 600, border: '1px solid var(--copper)', borderRadius: 'var(--radius-sm)', background: 'var(--copper)', color: '#ffffff', cursor: 'pointer' },
-  h4: { margin: '0 0 8px', fontSize: '9px', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-3)' },
-  row: { display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', padding: '3px 0' },
+  h4: { margin: '0 0 8px', paddingBottom: '6px', borderBottom: '1px solid rgba(140,190,200,0.22)', fontSize: '10px', letterSpacing: '0.12em', textTransform: 'uppercase', color: '#e9f2f2', fontWeight: 700 },
+  row: { display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', padding: '4px 0', color: '#e9f2f2', borderBottom: '1px solid rgba(140,190,200,0.12)' },
   name: { flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  count: { color: 'var(--ink-3)', fontFamily: 'var(--font-mono)', fontSize: '9px' },
-  drop: { border: '1px dashed var(--line-strong)', borderRadius: '9px', padding: '14px 10px', textAlign: 'center', fontSize: '11px', color: 'var(--ink-3)', background: 'var(--surface-2)', cursor: 'pointer' },
-  hint: { fontSize: '9.5px', color: 'var(--ink-3)', lineHeight: 1.5, margin: '6px 0 0' },
+  count: { color: '#9db3ba', fontFamily: 'var(--font-mono)', fontSize: '9px' },
+  drop: { border: '1px dashed rgba(140,190,200,0.45)', borderRadius: '9px', padding: '14px 10px', textAlign: 'center', fontSize: '11px', color: '#c9dde0', background: 'rgba(140,190,200,0.07)', cursor: 'pointer' },
+  hint: { fontSize: '10px', color: '#c9dde0', lineHeight: 1.5, margin: '6px 0 0' },
   chip: { fontSize: '9px', background: 'rgba(10,42,64,0.88)', color: '#ffffff', padding: '5px 9px', borderRadius: 'var(--radius-sm)' },
   chipWarn: { fontSize: '9px', background: 'var(--amber)', color: '#ffffff', padding: '5px 9px', borderRadius: 'var(--radius-sm)' },
   status: { position: 'absolute', left: '8px', bottom: '8px', right: '8px', display: 'flex', gap: '6px', flexWrap: 'wrap', pointerEvents: 'none' },
@@ -76,12 +91,12 @@ const styles = {
   coordValue: { fontFamily: 'var(--font-mono)', fontSize: '10.5px' },
   coordCopy: { fontFamily: 'inherit', fontSize: '9px', background: 'transparent', color: '#ffffff', border: '1px solid rgba(255,255,255,0.5)', borderRadius: '4px', padding: '1px 5px', cursor: 'pointer' },
   table: { width: '100%', borderCollapse: 'collapse', fontSize: '11.5px', tableLayout: 'fixed' },
-  th: { textAlign: 'left', color: 'var(--ink-3)', fontWeight: 600, fontSize: '10.5px', textTransform: 'uppercase', padding: '3px 4px', borderBottom: '1px solid var(--line)' },
-  td: { padding: '3px 4px', borderBottom: '1px solid var(--line)', overflowWrap: 'break-word', verticalAlign: 'top' },
-  kv: { display: 'grid', gridTemplateColumns: '78px 1fr', gap: '3px 8px', fontSize: '12px', margin: 0 },
-  dt: { color: 'var(--ink-3)' },
+  th: { textAlign: 'left', color: '#9db3ba', fontWeight: 600, fontSize: '10.5px', textTransform: 'uppercase', padding: '3px 4px', borderBottom: '1px solid rgba(140,190,200,0.22)' },
+  td: { padding: '3px 4px', borderBottom: '1px solid rgba(140,190,200,0.12)', overflowWrap: 'break-word', verticalAlign: 'top', color: '#e9f2f2' },
+  kv: { display: 'grid', gridTemplateColumns: '86px 1fr', gap: '4px 8px', fontSize: '12px', margin: 0, color: '#e9f2f2' },
+  dt: { color: '#9db3ba', fontWeight: 500 },
   dd: { margin: 0, overflowWrap: 'break-word' },
-  measure: { display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '3px 0', borderBottom: '1px solid var(--line)' },
+  measure: { display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '3px 0', borderBottom: '1px solid rgba(140,190,200,0.12)' },
   error: { margin: '10px 14px', padding: '10px', borderRadius: '8px', background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: '10px', lineHeight: 1.5 },
   warning: { margin: '10px 14px', padding: '10px', borderRadius: '8px', background: 'rgba(240,140,0,0.12)', color: '#8a4b08', fontSize: '10px', lineHeight: 1.5 }
 };
@@ -193,6 +208,9 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
   const [storeys, setStoreys] = useState([]);
   const [types, setTypes] = useState([]);
   const [selected, setSelected] = useState(null);
+  // The CAD part under the last click: a column, a beam, a slab or a wall.
+  const [cadPart, setCadPart] = useState(null);
+  const [cadRemoved, setCadRemoved] = useState(0);
   const [takeoff, setTakeoff] = useState([]);
   const [measures, setMeasures] = useState([]);
   const [mode, setMode] = useState('select');
@@ -314,6 +332,13 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
       clipPlane: new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0)
     };
     engine.pickMarker = pickMarker;
+    // A box round the picked CAD part, so the click shows exactly what it caught.
+    const cadBox = new THREE.Box3Helper(new THREE.Box3(), 0xf59e0b);
+    cadBox.visible = false;
+    scene.add(cadBox);
+    engine.cadBox = cadBox;
+    engine.cadSelected = null;
+    engine.cadUndo = [];
     engineRef.current = engine;
 
     const resize = () => {
@@ -447,6 +472,81 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
     };
     engine.selectElement = selectElement;
 
+    // A part built from a CAD drawing carries its kind, its level and its own quantities.
+    const cadPartAt = (object) => {
+      let node = object;
+      while (node && node.userData.assemblyKind === undefined) node = node.parent;
+      if (!node || node.userData.assemblyKind === undefined) return null;
+      let storeyNode = node;
+      while (storeyNode && storeyNode.userData.storeyIndex === undefined) storeyNode = storeyNode.parent;
+      const box = new THREE.Box3().setFromObject(node);
+      const size = box.getSize(new THREE.Vector3());
+      const data = node.userData;
+      return {
+        object: node,
+        kind: data.assemblyKind,
+        name: CAD_KIND_LABEL[data.assemblyKind] || data.assemblyKind,
+        storeyIndex: storeyNode ? Number(storeyNode.userData.storeyIndex) : null,
+        concreteM3: data.concreteM3 || 0,
+        steelKg: data.steelKg || 0,
+        glassM2: data.glassM2 || 0,
+        widthM: size.x,
+        heightM: size.y,
+        depthM: size.z
+      };
+    };
+
+    const showCadPart = (part) => {
+      engine.cadSelected = part ? part.object : null;
+      if (engine.cadBox) {
+        engine.cadBox.visible = Boolean(part);
+        if (part) {
+          engine.cadBox.box.setFromObject(part.object);
+          engine.cadBox.updateMatrixWorld(true);
+        }
+      }
+      setCadPart(part ? {
+        name: part.name,
+        kind: part.kind,
+        storeyIndex: part.storeyIndex,
+        concreteM3: part.concreteM3,
+        steelKg: part.steelKg,
+        glassM2: part.glassM2,
+        widthM: part.widthM,
+        heightM: part.heightM,
+        depthM: part.depthM
+      } : null);
+    };
+    engine.showCadPart = showCadPart;
+
+    // Deleting a part takes it out of this view only: the drawing file is untouched, so
+    // the next Rebuild from drawing brings every member back.
+    engine.deleteCadPart = () => {
+      const object = engine.cadSelected;
+      if (!object || !object.parent) return;
+      const parent = object.parent;
+      engine.cadUndo.push({ object, parent, index: parent.children.indexOf(object) });
+      parent.remove(object);
+      engine.cadSelected = null;
+      if (engine.cadBox) engine.cadBox.visible = false;
+      setCadPart(null);
+      setCadRemoved(engine.cadUndo.length);
+      const label = (CAD_KIND_LABEL[object.userData.assemblyKind] || 'part').toLowerCase();
+      setStatus(`Removed 1 ${label} from the view. ${engine.cadUndo.length} removed in all. The drawing file is unchanged.`);
+    };
+
+    engine.undoCadDelete = () => {
+      const last = engine.cadUndo.pop();
+      if (!last) return;
+      last.parent.add(last.object);
+      if (last.index >= 0) {
+        last.parent.children.splice(last.parent.children.indexOf(last.object), 1);
+        last.parent.children.splice(last.index, 0, last.object);
+      }
+      setCadRemoved(engine.cadUndo.length);
+      setStatus(`Restored 1 part. ${engine.cadUndo.length} still removed.`);
+    };
+
     const pick = (event) => {
       const rect = renderer.domElement.getBoundingClientRect();
       engine.pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -528,8 +628,12 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
       }
 
       if (engine.mode === 'measure') { addMeasurePoint(hit); return; }
-      if (!hit) { selectElement(null); return; }
-      selectElement(engine.elementById.get(hit.object.userData.expressID) || null);
+      if (!hit) { selectElement(null); showCadPart(null); return; }
+      const element = engine.elementById.get(hit.object.userData.expressID) || null;
+      if (element) { showCadPart(null); selectElement(element); return; }
+      // A part built from the drawing has no IFC identity: it is picked as a structural member.
+      selectElement(null);
+      showCadPart(cadPartAt(hit.object));
     });
 
     const animate = () => {
@@ -588,6 +692,11 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
     engine.measurePoints = [];
     engine.measureCount = 0;
     setSelected(null);
+    setCadPart(null);
+    setCadRemoved(0);
+    engine.cadSelected = null;
+    engine.cadUndo = [];
+    if (engine.cadBox) engine.cadBox.visible = false;
     setMeasures([]);
     setStoreys([]);
     setTypes([]);
@@ -1064,10 +1173,14 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
     const lower = String(file.name || '').toLowerCase();
     const isIfc = lower.endsWith('.ifc');
     const isGltf = isGltfFileName(lower);
+    // A drawing picked through the IFC button is not a mistake worth an error: read it
+    // as the floor plan it is, so the wrong button still opens the right reader.
+    if (lower.endsWith('.dxf') || lower.endsWith('.dwg')) {
+      openCadFile(file, storeyCount);
+      return;
+    }
     if (!isIfc && !isGltf) {
-      setError(lower.endsWith('.dwg') || lower.endsWith('.dxf')
-        ? 'DWG and DXF are CAD drawings, not BIM models. Ask for an IFC export, or import a CSV take-off on the BIM Import screen.'
-        : 'Unsupported file type. Open an IFC (.ifc), a binary glTF (.glb) or a glTF JSON (.gltf) file.');
+      setError('Unsupported file type. Open an IFC (.ifc), a binary glTF (.glb) or a glTF JSON (.gltf) file, or a DXF/DWG floor plan with Open DXF / DWG floor plan.');
       return;
     }
     setError('');
@@ -1492,6 +1605,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
             {selected && (
               <span style={styles.chip}>{selected.type.replace(/^Ifc/, '')}: {selected.name}</span>
             )}
+            {cadPart && <span style={styles.chip}>{cadPart.name}</span>}
           </div>
         </div>
 
@@ -1527,8 +1641,34 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
 
           <h4 style={{ ...styles.h4, marginTop: '16px' }}>{tr("Properties")}</h4>
           <div id="bim-props">
+            {cadPart && (
+              <>
+                <dl style={styles.kv}>
+                  <dt style={styles.dt}>{tr('Part')}</dt><dd style={styles.dd}>{cadPart.name}</dd>
+                  <dt style={styles.dt}>{tr('Level')}</dt><dd style={styles.dd}>{cadPart.storeyIndex == null ? '—' : cadPart.storeyIndex + 1}</dd>
+                  <dt style={styles.dt}>{tr('Size')}</dt>
+                  <dd style={styles.dd}>{cadPart.widthM.toFixed(2)} × {cadPart.depthM.toFixed(2)} × {cadPart.heightM.toFixed(2)} m</dd>
+                  <dt style={styles.dt}>{tr('Concrete')}</dt><dd style={styles.dd}>{cadPart.concreteM3.toFixed(2)} m³</dd>
+                  <dt style={styles.dt}>{tr('Steel')}</dt><dd style={styles.dd}>{cadPart.steelKg.toFixed(1)} kg</dd>
+                  {cadPart.glassM2 > 0 && (
+                    <><dt style={styles.dt}>{tr('Glazing')}</dt><dd style={styles.dd}>{cadPart.glassM2.toFixed(1)} m²</dd></>
+                  )}
+                </dl>
+                <div style={{ display: 'flex', gap: '6px', marginTop: '8px', flexWrap: 'wrap' }}>
+                  <button type="button" style={styles.tool} onClick={() => engineRef.current && engineRef.current.deleteCadPart()}>
+                    {tr('Delete this part')}
+                  </button>
+                  <button type="button" style={styles.tool} disabled={cadRemoved === 0} onClick={() => engineRef.current && engineRef.current.undoCadDelete()}>
+                    {tr('Undo delete')}
+                  </button>
+                </div>
+                <p style={styles.hint}>
+                  {tr('Delete removes this part from the view only. The drawing file and the take-off do not change. Rebuild from drawing brings every part back.')}
+                </p>
+              </>
+            )}
             {!selected ? (
-              <p style={styles.hint}>{tr('Click an element in the 3D view.')}</p>
+              cadPart ? null : <p style={styles.hint}>{tr('Click an element in the 3D view.')}</p>
             ) : (
               <>
                 <dl style={styles.kv}>
