@@ -161,21 +161,85 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
   const [sending, setSending] = useState(false);
   // A 2D structural floor plan read by the server, used instead of the drawn footprint.
   const [cadPlan, setCadPlan] = useState(null);
+  // How many storeys the drawing is repeated on. The drawing defines the levels, so this is
+  // set from the project's level count when a plan is opened and can be changed here.
+  const [cadStoreys, setCadStoreys] = useState(3);
   const [cadBusy, setCadBusy] = useState(false);
   const [cadError, setCadError] = useState('');
   const quantitiesRef = useRef([]);
 
   const authHeaders = useMemo(() => (token ? { Authorization: `Bearer ${token}` } : {}), [token]);
 
-  const levels = useMemo(() => storeyLevels(summary?.storeys || [], {
+  const summaryLevels = useMemo(() => storeyLevels(summary?.storeys || [], {
     totalStoreys: summary?.project?.totalStoreys,
     typicalStoreyHeightM: summary?.project?.typicalStoreyHeightM
   }), [summary]);
 
+  // A CAD drawing brings its own storeys. When a drawing is open, the stage, the level list,
+  // the level card and the trade table all follow the drawing, not the project's recorded
+  // levels, so nothing here is left empty just because no progress has been logged.
+  const levels = useMemo(() => {
+    if (!cadPlan) return summaryLevels;
+    const count = Math.max(1, Math.min(Math.round(Number(cadStoreys)) || 1, 40));
+    const built = storeyLevels([], {
+      totalStoreys: count,
+      typicalStoreyHeightM: summary?.project?.typicalStoreyHeightM
+    });
+    const named = cadPlan.storeysFromDrawing || [];
+    return built.map((level) => {
+      const fromDrawing = named.find((item) => Number(item.index) === level.index);
+      return fromDrawing && fromDrawing.name ? { ...level, name: String(fromDrawing.name) } : level;
+    });
+  }, [cadPlan, cadStoreys, summary, summaryLevels]);
+
   const buildingName = summary?.project?.name || projectName || 'This project';
-  const detail = selectedIndex === null ? null : (summary?.storeys || [])[selectedIndex] || null;
+  const summaryDetail = selectedIndex === null ? null : (summary?.storeys || [])[selectedIndex] || null;
+  const inspectedLevel = selectedIndex === null
+    ? null
+    : levels[Math.min(Math.max(selectedIndex, 0), Math.max(levels.length - 1, 0))] || null;
+  // The floor card for a drawing: the floor the click landed on, with the concrete, steel,
+  // masonry and glazing its own parts were measured from.
+  const cadDetail = useMemo(() => {
+    if (!cadPlan || !inspectedLevel) return null;
+    const storey = storeyQuantities.find((item) => item.index === inspectedLevel.index);
+    const q = (storey && storey.quantities) || {};
+    const materials = [];
+    const add = (name, unit, value, digits) => {
+      if (!(Number(value) > 0)) return;
+      materials.push({
+        name,
+        unit,
+        hasPlan: true,
+        plannedQty: Number(value).toFixed(digits),
+        hasMeasurement: false,
+        measuredQty: null,
+        amountEtb: null,
+        nameAm: '',
+        nameOm: ''
+      });
+    };
+    add('Concrete C25/30', 'm³', q.concreteM3, 2);
+    add('Steel B500B', 'kg', q.steelKg, 1);
+    add('HCB 200 mm', 'm²', q.masonryM2, 2);
+    add('Glazing', 'm²', q.glassM2, 2);
+    return {
+      name: inspectedLevel.name,
+      elevationM: inspectedLevel.elevationM,
+      completionPct: 0,
+      status: 'from_drawing',
+      materials,
+      certificateCount: 0,
+      certificates: [],
+      evidencePhotos: 0
+    };
+  }, [cadPlan, inspectedLevel, storeyQuantities]);
+
+  const detail = cadPlan ? (cadDetail || summaryDetail) : summaryDetail;
   const activeLevel = levels[Math.min(Math.max(scrubIndex, 0), Math.max(levels.length - 1, 0))] || null;
-  const activeQuantities = storeyQuantities.find((storey) => storey.index === activeLevel?.index) || null;
+  // The trade table follows the level in the floor card when one is open, otherwise the level
+  // the timeline is on.
+  const tradeLevel = inspectedLevel || activeLevel;
+  const activeQuantities = storeyQuantities.find((storey) => storey.index === tradeLevel?.index) || null;
   const buildingTotals = storeyQuantities.reduce((sum, storey) => ({
     concreteM3: sum.concreteM3 + (storey.quantities.concreteM3 || 0),
     steelKg: sum.steelKg + (storey.quantities.steelKg || 0)
@@ -196,9 +260,62 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     storeyQuantities.map((storey) => ({ index: storey.index, phase: storey.name, quantities: storey.quantities }))
   ), [storeyQuantities]);
 
+  // The trade table is the same whether a floor is open or the timeline is being scrubbed,
+  // so it is written once and used in both places.
+  const tradeBlock = activeQuantities ? (
+    <>
+      <p style={{ ...styles.label, marginTop: 12 }}>
+        {tr('Trades on')} {tradeLevel ? tradeLevel.name : '—'}
+      </p>
+      <table style={styles.table}>
+        <thead>
+          <tr>
+            <th style={styles.th}>{tr('Trade')}</th>
+            <th style={styles.th}>{tr('Concrete m³')}</th>
+            <th style={styles.th}>{tr('Steel kg')}</th>
+            <th style={styles.th}>{tr('Show')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {TRADE_STAGES.map((stage, index) => {
+            const row = activeQuantities.quantities.stages[index] || {};
+            return (
+              <tr key={stage.key}>
+                <td style={styles.td}>{tr(stage.name)}</td>
+                <td style={styles.td}>{(row.concreteM3 || 0).toFixed(2)}</td>
+                <td style={styles.td}>{(row.steelKg || 0).toFixed(1)}</td>
+                <td style={styles.td}>
+                  <button
+                    type="button"
+                    style={{ ...styles.chipButton, color: 'var(--ink)', borderColor: 'var(--line)' }}
+                    onClick={() => setTradeStage(index)}
+                  >
+                    {index === tradeStage ? tr('Shown') : tr('Up to here')}
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p style={styles.meta}>
+        {tr('This floor')}: {activeQuantities.quantities.concreteM3.toFixed(2)} m³ · {activeQuantities.quantities.steelKg.toFixed(1)} kg
+        {activeQuantities.quantities.glassM2 > 0 ? ` · ${activeQuantities.quantities.glassM2.toFixed(1)} m² ${tr('glazing')}` : ''}
+      </p>
+      <p style={styles.meta}>
+        {tr('Whole building')}: {buildingTotals.concreteM3.toFixed(2)} m³ · {buildingTotals.steelKg.toFixed(1)} kg
+      </p>
+      <button type="button" className="btn-small" style={{ marginTop: 8 }} onClick={sendToBoq} disabled={sending}>
+        {sending ? tr('Sending…') : tr('Send concrete and steel to the BOQ register')}
+      </button>
+      {sendState && <p style={styles.hint}>{sendState}</p>}
+    </>
+  ) : null;
+
   // The concrete and steel the geometry was drawn from go into the same register the
   // IFC take-off uses, through the same import. Nothing is typed by hand.
-  const sendToBoq = () => {
+  // Written as a declaration so the trade table below can point at it without an order rule.
+  function sendToBoq() {
     if (!projectId || !token) { setSendState('Choose the active project and sign in first.'); return; }
     if (allRows.length === 0) { setSendState('This building has no calculated quantities yet.'); return; }
     setSending(true);
@@ -219,7 +336,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       })
       .catch((err) => setSendState(`Failed: ${err.message}`))
       .finally(() => setSending(false));
-  };
+  }
 
   // Reads a CAD floor plan as structure and rebuilds the stage from its layers.
   const openCadPlan = (file) => {
@@ -231,6 +348,16 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       .catch((err) => setCadError(err.message))
       .finally(() => setCadBusy(false));
   };
+
+  // Opening a drawing replaces the empty levels with the drawing's own storeys, and starts the
+  // timeline on the top one so the whole building is shown.
+  useEffect(() => {
+    if (!cadPlan) return;
+    const count = Math.max(summaryLevels.length, 3);
+    setCadStoreys(count);
+    setScrubIndex(count - 1);
+    setSelectedIndex(null);
+  }, [cadPlan, summaryLevels.length]);
 
   // Copies the coordinate as text, so it can be pasted into a design file or a survey record.
   const copyPicked = () => {
@@ -300,10 +427,12 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     const pickMarker = groundMarker();
     scene.add(pickMarker);
 
-    const levelsForScene = storeyLevels(summary.storeys || [], {
-      totalStoreys: summary.project?.totalStoreys,
-      typicalStoreyHeightM: summary.project?.typicalStoreyHeightM
-    });
+    const levelsForScene = cadPlan
+      ? levels
+      : storeyLevels(summary.storeys || [], {
+        totalStoreys: summary.project?.totalStoreys,
+        typicalStoreyHeightM: summary.project?.typicalStoreyHeightM
+      });
     const heightM = Number(summary.project?.typicalStoreyHeightM) || 3.2;
     const footprint = footprintFrame(summary.project?.footprintGeojson, summary.placement);
     // The stand-in rectangle goes on the surveyed anchor when there is one, so a project with
@@ -582,7 +711,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       cleanup();
       sceneRef.current = null;
     };
-  }, [summary, projectId, projectName, authHeaders, sitePoint, cadPlan]);
+  }, [summary, projectId, projectName, authHeaders, sitePoint, cadPlan, cadStoreys, levels]);
 
   // Scrubbing recolours what is already built; it never reloads or re-reads the data.
   useEffect(() => {
@@ -645,9 +774,25 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
           />
         </label>
         {cadPlan && (
-          <button type="button" className="btn-small" onClick={() => setCadPlan(null)}>
-            {tr('Use footprint')}
-          </button>
+          <>
+            <label
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10, color: 'var(--ink-3)' }}
+              title={tr('How many storeys the drawing is repeated on')}
+            >
+              {tr('Storeys')}
+              <input
+                type="number"
+                min={1}
+                max={40}
+                value={cadStoreys}
+                onChange={(event) => setCadStoreys(Math.max(1, Math.min(Math.round(Number(event.target.value)) || 1, 40)))}
+                style={{ width: 54 }}
+              />
+            </label>
+            <button type="button" className="btn-small" onClick={() => setCadPlan(null)}>
+              {tr('Use footprint')}
+            </button>
+          </>
         )}
         <button type="button" className="btn-small" onClick={() => sceneRef.current?.frameScene()}>
           {tr('Fit')}
@@ -727,55 +872,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
               <p style={styles.hint}>
                 {tr('Clicking the ground or the building also reports the latitude and longitude of the point you touched, so a design can be lined up with the site.')}
               </p>
-              {activeQuantities && (
-                <>
-                  <p style={{ ...styles.label, marginTop: 12 }}>
-                    {tr('Trades on')} {activeLevel ? activeLevel.name : '—'}
-                  </p>
-                  <table style={styles.table}>
-                    <thead>
-                      <tr>
-                        <th style={styles.th}>{tr('Trade')}</th>
-                        <th style={styles.th}>{tr('Concrete m³')}</th>
-                        <th style={styles.th}>{tr('Steel kg')}</th>
-                        <th style={styles.th}>{tr('Show')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {TRADE_STAGES.map((stage, index) => {
-                        const row = activeQuantities.quantities.stages[index] || {};
-                        return (
-                          <tr key={stage.key}>
-                            <td style={styles.td}>{tr(stage.name)}</td>
-                            <td style={styles.td}>{(row.concreteM3 || 0).toFixed(2)}</td>
-                            <td style={styles.td}>{(row.steelKg || 0).toFixed(1)}</td>
-                            <td style={styles.td}>
-                              <button
-                                type="button"
-                                style={{ ...styles.chipButton, color: 'var(--ink)', borderColor: 'var(--line)' }}
-                                onClick={() => setTradeStage(index)}
-                              >
-                                {index === tradeStage ? tr('Shown') : tr('Up to here')}
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                  <p style={styles.meta}>
-                    {tr('This floor')}: {activeQuantities.quantities.concreteM3.toFixed(2)} m³ · {activeQuantities.quantities.steelKg.toFixed(1)} kg
-                    {activeQuantities.quantities.glassM2 > 0 ? ` · ${activeQuantities.quantities.glassM2.toFixed(1)} m² ${tr('glazing')}` : ''}
-                  </p>
-                  <p style={styles.meta}>
-                    {tr('Whole building')}: {buildingTotals.concreteM3.toFixed(2)} m³ · {buildingTotals.steelKg.toFixed(1)} kg
-                  </p>
-                  <button type="button" className="btn-small" style={{ marginTop: 8 }} onClick={sendToBoq} disabled={sending}>
-                    {sending ? tr('Sending…') : tr('Send concrete and steel to the BOQ register')}
-                  </button>
-                  {sendState && <p style={styles.hint}>{sendState}</p>}
-                </>
-              )}
+              {tradeBlock}
               {picked && (
                 <>
                   <p style={styles.label}>{tr('Point you touched')}</p>
@@ -794,7 +891,10 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
                 <p style={styles.label}>{tr('Location and level')}</p>
                 <p style={styles.big}>{detail.name}</p>
                 <p style={styles.meta}>
-                  {tr('Elevation')} {Number(detail.elevationM).toFixed(2)} m · {detail.completionPct}% · {detail.status.replace('_', ' ')}
+                  {tr('Elevation')} {Number(detail.elevationM).toFixed(2)} m
+                  {detail.status === 'from_drawing'
+                    ? ` · ${tr('read from the drawing')}`
+                    : ` · ${detail.completionPct}% · ${String(detail.status || '').replace('_', ' ')}`}
                 </p>
                 <p style={styles.meta}>{buildingName}</p>
               </div>
@@ -832,6 +932,11 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
                     </tbody>
                   </table>
                 )}
+              </div>
+
+              <div style={styles.card}>
+                {tradeBlock}
+                {!tradeBlock && <p style={styles.hint}>{tr('No calculated quantities for this floor yet.')}</p>}
               </div>
 
               <div style={styles.card}>
