@@ -913,6 +913,7 @@ export function buildCadBuilding(cad, { storeyCount = 3, heightM = 3.2, maxMembe
   const beams = (cad?.beams || []).slice(0, maxMembersPerKind);
   const walls = (cad?.walls || []).slice(0, maxMembersPerKind);
   const steel = (cad?.steel || []).slice(0, maxMembersPerKind);
+  const rebar = (cad?.rebar || []).slice(0, maxMembersPerKind);
   const glazing = (cad?.glazing || []).slice(0, maxMembersPerKind);
   const footings = (cad?.footings || []).slice(0, maxMembersPerKind);
 
@@ -966,6 +967,16 @@ export function buildCadBuilding(cad, { storeyCount = 3, heightM = 3.2, maxMembe
         add(shaft);
       });
     }
+
+    // Bar cages from their own layer: a vertical cage at each place drawn, inside the column
+    // it belongs to. A drawing with bars therefore shows its reinforcement, not just concrete.
+    rebar.forEach((run) => {
+      const width = clamp(Number(run.widthM) || Number(run.lengthM) || columnSize, 0.2, 1.4);
+      const depth = clamp(Number(run.depthM) || columnSize, 0.2, 1.4);
+      const cage = rebarCage({ width, depth, height, barDia: 20, spacing: 0.15, stage: 0 });
+      cage.position.set(Number(run.x) || 0, elevationM, -(Number(run.y) || 0));
+      add(cage);
+    });
 
     // Beams, along their own drawn direction.
     beams.forEach((beam) => {
