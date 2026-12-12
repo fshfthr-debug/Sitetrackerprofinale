@@ -135,7 +135,7 @@ export default function FaydaScreen({ token, activeProject, setCurrentScreen }) 
 
   if (!projectId) {
     return (
-      <div className="page">
+      <div className="page fayda-screen">
         <div className="page-head">
           <div className="page-head-copy">
             <div className="eyebrow">{tr('Assurance')}</div>
@@ -222,7 +222,7 @@ export default function FaydaScreen({ token, activeProject, setCurrentScreen }) 
                   onChange={e => setIdNumber(e.target.value)}
                   autoComplete="off"
                 />
-                <p className="helper" style={{ marginTop: 4, fontSize: 12 }}>
+                <p className="helper" style={{ margin: '4px 0 10px', fontSize: 12 }}>
                   {tr(ID_TYPES[idType] && ID_TYPES[idType].digits === 16
                     ? 'FAN example: 1234567890123456'
                     : 'FIN example: 123456789012')}

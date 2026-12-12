@@ -3196,3 +3196,22 @@ input[type="file"].input::file-selector-button {
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
 }
+
+/* Fayda sign-off on a phone. The record table has five columns and a Remove button at the
+   far right, so at phone width it used to scroll sideways and the button sat off-screen.
+   Below 640px each row folds into one block, and every control grows to a thumb size. */
+@media (max-width: 640px) {
+  .fayda-screen .input,
+  .fayda-screen .btn { min-height: 44px; }
+  .fayda-screen .input { font-size: 16px; } /* 16px stops the phone zooming the page on focus */
+  .fayda-screen .btn-sm { min-height: 40px; padding: 0 12px; }
+  .fayda-screen .table-wrap { overflow-x: visible; }
+  .fayda-screen .data-table thead { display: none; }
+  .fayda-screen .data-table,
+  .fayda-screen .data-table tbody,
+  .fayda-screen .data-table tr,
+  .fayda-screen .data-table td { display: block; width: 100%; }
+  .fayda-screen .data-table tr { border-top: 1px solid var(--border, rgba(255, 255, 255, 0.12)); padding: 10px 14px; }
+  .fayda-screen .data-table td { border: 0; padding: 3px 0; }
+  .fayda-screen .data-table td:last-child { padding-top: 8px; }
+}
