@@ -306,7 +306,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
         {tr('Whole building')}: {buildingTotals.concreteM3.toFixed(2)} m³ · {buildingTotals.steelKg.toFixed(1)} kg
       </p>
       <button type="button" className="btn-small" style={{ marginTop: 8 }} onClick={sendToBoq} disabled={sending}>
-        {sending ? tr('Sending…') : tr('Send concrete and steel to the BOQ register')}
+        {sending ? tr('Sending…') : tr('Send concrete and steel to the take-off register')}
       </button>
       {sendState && <p style={styles.hint}>{sendState}</p>}
     </>
@@ -332,7 +332,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.error || `HTTP ${response.status}`);
         const saved = payload.parsed ? payload.parsed.rowsFound : null;
-        setSendState(`Saved${saved != null ? ` ${saved}` : ''} rows to the BOQ register.`);
+        setSendState(`Saved${saved != null ? ` ${saved}` : ''} rows to the take-off register.`);
       })
       .catch((err) => setSendState(`Failed: ${err.message}`))
       .finally(() => setSending(false));
