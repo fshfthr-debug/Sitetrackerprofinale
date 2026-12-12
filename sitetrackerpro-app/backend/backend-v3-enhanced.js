@@ -751,7 +751,7 @@ createFieldEvidenceModule({
 // Enterprise integrations: outgoing signed webhooks (/api/webhooks) and Fayda sign-off
 // (/api/fayda). Both feature words already shipped in the plan table; these routes are the
 // promise behind them. Plans are off by default, so the gates below pass on every tier.
-const createEnterpriseIntegrationsModule = require('./enterprise-integrations');
+const { createEnterpriseIntegrationsModule } = require('./enterprise-integrations');
 const enterpriseIntegrations = createEnterpriseIntegrationsModule({
   app,
   pool,
