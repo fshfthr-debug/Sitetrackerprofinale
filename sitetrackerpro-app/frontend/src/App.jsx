@@ -1481,6 +1481,43 @@ function TeamScreen({ token }) {
       {notice && <div style={teamStyles.notice}>{notice}</div>}
       {loading && <p style={teamStyles.helper}>{tr('Loading accounts…')}</p>}
 
+      {!loading && me && me.plan && (
+        <div style={teamStyles.card} className="team-plan">
+          <div style={teamStyles.headRow} className="team-headrow">
+            <span>{tr('Plan & access')}</span>
+            <span />
+            <span />
+          </div>
+          <div style={{ padding: '12px 16px' }}>
+            <strong style={teamStyles.name}>{planLabel(me.plan.tier)} {tr('plan')}</strong>
+            <span style={teamStyles.email}>
+              {fillTemplate(tr('{used} of {max} seats used'), {
+                used: me.plan.seatsUsed,
+                max: me.plan.maxSeats == null ? tr('unlimited') : me.plan.maxSeats
+              })}
+              {' · '}
+              {tr('Status:')} {planStatusLabel(me.plan.subscriptionStatus)}
+            </span>
+            <p style={teamStyles.helper}>
+              {tr('A module must be in your plan to open. This is what your plan includes today.')}
+            </p>
+            <div style={planStyles.grid}>
+              {me.plan.features.map(feature => (
+                <div key={feature.key} style={planStyles.item}>
+                  <span style={{ color: feature.included ? 'var(--success)' : 'var(--danger)', fontWeight: 600 }}>
+                    {feature.included ? '\u2713' : '\u2717'}
+                  </span>
+                  <span>{tr(FEATURE_LABELS[feature.key] || feature.key)}</span>
+                  {!feature.included && (
+                    <span style={planStyles.min}>{tr('needs')} {planLabel(feature.minTier)}</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {!loading && users.length > 0 && (
         <div style={teamStyles.card} className="team-card">
           <div style={teamStyles.headRow} className="team-headrow">
@@ -1541,6 +1578,61 @@ function TeamScreen({ token }) {
     </div>
   );
 }
+
+const FEATURE_LABELS = {
+  core_gis: 'Core GIS',
+  survey_points: 'Survey points',
+  materials_bilingual: 'Bilingual materials',
+  progress_logs: 'Progress logs',
+  machinery_logs: 'Machinery logs',
+  project_register: 'Project register',
+  cad_bim: '3D BIM / CAD',
+  dwg_convert: 'DWG convert',
+  dem_terrain: 'Terrain (DEM)',
+  field_evidence: 'Field evidence',
+  cris_export: 'CRIS export',
+  local_rules_ai: 'Local rules AI',
+  fraud_engine: 'Risk & fraud',
+  market_price_benchmarks: 'Market prices',
+  api_webhooks: 'API webhooks',
+  fayda_signoff: 'Fayda sign-off'
+};
+
+// Plan names as they are sold, so no screen prints a raw tier code.
+function planLabel(tier) {
+  const labels = { pro: 'Pro', premium: 'Premium', enterprise: 'Enterprise' };
+  return labels[tier] || String(tier || '\u2014');
+}
+
+function planStatusLabel(status) {
+  const labels = { active: 'Active', trial: 'Trial', past_due: 'Payment overdue', suspended: 'Suspended', cancelled: 'Cancelled' };
+  return tr(labels[status] || 'Unknown');
+}
+
+// A plan refusal carries the module and the plan that includes it. Turn it into one
+// sentence, so the screen says what is missing instead of printing a status code.
+function tierLockNote(err, fallback) {
+  const data = err && err.response && err.response.data;
+  if (data && data.code === 'tier_feature_locked') {
+    const feature = tr(FEATURE_LABELS[data.feature] || String(data.feature || 'This module').replace(/_/g, ' '));
+    return fillTemplate(
+      tr('{feature} is part of the {required} plan. Your company is on {current}.'),
+      { feature, required: planLabel(data.requiredTier), current: planLabel(data.currentTier) }
+    );
+  }
+  return (data && data.error) || (err && err.message) || fallback;
+}
+
+const planStyles = {
+  grid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+    gap: '6px 18px',
+    marginTop: 8
+  },
+  item: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 11.5, color: 'var(--ink)' },
+  min: { color: 'var(--ink-3)', fontSize: 10 }
+};
 
 const teamStyles = {
   card: {
@@ -5355,7 +5447,7 @@ function LiveRegionalMarketFeed({ token }) {
         setStats(Array.isArray(statsResponse.data) ? statsResponse.data : []);
         setError('');
       })
-      .catch(err => { if (!cancelled) setError(err.response?.data?.error || err.message); })
+      .catch(err => { if (!cancelled) setError(tierLockNote(err, '')); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [token]);
@@ -6306,7 +6398,7 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
         { region: data.regionLabel, price: money(data.medianPriceEtb), evidence, pct: data.tolerancePct }
       ));
     } catch (err) {
-      setRateNote(err.response?.data?.error || t('fraud.noQuotes'));
+      setRateNote(tierLockNote(err, t('fraud.noQuotes')));
     } finally {
       setRateBusy(false);
     }
@@ -6330,7 +6422,7 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
       });
       setResult(response.data);
     } catch (err) {
-      setError(err.response?.data?.error || err.message);
+      setError(tierLockNote(err, err.message));
     }
   };
 
