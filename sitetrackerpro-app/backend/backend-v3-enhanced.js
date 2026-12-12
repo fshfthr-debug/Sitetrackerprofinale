@@ -3858,6 +3858,35 @@ app.get('/health', async (req, res) => {
   });
 });
 
+// Deep health: this one also proves the database answers, so a monitor can tell an outage from
+// a slow page. It is deliberately NOT the address Render watches: Render restarts the service on
+// a red answer, and a restart loop would hide a database outage instead of reporting it. Point a
+// uptime monitor at /health/deep and watch for a non-200 answer.
+app.get('/health/deep', async (req, res) => {
+  const started = Date.now();
+  let timer;
+  try {
+    const timeout = new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('database check timed out')), 5000);
+    });
+    await Promise.race([pool.query('SELECT 1 AS ok'), timeout]);
+    res.json({ ok: true, database: 'up', ms: Date.now() - started, time: new Date().toISOString() });
+  } catch (err) {
+    // The reply names the failing part, not the database text: an operator needs to know WHICH
+    // part failed, and the exact error stays in the server log.
+    console.error('[' + new Date().toISOString() + '] deep health: database check failed:', err.message || err);
+    res.status(503).json({
+      ok: false,
+      database: 'down',
+      reason: /timed out/.test(String(err && err.message)) ? 'timeout' : 'unreachable',
+      ms: Date.now() - started,
+      time: new Date().toISOString()
+    });
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+});
+
 // ==================== ERROR BOUNDARY ====================
 // Anything not answered by a route lands here: unknown API paths, malformed JSON,
 // oversized bodies, upload failures. Every reply is JSON with a plain message -
