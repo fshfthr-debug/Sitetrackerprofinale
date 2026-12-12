@@ -13,6 +13,13 @@ const ROLE_LABEL = {
   consultant: 'Consultant'
 };
 
+// Ethiopia issues two Fayda numbers for a person. FIN is 12 digits and comes by SMS after
+// registration; FAN is the 16-digit alias number banks ask for when linking an account.
+const ID_TYPES = {
+  FIN: { label: 'FIN (12 digits)', digits: 12, example: '123456789012' },
+  FAN: { label: 'FAN (16 digits)', digits: 16, example: '1234567890123456' }
+};
+
 const TONE = {
   verified: { background: 'var(--signal-soft)', color: 'var(--signal-strong)' },
   recorded: { background: 'var(--copper-soft)', color: 'var(--copper-strong)' },
@@ -38,6 +45,7 @@ export default function FaydaScreen({ token, activeProject, setCurrentScreen }) 
   const [subjectName, setSubjectName] = useState('');
   const [subjectRole, setSubjectRole] = useState('worker');
   const [reference, setReference] = useState('');
+  const [idType, setIdType] = useState('FIN');
   const [idNumber, setIdNumber] = useState('');
   const [note, setNote] = useState('');
 
@@ -64,6 +72,18 @@ export default function FaydaScreen({ token, activeProject, setCurrentScreen }) 
   const record = async (event) => {
     event.preventDefault();
     if (!projectId) { setError(tr('Choose a project in the top bar first.')); return; }
+    const cleanId = String(idNumber || '').replace(/[\s-]/g, '');
+    const shape = ID_TYPES[idType] || ID_TYPES.FIN;
+    if (cleanId && !/^\d+$/.test(cleanId)) {
+      setError(tr('The Fayda number must be digits only.'));
+      return;
+    }
+    if (cleanId && cleanId.length !== shape.digits) {
+      setError(idType === 'FAN'
+        ? tr('A FAN number has 16 digits, example 1234567890123456.')
+        : tr('A FIN number has 12 digits, example 123456789012.'));
+      return;
+    }
     setBusy(true);
     setError('');
     setNotice('');
@@ -72,7 +92,8 @@ export default function FaydaScreen({ token, activeProject, setCurrentScreen }) 
         subjectName,
         subjectRole,
         reference,
-        idNumber,
+        idType,
+        idNumber: cleanId,
         note
       }, auth);
       const status = response.data.signoff?.status;
@@ -85,6 +106,7 @@ export default function FaydaScreen({ token, activeProject, setCurrentScreen }) 
       setReference('');
       setIdNumber('');
       setNote('');
+      setIdType('FIN');
       await load();
     } catch (err) {
       setError(err.response?.data?.error || tr('The sign-off could not be saved.'));
@@ -175,8 +197,28 @@ export default function FaydaScreen({ token, activeProject, setCurrentScreen }) 
                 <input id="fayda-reference" className="input" type="text" value={reference} onChange={e => setReference(e.target.value)} />
               </div>
               <div className="field">
+                <label htmlFor="fayda-idtype">{tr('Number type')}</label>
+                <select id="fayda-idtype" className="input" value={idType} onChange={e => setIdType(e.target.value)}>
+                  {Object.keys(ID_TYPES).map(key => <option key={key} value={key}>{tr(ID_TYPES[key].label)}</option>)}
+                </select>
+              </div>
+              <div className="field">
                 <label htmlFor="fayda-id">{tr('ID number (only hashed)')}</label>
-                <input id="fayda-id" className="input" type="text" value={idNumber} onChange={e => setIdNumber(e.target.value)} autoComplete="off" />
+                <input
+                  id="fayda-id"
+                  className="input"
+                  type="text"
+                  inputMode="numeric"
+                  value={idNumber}
+                  placeholder={(ID_TYPES[idType] || ID_TYPES.FIN).example}
+                  onChange={e => setIdNumber(e.target.value)}
+                  autoComplete="off"
+                />
+                <p className="helper" style={{ marginTop: 4, fontSize: 12 }}>
+                  {tr(ID_TYPES[idType] && ID_TYPES[idType].digits === 16
+                    ? 'FAN example: 1234567890123456'
+                    : 'FIN example: 123456789012')}
+                </p>
               </div>
             </div>
             <div className="field">
@@ -211,7 +253,7 @@ export default function FaydaScreen({ token, activeProject, setCurrentScreen }) 
                       <tr key={row.id}>
                         <td>
                           <div className="strong">{row.subjectName}</div>
-                          <div className="muted">{tr(ROLE_LABEL[row.subjectRole] || row.subjectRole)}{row.idEnding ? ' · ID …' + row.idEnding : ''}</div>
+                          <div className="muted">{tr(ROLE_LABEL[row.subjectRole] || row.subjectRole)}{row.idEnding ? ' · ' + (row.idType || 'FIN') + ' …' + row.idEnding : ''}</div>
                         </td>
                         <td style={{ wordBreak: 'break-all' }}>{row.reference}</td>
                         <td>

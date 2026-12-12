@@ -49,6 +49,15 @@ const MAX_RESPONSE_BODY = 1000;
 const FAYDA_ROLES = Object.freeze(['owner', 'supervisor', 'worker', 'supplier', 'consultant']);
 const FAYDA_STATUSES = Object.freeze(['recorded', 'verified', 'failed']);
 
+// Ethiopia issues two Fayda numbers for a person:
+//  FIN - Fayda Identification Number, 12 digits, sent by SMS after registration.
+//  FAN - Fayda Alias (account) Number, 16 digits, the one banks ask for when linking an account.
+// Both are digits only, so the screen can check the shape before the row is saved.
+const FAYDA_ID_TYPES = Object.freeze(['FIN', 'FAN']);
+const FAYDA_ID_DIGITS = Object.freeze({ FIN: 12, FAN: 16 });
+const FAYDA_ID_EXAMPLES = Object.freeze({ FIN: '123456789012', FAN: '1234567890123456' });
+const digitsOnly = value => String(value || '').replace(/[\s-]/g, '');
+
 const text = value => (typeof value === 'string' ? value.trim() : '');
 
 /** Only a real http(s) endpoint. A javascript: or file: URL has no business on this list. */
@@ -125,6 +134,7 @@ function publicSignoff(row) {
     subjectName: row.subject_name,
     // The reference the provider gave back. It is not the ID number.
     reference: row.reference,
+    idType: row.id_type || 'FIN',
     idEnding: row.id_ending || null,
     status: row.status,
     note: row.note || '',
@@ -187,6 +197,9 @@ async function ensureSchema(db) {
       verified_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`);
+  // Which Fayda number the row records: FIN (12 digits) or FAN (16 digits).
+  await db.query(`
+    ALTER TABLE fayda_signoffs ADD COLUMN IF NOT EXISTS id_type TEXT NOT NULL DEFAULT 'FIN'`);
   await db.query(`
     CREATE UNIQUE INDEX IF NOT EXISTS fayda_signoffs_project_reference_uq
       ON fayda_signoffs (company_id, project_id, reference)`);
@@ -489,6 +502,7 @@ function createEnterpriseIntegrationsModule({
       providerConnected: faydaConfigured(),
       roles: FAYDA_ROLES,
       statuses: FAYDA_STATUSES,
+      idTypes: FAYDA_ID_TYPES.map(name => ({ name, digits: FAYDA_ID_DIGITS[name], example: FAYDA_ID_EXAMPLES[name] })),
       note: faydaConfigured()
         ? 'References are checked with the Fayda provider.'
         : 'No Fayda provider is connected. A sign-off is stored as recorded, not machine-checked.'
@@ -510,13 +524,21 @@ function createEnterpriseIntegrationsModule({
     const projectId = Number(req.params.projectId);
     const subjectName = text(req.body && req.body.subjectName);
     const reference = text(req.body && req.body.reference);
-    const idNumber = text(req.body && req.body.idNumber);
+    const idNumber = digitsOnly(text(req.body && req.body.idNumber));
+    const idType = (text(req.body && req.body.idType) || 'FIN').toUpperCase();
     const subjectRole = text(req.body && req.body.subjectRole) || 'worker';
     const note = text(req.body && req.body.note).slice(0, 500);
 
     const problems = [];
     if (subjectName.length < 2) problems.push('subjectName is required');
     if (reference.length < 4) problems.push('reference must be at least 4 characters');
+    if (!FAYDA_ID_TYPES.includes(idType)) problems.push('idType must be FIN or FAN');
+    if (FAYDA_ID_TYPES.includes(idType) && idNumber && !/^\d+$/.test(idNumber)) {
+      problems.push('the ' + idType + ' number must be digits only');
+    }
+    if (FAYDA_ID_TYPES.includes(idType) && idNumber && idNumber.length !== FAYDA_ID_DIGITS[idType]) {
+      problems.push('a ' + idType + ' number has ' + FAYDA_ID_DIGITS[idType] + ' digits, example ' + FAYDA_ID_EXAMPLES[idType]);
+    }
     if (!idNumber && !faydaConfigured()) problems.push('idNumber is required when no provider is connected');
     if (!FAYDA_ROLES.includes(subjectRole)) problems.push('subjectRole must be one of: ' + FAYDA_ROLES.join(', '));
     if (problems.length > 0) return res.status(400).json({ error: 'Check the input: ' + problems.join('; '), problems });
@@ -528,8 +550,8 @@ function createEnterpriseIntegrationsModule({
       const { rows } = await pool.query(
         `INSERT INTO fayda_signoffs
            (company_id, project_id, subject_role, subject_name, reference, id_hash, id_salt, id_ending,
-            status, note, recorded_by, recorded_by_name, verified_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+            status, note, recorded_by, recorded_by_name, verified_at, id_type)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
         [
           companyId,
           projectId,
@@ -543,7 +565,8 @@ function createEnterpriseIntegrationsModule({
           [check.note, note].filter(Boolean).join(' '),
           req.userId || null,
           (req.user && req.user.fullName) || (req.user && req.user.full_name) || null,
-          check.status === 'verified' ? new Date() : null
+          check.status === 'verified' ? new Date() : null,
+          FAYDA_ID_TYPES.includes(idType) ? idType : 'FIN'
         ]
       );
       res.status(201).json({ signoff: publicSignoff(rows[0]), providerConnected: faydaConfigured() });
@@ -574,6 +597,9 @@ module.exports = {
   EVENT_LABELS,
   FAYDA_ROLES,
   FAYDA_STATUSES,
+  FAYDA_ID_TYPES,
+  FAYDA_ID_DIGITS,
+  FAYDA_ID_EXAMPLES,
   isHttpUrl,
   normaliseEvents,
   signatureFor,
