@@ -20,6 +20,14 @@ const ID_TYPES = {
   FAN: { label: 'FAN (16 digits)', digits: 16, example: '1234567890123456' }
 };
 
+// The badge word comes from a translation, not from the raw value. Separate keys from the
+// table heading "Recorded", which is a date column and reads differently in the other languages.
+const STATUS_KEY = {
+  recorded: 'Status recorded',
+  verified: 'Status verified',
+  failed: 'Status failed'
+};
+
 const TONE = {
   verified: { background: 'var(--signal-soft)', color: 'var(--signal-strong)' },
   recorded: { background: 'var(--copper-soft)', color: 'var(--copper-strong)' },
@@ -258,7 +266,7 @@ export default function FaydaScreen({ token, activeProject, setCurrentScreen }) 
                         <td style={{ wordBreak: 'break-all' }}>{row.reference}</td>
                         <td>
                           <span className="fraud-banner" style={{ ...TONE[row.status], padding: '2px 9px', borderRadius: 999, fontSize: 10, fontWeight: 700, letterSpacing: '0.06em' }}>
-                            {row.status.toUpperCase()}
+                            {tr(STATUS_KEY[row.status] || row.status).toUpperCase()}
                           </span>
                         </td>
                         <td>{new Date(row.createdAt).toLocaleDateString()}<div className="muted">{row.recordedByName || '—'}</div></td>
