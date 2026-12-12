@@ -748,6 +748,20 @@ createFieldEvidenceModule({
   audit
 });
 
+// Enterprise integrations: outgoing signed webhooks (/api/webhooks) and Fayda sign-off
+// (/api/fayda). Both feature words already shipped in the plan table; these routes are the
+// promise behind them. Plans are off by default, so the gates below pass on every tier.
+const createEnterpriseIntegrationsModule = require('./enterprise-integrations');
+const enterpriseIntegrations = createEnterpriseIntegrationsModule({
+  app,
+  pool,
+  verifyToken,
+  requireAdmin,
+  requireProjectAccess,
+  requireTierFeature: authz.requireTierFeature,
+  serverError
+});
+
 // Programme schedule (WBS): Microsoft Project XML in, Gantt rows out.
 const scheduleModule = require('./schedule');
 scheduleModule.createScheduleModule({ app, pool, verifyToken, requireProjectAccess, upload, serverError, audit });
@@ -1928,6 +1942,15 @@ app.post('/api/bim/import', verifyToken, receiveBimUpload, async (req, res) => {
       req
     });
 
+    // Tell a registered webhook that the take-off changed. Not awaited, so a slow receiver
+    // cannot hold the upload open.
+    enterpriseIntegrations.emit(req.user && req.user.companyId, 'takeoff.imported', {
+      projectId: req.projectId,
+      source: req.file && req.file.originalname ? req.file.originalname : 'uploaded file',
+      rowsImported: inserted.length,
+      rowsSkipped: errors.length
+    }).catch(() => {});
+
     res.json({
       success: true,
       model: modelResult.rows[0],
@@ -1966,6 +1989,15 @@ app.post('/api/bim/components', verifyToken, requireProjectAccess(req => req.bod
         parsed: { rowsFound: errors.length, imported: 0, skipped: errors.length, errors: errors.slice(0, 25) }
       });
     }
+
+    // A company that registered a webhook hears about the import, signed. Never awaited: a slow
+    // receiver must not hold the upload open.
+    enterpriseIntegrations.emit(req.user && req.user.companyId, 'takeoff.imported', {
+      projectId: req.projectId,
+      source: req.file && req.file.originalname ? req.file.originalname : 'pasted or edited rows',
+      rowsImported: inserted.length,
+      rowsSkipped: errors.length
+    }).catch(() => {});
 
     res.json({
       success: true,
@@ -3392,6 +3424,14 @@ app.post('/api/fraud-detection/smart', verifyToken, requireProjectAccess(req => 
       'INSERT INTO fraud_detections (project_id, fraud_score, recommendation, details) VALUES ($1, $2, $3, $4) RETURNING *',
       [projectId, scoring.fraudScore, scoring.recommendation, JSON.stringify(scoring.details)]
     );
+
+    enterpriseIntegrations.emit(req.user && req.user.companyId, 'payment_risk.created', {
+      projectId,
+      fraudScore: scoring.fraudScore,
+      recommendation: scoring.recommendation,
+      excessClaimed: scoring.excessClaimed,
+      threshold: scoring.threshold
+    }).catch(() => {});
 
     res.json({
       fraudScore: scoring.fraudScore,

@@ -47,6 +47,8 @@ export const NAV_SECTIONS = [
     items: [
       { id: 'fraud', label: 'Risk & fraud', icon: 'shield' },
       { id: 'tax-audit', label: 'MoR tax audit', icon: 'receipt' },
+      { id: 'api-webhooks', label: 'API webhooks', icon: 'key' },
+      { id: 'fayda', label: 'Fayda sign-off', icon: 'shield' },
       { id: 'materials', label: 'Materials', icon: 'box' }
     ]
   },
@@ -80,6 +82,8 @@ export const SCREEN_LABEL_KEYS = {
   'project-dashboard': 'nav.progress',
   fraud: 'nav.fraud',
   'tax-audit': 'nav.taxAudit',
+  'api-webhooks': 'nav.webhooks',
+  fayda: 'nav.fayda',
   schedule: 'nav.schedule',
   materials: 'nav.materials',
   'bim-import': 'nav.bim',
@@ -104,6 +108,8 @@ const SCREEN_META = {
   'project-dashboard': { label: 'Progress & budget', section: 'Delivery', icon: 'chart' },
   fraud: { label: 'Risk & fraud', section: 'Assurance', icon: 'shield' },
   'tax-audit': { label: 'MoR tax audit', section: 'Assurance', icon: 'receipt' },
+  'api-webhooks': { label: 'API webhooks', section: 'Assurance', icon: 'key' },
+  fayda: { label: 'Fayda sign-off', section: 'Assurance', icon: 'shield' },
   schedule: { label: 'Schedule & WBS', section: 'Delivery', icon: 'clock' },
   materials: { label: 'Materials', section: 'Assurance', icon: 'box' },
   'bim-import': { label: 'BIM import', section: 'Workspace', icon: 'upload' },

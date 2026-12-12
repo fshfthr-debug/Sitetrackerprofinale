@@ -25,6 +25,8 @@ import MeasurementScreen from './components/MeasurementScreen';
 import CertificatesScreen from './components/CertificatesScreen';
 import ContractTermsScreen from './components/ContractTermsScreen';
 import FieldEvidenceDrawer from './components/FieldEvidenceDrawer';
+import WebhooksScreen from './components/WebhooksScreen';
+import FaydaScreen from './components/FaydaScreen';
 
 const BimViewer = React.lazy(() => import('./BimViewer'));
 
@@ -190,6 +192,8 @@ export default function SiteTrackerPro() {
       {currentScreen === 'machinery' && <MachineryFleetScreen token={token} projects={projects} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'fraud' && <FraudDetectionScreen token={token} projects={projects} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'tax-audit' && <TaxAuditScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
+      {currentScreen === 'api-webhooks' && <WebhooksScreen token={token} />}
+      {currentScreen === 'fayda' && <FaydaScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'schedule' && <ScheduleScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'measurements' && <MeasurementScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'certificates' && <CertificatesScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
