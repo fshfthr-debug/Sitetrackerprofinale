@@ -129,6 +129,13 @@ function forbidden(res, message, code, extra) {
 function createAuthorization(options) {
   const { pool, jwt, secret, env = process.env } = options || {};
   const features = options && options.features ? options.features : featureTable(env);
+  // Plans are off unless the deployment asks for them. The owner of a deployment that sells
+  // nothing, or that has not written its plan sheet yet, must not be locked out of its own
+  // modules. Set PLAN_ENFORCEMENT=on to make companies.pro gate features again. A suspended or
+  // cancelled subscription still stops the service: that is a security rule, not a price.
+  const plansEnforced = options && options.enforcePlans !== undefined
+    ? Boolean(options.enforcePlans)
+    : String((env && env.PLAN_ENFORCEMENT) || '').trim().toLowerCase() === 'on';
   if (!pool) throw new Error('authorization: a pg pool is required');
   if (!jwt || !secret) throw new Error('authorization: a jwt implementation and secret are required');
 
@@ -435,6 +442,7 @@ function createAuthorization(options) {
     const needed = features[featureKey];
 
     return function tierFeature(req, res, next) {
+      if (!plansEnforced) return next();
       const company = req.user && req.user.company;
       if (!company) {
         return forbidden(res, 'This action needs a company plan.', 'no_company');
@@ -475,6 +483,11 @@ function createAuthorization(options) {
 
     return async function seatLimit(req, res, next) {
       try {
+        // With plans off there is no seat allowance to count against.
+        if (!plansEnforced) {
+          req.seatUsage = { used: null, maxSeats: null };
+          return next();
+        }
         if (!req.user || !req.user.company) {
           return forbidden(res, 'This action needs a company plan.', 'no_company');
         }
@@ -555,6 +568,7 @@ function createAuthorization(options) {
     tierAllows,
     tierRank,
     seatsForTier,
+    plansEnforced,
     FEATURES,
     TIER_SEATS
   };
