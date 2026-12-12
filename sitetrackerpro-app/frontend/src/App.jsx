@@ -1499,7 +1499,9 @@ function TeamScreen({ token }) {
               {tr('Status:')} {planStatusLabel(me.plan.subscriptionStatus)}
             </span>
             <p style={teamStyles.helper}>
-              {tr('A module must be in your plan to open. This is what your plan includes today.')}
+              {me.plan.plansEnforced === false
+                ? tr('No plan restriction is switched on for this deployment. Every module below is open.')
+                : tr('A module must be in your plan to open. This is what your plan includes today.')}
             </p>
             <div style={planStyles.grid}>
               {me.plan.features.map(feature => (
