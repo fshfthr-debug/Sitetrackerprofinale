@@ -132,8 +132,8 @@ export default function WebhooksScreen({ token }) {
     try {
       const response = await axios.post(`${API_URL}/api/webhooks/${endpoint.id}/test`, {}, auth);
       setTestResult(response.data.status === 'delivered'
-        ? `Delivered (HTTP ${response.data.responseCode}).`
-        : `Failed: ${response.data.error || ('HTTP ' + response.data.responseCode)}.`);
+        ? tr('Delivered') + ' (HTTP ' + response.data.responseCode + ').'
+        : tr('Failed') + ': ' + (response.data.error || ('HTTP ' + response.data.responseCode)) + '.');
       await load();
       if (openId === endpoint.id) await openDeliveries(endpoint);
     } catch (err) {
@@ -278,7 +278,9 @@ export default function WebhooksScreen({ token }) {
                       <tr key={row.id}>
                         <td>{new Date(row.createdAt).toLocaleString()}</td>
                         <td>{row.event}</td>
-                        <td style={{ color: row.status === 'delivered' ? 'var(--signal-strong)' : 'var(--danger)' }}>{row.status}</td>
+                        <td style={{ color: row.status === 'delivered' ? 'var(--signal-strong)' : 'var(--danger)' }}>
+                          {tr(row.status === 'delivered' ? 'Status delivered' : row.status === 'failed' ? 'Status failed' : row.status)}
+                        </td>
                         <td>{row.attempts}</td>
                         <td className="muted" style={{ maxWidth: 360, wordBreak: 'break-word' }}>{row.error || row.responseBody || (row.responseCode ? 'HTTP ' + row.responseCode : '—')}</td>
                       </tr>
