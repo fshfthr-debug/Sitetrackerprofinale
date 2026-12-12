@@ -30,7 +30,7 @@ const so = {
   'nav.progress': 'Horumar iyo miisaaniyad',
   'nav.fraud': 'Khatar iyo khiyaano',
   'nav.taxAudit': 'Hantidhawrka cashuuraha Wasaaradda Dakhliga',
-  'nav.fayda': 'Saxiixa Fayda',
+  'nav.fayda': 'Xaqiijinta Fayda',
   'nav.webhooks': 'Webhooks API',
 
   'fayda.idType': 'Nooca lambarka',
