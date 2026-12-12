@@ -1623,6 +1623,41 @@ function tierLockNote(err, fallback) {
   return (data && data.error) || (err && err.message) || fallback;
 }
 
+// The plan of the signed-in account. A screen uses it to say what is missing before the user
+// fills a form the server cannot accept. Null until it arrives, which reads as "do not block".
+function usePlanInfo(token) {
+  const [plan, setPlan] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (!token) return undefined;
+    axios.get(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(response => {
+        if (!cancelled) setPlan(response.data && response.data.plan ? response.data.plan : null);
+      })
+      .catch(() => { if (!cancelled) setPlan(null); });
+    return () => { cancelled = true; };
+  }, [token]);
+  return plan;
+}
+
+// Unknown feature or unknown plan reads as included, so an older server never locks a screen.
+function planIncludes(plan, key) {
+  if (!plan || !Array.isArray(plan.features)) return true;
+  const feature = plan.features.find(entry => entry.key === key);
+  return feature ? feature.included : true;
+}
+
+function planNeedsNote(plan, key) {
+  const feature = plan && Array.isArray(plan.features)
+    ? plan.features.find(entry => entry.key === key)
+    : null;
+  return fillTemplate(tr('{feature} is part of the {required} plan. Your company is on {current}.'), {
+    feature: tr(FEATURE_LABELS[key] || key),
+    required: planLabel(feature && feature.minTier),
+    current: planLabel(plan && plan.tier)
+  });
+}
+
 const planStyles = {
   grid: {
     display: 'grid',
@@ -6370,6 +6405,12 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
   const [rateNote, setRateNote] = useState('');
   const [rateBusy, setRateBusy] = useState(false);
 
+  // Read the plan once, so a module the company does not pay for says so before the form is
+  // filled, instead of refusing after the button is pressed.
+  const plan = usePlanInfo(token);
+  const fraudLocked = !planIncludes(plan, 'fraud_engine');
+  const marketLocked = !planIncludes(plan, 'market_price_benchmarks');
+
   useEffect(() => {
     let cancelled = false;
     axios.get(`${API_URL}/api/market/catalog`, { headers: { Authorization: `Bearer ${token}` } })
@@ -6379,6 +6420,10 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
   }, [token]);
 
   const autoFillMarketRate = async () => {
+    if (marketLocked) {
+      setRateNote(planNeedsNote(plan, 'market_price_benchmarks'));
+      return;
+    }
     setRateBusy(true);
     setRateNote('');
     try {
@@ -6477,6 +6522,12 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
         </div>
       </div>
 
+      {fraudLocked && (
+        <div className="section-note">
+          <Icon name="alert" size={13} /> {planNeedsNote(plan, 'fraud_engine')}
+        </div>
+      )}
+
       {error && <div className="section-note" style={{ color: 'var(--danger)', background: 'var(--danger-soft)', borderColor: '#ecc9c4' }}><Icon name="alert" size={13} /> {error}</div>}
 
       {!projectId && (
@@ -6521,8 +6572,8 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
                     type="button"
                     className="btn btn-sm"
                     onClick={autoFillMarketRate}
-                    disabled={rateBusy}
-                    title={t('fraud.autoFillTitle')}
+                    disabled={rateBusy || marketLocked}
+                    title={marketLocked ? planNeedsNote(plan, 'market_price_benchmarks') : t('fraud.autoFillTitle')}
                   >
                     <Icon name="refresh" size={12} /> {rateBusy ? t('fraud.reading') : t('fraud.autoFill')}
                   </button>
@@ -6561,7 +6612,7 @@ function FraudDetectionScreen({ token, projects, activeProject, setCurrentScreen
               </div>
             </div>
             <div className="form-actions">
-              <button type="submit" className="btn btn-primary" disabled={!projectId}>
+              <button type="submit" className="btn btn-primary" disabled={!projectId || fraudLocked}>
                 <Icon name="search" size={13} /> {t('fraud.analyze')}
               </button>
               <span className="toolbar-note">{t('fraud.blocksNote')}</span>
