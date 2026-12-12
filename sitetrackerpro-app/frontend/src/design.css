@@ -3223,6 +3223,11 @@ input[type="file"].input::file-selector-button {
   }
   .table-wrap { overflow-x: visible; }
 
+  /* The 3D, BIM and survey panels draw their own small tables instead of using .data-table.
+     They cannot be stacked safely, so they scroll inside their own box and never push the whole
+     page sideways. */
+  table:not(.data-table) { max-width: 100%; display: block; overflow-x: auto; }
+
   .btn { min-height: 40px; }
   .btn-sm { min-height: 40px; padding: 0 14px; }
   .input, select.input, textarea.input { min-height: 44px; }
