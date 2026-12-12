@@ -1267,10 +1267,12 @@ app.get('/auth/me', verifyToken, async (req, res) => {
       maxSeats: company.maxSeats === undefined ? null : company.maxSeats,
       seatsUsed,
       subscriptionStatus: company.subscriptionStatus,
+      plansEnforced: Boolean(authz.plansEnforced),
       features: Object.keys(authz.FEATURES).map(key => ({
         key,
         minTier: authz.FEATURES[key],
-        included: authz.tierAllows(company.tier, key)
+        // With plans off every module is open, so the screen shows ticks for all of them.
+        included: !authz.plansEnforced || authz.tierAllows(company.tier, key)
       }))
     } : null;
 
