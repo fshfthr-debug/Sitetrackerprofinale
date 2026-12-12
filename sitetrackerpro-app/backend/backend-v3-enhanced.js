@@ -1248,12 +1248,39 @@ app.get('/auth/me', verifyToken, async (req, res) => {
     if (result.rows.length === 0) return res.status(401).json({ error: 'Invalid token' });
 
     const user = result.rows[0];
+
+    // The plan the account is on, so a screen can say why a module refuses instead of
+    // showing a bare 403. Read from the company row on every call: an upgrade made by the
+    // vendor shows up on the next request, with no sign-out.
+    const company = req.user && req.user.company ? req.user.company : null;
+    let seatsUsed = 0;
+    if (company) {
+      const seats = await pool.query(
+        'SELECT count(*)::int AS used FROM users WHERE company_id = $1',
+        [company.id]
+      );
+      seatsUsed = seats.rows[0].used;
+    }
+
+    const plan = company ? {
+      tier: company.tier,
+      maxSeats: company.maxSeats === undefined ? null : company.maxSeats,
+      seatsUsed,
+      subscriptionStatus: company.subscriptionStatus,
+      features: Object.keys(authz.FEATURES).map(key => ({
+        key,
+        minTier: authz.FEATURES[key],
+        included: authz.tierAllows(company.tier, key)
+      }))
+    } : null;
+
     res.json({
       id: user.id,
       email: user.email,
       fullName: user.full_name,
       company: user.company,
-      role: normaliseRole(user.role)
+      role: normaliseRole(user.role),
+      plan
     });
   } catch (err) {
     serverError(res, 'GET /auth/me', err);
@@ -3453,7 +3480,9 @@ app.post('/api/admin/seed-demo-project', verifyToken, requireAdmin, async (req, 
       pool,
       userId: req.userId,
       actor: { id: req.userId, email: req.userEmail, name: req.userName },
-      audit
+      audit,
+      // The demo ships a linked building model, so the seed needs somewhere to put the bytes.
+      storage
     });
 
     // The terrain clip is read from the stored baseline GeoTIFF, which only the terrain module
