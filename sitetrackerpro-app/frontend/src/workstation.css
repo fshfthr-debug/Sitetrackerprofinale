@@ -679,8 +679,8 @@ html[data-gis-theme='light'] .map-hud-btn.active {
 
 .cutfill-result { display: flex; flex-direction: column; gap: 9px; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 10px; }
 .balance-bar { display: flex; height: 12px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.08); }
-.balance-cut { background: linear-gradient(90deg, var(--amber), var(--chrome-danger)); }
-.balance-fill { background: linear-gradient(90deg, var(--cerulean-500), var(--sky)); }
+.balance-cut { background: var(--gis-cut); }
+.balance-fill { background: var(--gis-fill); }
 .balance-legend { display: flex; gap: 12px; font-size: var(--text-data); color: var(--chrome-ink-3); }
 .balance-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .balance-legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
@@ -731,15 +731,15 @@ html[data-gis-theme='light'] .studio-btn.active { background: var(--copper-soft)
 /* Light GIS: the dark glass remaps above are handed back to the shared light
    palette aliases here, so no new colour is introduced. */
 html[data-gis-theme='light'] .gis-glass {
-  background: rgba(255, 255, 255, 0.9); border-color: rgba(10, 42, 64, 0.12);
-  box-shadow: 0 18px 40px rgba(10, 42, 64, 0.12); color: var(--slate-800);
-  --surface: var(--white); --surface-2: var(--paper-200); --surface-3: var(--paper-300);
-  --surface-raised: var(--white);
-  --ink: var(--slate-800); --ink-2: var(--slate-700); --ink-3: var(--slate-500); --muted: var(--slate-400);
-  --line: var(--paper-400); --line-strong: var(--paper-500);
-  --copper: var(--cerulean-500); --copper-soft: #e6f2fa; --copper-strong: var(--navy-500);
-  --danger: var(--error); --danger-soft: var(--error-soft); --signal: var(--success);
-  --shadow-xs: 0 1px 2px rgba(10, 42, 64, 0.04); --shadow-sm: 0 2px 8px rgba(10, 42, 64, 0.05);
+  background: rgba(255, 255, 255, 0.94); border-color: var(--border-subtle);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.12); color: var(--text-primary);
+  --surface: var(--surface-card); --surface-2: var(--surface-card); --surface-3: #E2E8F0;
+  --surface-raised: #E2E8F0;
+  --ink: var(--text-primary); --ink-2: #334155; --ink-3: var(--text-secondary); --muted: #64748B;
+  --line: var(--border-subtle); --line-strong: #94A3B8;
+  --copper: var(--accent-gis); --copper-soft: rgba(5, 150, 105, 0.12); --copper-strong: #047857;
+  --danger: #B91C1C; --danger-soft: rgba(185, 28, 28, 0.10); --signal: var(--accent-gis);
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05); --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.07);
 }
 html[data-gis-theme='light'] .gis-rail.gis-glass h3 { color: var(--ink); }
 html[data-gis-theme='light'] .gis-rail.gis-glass input,
@@ -944,31 +944,50 @@ html[data-gis-theme='light'] .net-row.borrow strong { color: var(--sky); }
    override above readable instead of putting light ink on a white panel.
    --------------------------------------------------------------------------- */
 html[data-gis-theme='light'] .gis-studio {
-  --canvas: #eef2f4;
-  --canvas-deep: #e4eaee;
-  --surface: #ffffff;
-  --surface-2: #f6f8fa;
-  --surface-3: #eaeff2;
-  --surface-raised: #ffffff;
-  --ink: #12212a;
-  --ink-2: #33474f;
-  --ink-3: #5c7078;
-  --muted: #7a8d94;
-  --line: #dde5e9;
-  --line-strong: #c3d0d6;
-  --copper: #1f9663;
-  --copper-strong: #0f5f42;
-  --copper-bright: #157a50;
-  --copper-soft: #e3f6ec;
-  --signal: #1f9663;
-  --signal-strong: #0f5f42;
-  --signal-soft: #e3f6ec;
-  --danger: #b3403a;
-  --danger-soft: #fbeae8;
-  --amber: #b4701f;
-  --amber-soft: #fdf1e0;
-  --shadow-sm: 0 4px 14px rgba(16, 40, 60, 0.1);
-  --shadow-md: 0 18px 40px rgba(16, 40, 60, 0.16);
+  --bg-canvas: #F1F5F4;
+  --surface-card: #FFFFFF;
+  --surface-raised: #E2E8F0;
+  --border-subtle: #CBD5E1;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --accent-brand: #EA580C;
+  --accent-gis: #059669;
+  --gis-cut: #D97706;
+  --gis-fill: #0284C7;
+  --bim-steel: #38BDF8;
+  --bim-concrete: #94A3B8;
+  --canvas: var(--bg-canvas);
+  --canvas-deep: var(--bg-canvas);
+  --surface: var(--surface-card);
+  --surface-2: var(--surface-card);
+  --surface-3: var(--surface-raised);
+  --surface-elevated: var(--surface-card);
+  --ink: var(--text-primary);
+  --ink-2: #334155;
+  --ink-3: var(--text-secondary);
+  --muted: #64748B;
+  --line: var(--border-subtle);
+  --line-strong: #94A3B8;
+  --copper: var(--accent-gis);
+  --copper-strong: #047857;
+  --copper-bright: #059669;
+  --copper-soft: rgba(5, 150, 105, 0.12);
+  --orange: var(--accent-brand);
+  --orange-bright: #F97316;
+  --orange-soft: rgba(234, 88, 12, 0.12);
+  --signal: var(--accent-gis);
+  --signal-strong: #047857;
+  --signal-soft: rgba(5, 150, 105, 0.12);
+  --success: var(--accent-gis);
+  --danger: #B91C1C;
+  --danger-soft: rgba(185, 28, 28, 0.10);
+  --amber: #B45309;
+  --amber-soft: rgba(180, 83, 9, 0.10);
+  --warning: #B45309;
+  --sky: #0284C7;
+  --accent-rgb: 5 150 105;
+  --shadow-sm: 0 4px 14px rgba(15, 23, 42, 0.08);
+  --shadow-md: 0 18px 40px rgba(15, 23, 42, 0.14);
 }
 
 /* TIMONA: the working panels carry their own ground. At 84% the teal let a pale
@@ -1263,28 +1282,28 @@ html[data-gis-theme='light'] .gis-studio {
 
 html[data-gis-theme='light'] .gis-georef-panel {
   background: rgba(255, 255, 255, 0.97);
-  border-color: var(--line-strong);
-  box-shadow: -24px 0 60px rgba(10, 42, 64, 0.18);
-  color: var(--slate-800);
-  --surface: var(--white);
-  --surface-2: var(--paper-200);
-  --surface-3: var(--paper-300);
-  --surface-raised: var(--white);
-  --ink: var(--slate-800);
-  --ink-2: var(--slate-700);
-  --ink-3: var(--slate-500);
-  --muted: var(--slate-400);
-  --line: var(--paper-400);
-  --line-strong: var(--paper-500);
-  --copper: var(--cerulean-500);
-  --copper-soft: #e6f2fa;
-  --copper-strong: var(--navy-500);
-  --danger: var(--error);
-  --danger-soft: var(--error-soft);
-  --signal: var(--success);
-  --signal-strong: var(--success);
-  --signal-soft: var(--success-soft);
-  --success: var(--success);
+  border-color: var(--border-subtle);
+  box-shadow: -24px 0 60px rgba(15, 23, 42, 0.16);
+  color: var(--text-primary);
+  --surface: var(--surface-card);
+  --surface-2: var(--surface-card);
+  --surface-3: #E2E8F0;
+  --surface-raised: #E2E8F0;
+  --ink: var(--text-primary);
+  --ink-2: #334155;
+  --ink-3: var(--text-secondary);
+  --muted: #64748B;
+  --line: var(--border-subtle);
+  --line-strong: #94A3B8;
+  --copper: var(--accent-gis);
+  --copper-soft: rgba(5, 150, 105, 0.12);
+  --copper-strong: #047857;
+  --danger: #B91C1C;
+  --danger-soft: rgba(185, 28, 28, 0.10);
+  --signal: var(--accent-gis);
+  --signal-strong: #047857;
+  --signal-soft: rgba(5, 150, 105, 0.12);
+  --success: var(--accent-gis);
 }
 html[data-gis-theme='light'] .gis-georef-head { border-bottom-color: var(--line); }
 html[data-gis-theme='light'] .gis-georef-head strong,
@@ -1332,11 +1351,9 @@ html[data-gis-theme='light'] .gis-georef-body button { border-color: var(--line-
   }
 }
 
-/* Light GIS tokens for the elevated chrome tokens added to :root. */
+/* Light GIS elevated surfaces follow the Addis Daylight palette. */
 html[data-gis-theme='light'] .gis-studio {
-  --surface-elevated: #ffffff;
-  --border-subtle: #dde5e9;
-  --text-primary: #12212a;
+  --surface-elevated: var(--surface-card);
 }
 
 /* The floating assistant and evidence buttons step aside while the georeferencing slide-over

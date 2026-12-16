@@ -1247,3 +1247,13 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: #eef2f4; 
 
 /* Drawer motion is driven by the component transition. */
 .drawer.drawer--chat { animation: none; }
+
+/* Headings always use the theme primary text token for crisp contrast. */
+h1, h2, h3, h4, h5,
+.page-title,
+.module-band-title,
+.panel-title,
+.section-title { color: var(--text-primary); }
+
+/* Addis Daylight map canvas while tiles load. */
+html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-canvas); }

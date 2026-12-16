@@ -591,7 +591,11 @@ export default function AppShell({
   // re-style together, including the MapLibre controls.
   useEffect(() => {
     document.documentElement.dataset.gisTheme = theme;
-    return () => { delete document.documentElement.dataset.gisTheme; };
+    document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+    return () => {
+      delete document.documentElement.dataset.gisTheme;
+      delete document.documentElement.dataset.theme;
+    };
   }, [theme]);
 
   useEffect(() => {

@@ -3255,29 +3255,218 @@ input[type="file"].input::file-selector-button {
    #F8FAFC ground with #0F172A lines at 0.10 opacity. Apply the class to the
    dashboard canvas, the sign-in screen and empty-state panels.
    -------------------------------------------------------------------------- */
+/* Contour flourish behind overview, sign-in and empty states. The ground follows the
+   theme canvas and the lines stay at 0.04 so headings keep full contrast. */
 :root {
-  --contour-ground: #0D2429;
-  --contour-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke='%2310B981' stroke-opacity='0.14' stroke-width='1'%3E%3Cpath d='M0 40 C43 14 87 66 130 40 S217 14 260 40'/%3E%3Cpath d='M0 130 C43 104 87 156 130 130 S217 104 260 130'/%3E%3Cpath d='M0 220 C43 194 87 246 130 220 S217 194 260 220'/%3E%3Cellipse cx='72' cy='85' rx='24' ry='16' transform='rotate(-20 72 85)'/%3E%3Cellipse cx='72' cy='85' rx='38' ry='26' transform='rotate(-20 72 85)'/%3E%3Cellipse cx='188' cy='175' rx='26' ry='17' transform='rotate(24 188 175)'/%3E%3Cellipse cx='188' cy='175' rx='42' ry='28' transform='rotate(24 188 175)'/%3E%3C/g%3E%3C/svg%3E");
+  --contour-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke='%2310B981' stroke-opacity='0.04' stroke-width='1'%3E%3Cpath d='M0 40 C43 14 87 66 130 40 S217 14 260 40'/%3E%3Cpath d='M0 130 C43 104 87 156 130 130 S217 104 260 130'/%3E%3Cpath d='M0 220 C43 194 87 246 130 220 S217 194 260 220'/%3E%3Cellipse cx='72' cy='85' rx='24' ry='16' transform='rotate(-20 72 85)'/%3E%3Cellipse cx='72' cy='85' rx='38' ry='26' transform='rotate(-20 72 85)'/%3E%3Cellipse cx='188' cy='175' rx='26' ry='17' transform='rotate(24 188 175)'/%3E%3Cellipse cx='188' cy='175' rx='42' ry='28' transform='rotate(24 188 175)'/%3E%3C/g%3E%3C/svg%3E");
+}
+[data-theme='light'] {
+  --contour-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke='%230F172A' stroke-opacity='0.04' stroke-width='1'%3E%3Cpath d='M0 40 C43 14 87 66 130 40 S217 14 260 40'/%3E%3Cpath d='M0 130 C43 104 87 156 130 130 S217 104 260 130'/%3E%3Cpath d='M0 220 C43 194 87 246 130 220 S217 194 260 220'/%3E%3Cellipse cx='72' cy='85' rx='24' ry='16' transform='rotate(-20 72 85)'/%3E%3Cellipse cx='72' cy='85' rx='38' ry='26' transform='rotate(-20 72 85)'/%3E%3Cellipse cx='188' cy='175' rx='26' ry='17' transform='rotate(24 188 175)'/%3E%3Cellipse cx='188' cy='175' rx='42' ry='28' transform='rotate(24 188 175)'/%3E%3C/g%3E%3C/svg%3E");
 }
 .bg-contour-pattern {
-  background-color: var(--contour-ground);
+  background-color: var(--bg-canvas);
   background-image: var(--contour-image);
   background-repeat: repeat;
   background-size: 260px 260px;
-}
-
-html[data-gis-theme='light'] .bg-contour-pattern {
-  background-color: #F8FAFC;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke='%230F172A' stroke-opacity='0.10' stroke-width='1'%3E%3Cpath d='M0 40 C43 14 87 66 130 40 S217 14 260 40'/%3E%3Cpath d='M0 130 C43 104 87 156 130 130 S217 104 260 130'/%3E%3Cpath d='M0 220 C43 194 87 246 130 220 S217 194 260 220'/%3E%3Cellipse cx='72' cy='85' rx='24' ry='16' transform='rotate(-20 72 85)'/%3E%3Cellipse cx='72' cy='85' rx='38' ry='26' transform='rotate(-20 72 85)'/%3E%3Cellipse cx='188' cy='175' rx='26' ry='17' transform='rotate(24 188 175)'/%3E%3Cellipse cx='188' cy='175' rx='42' ry='28' transform='rotate(24 188 175)'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 /* Sign-in screen: the contour sits under the form card, so the panel gives up its flat fill.
    The higher-specificity selector also beats trimble.css's later .auth shorthand. */
 .auth.bg-contour-pattern,
 .empty.bg-contour-pattern {
-  background-color: var(--contour-ground);
+  background-color: var(--bg-canvas);
   background-image: var(--contour-image);
   background-repeat: repeat;
   background-size: 260px 260px;
 }
 .auth.bg-contour-pattern .auth-panel { background: transparent; }
+
+
+/* ==========================================================================
+   Canonical theme palettes
+
+   Dark  — Highland Basalt & Survey Teal
+   Light — Addis Daylight & Blueprint Slate (Light GIS)
+   Every legacy colour name below is an alias of one of these tokens, so each
+   screen flips together and heading/body contrast stays crisp.
+   ========================================================================== */
+:root,
+[data-theme="dark"] {
+  --bg-canvas: #07161B;
+  --surface-card: #0D2429;
+  --surface-raised: #133239;
+  --border-subtle: rgba(148, 163, 184, 0.16);
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --accent-brand: #F97316;
+  --accent-gis: #10B981;
+
+  /* Semantic engineering tokens */
+  --gis-cut: #D97706;
+  --gis-fill: #0284C7;
+  --bim-steel: #38BDF8;
+  --bim-concrete: #94A3B8;
+
+  /* Legacy aliases -> Highland Basalt & Survey Teal */
+  --canvas: var(--bg-canvas);
+  --canvas-deep: var(--bg-canvas);
+  --surface: var(--surface-card);
+  --surface-2: var(--surface-card);
+  --surface-3: var(--surface-raised);
+  --surface-elevated: var(--surface-raised);
+  --ink: var(--text-primary);
+  --ink-2: #CBD5E1;
+  --ink-3: var(--text-secondary);
+  --muted: var(--text-secondary);
+  --line: rgba(148, 163, 184, 0.12);
+  --line-strong: rgba(148, 163, 184, 0.28);
+
+  --navy-900: #07161B;
+  --navy-800: #0D2429;
+  --navy-700: #133239;
+  --navy-600: #1A434C;
+  --navy-500: #23535E;
+  --navy-400: #2E6B78;
+  --navy-rgb: 7 22 27;
+  --accent-rgb: 16 185 129;
+
+  --chrome: #07161B;
+  --chrome-2: #0D2429;
+  --chrome-3: #133239;
+  --chrome-deep: #051216;
+  --chrome-ink: var(--text-primary);
+  --chrome-ink-2: #CBD5E1;
+  --chrome-ink-3: var(--text-secondary);
+  --chrome-line: var(--border-subtle);
+  --chrome-glass: rgba(7, 22, 27, 0.86);
+  --chrome-success: #34D399;
+
+  --cerulean-100: #D1FAE5;
+  --cerulean-200: #A7F3D0;
+  --cerulean-300: #6EE7B7;
+  --cerulean-400: #34D399;
+  --cerulean-500: var(--accent-gis);
+  --cerulean-600: #059669;
+  --cerulean-700: #047857;
+
+  --orange: var(--accent-brand);
+  --orange-bright: #FB923C;
+  --orange-soft: rgba(249, 115, 22, 0.14);
+  --orange-border: rgba(249, 115, 22, 0.5);
+  --copper: var(--accent-gis);
+  --copper-strong: #6EE7B7;
+  --copper-bright: #34D399;
+  --copper-soft: rgba(16, 185, 129, 0.14);
+  --signal: var(--accent-gis);
+  --signal-strong: #6EE7B7;
+  --signal-soft: rgba(16, 185, 129, 0.14);
+  --success: var(--accent-gis);
+  --success-strong: #6EE7B7;
+  --success-soft: rgba(16, 185, 129, 0.14);
+  --basalt: var(--surface-raised);
+  --basalt-2: #1A434C;
+  --basalt-3: #23535E;
+  --basalt-4: #2E6B78;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #F1F5F4;
+  --surface-card: #FFFFFF;
+  --surface-raised: #E2E8F0;
+  --border-subtle: #CBD5E1;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --accent-brand: #EA580C;
+  --accent-gis: #059669;
+
+  /* Semantic engineering tokens */
+  --gis-cut: #D97706;
+  --gis-fill: #0284C7;
+  --bim-steel: #38BDF8;
+  --bim-concrete: #94A3B8;
+
+  /* Legacy aliases -> Addis Daylight & Blueprint Slate */
+  --canvas: var(--bg-canvas);
+  --canvas-deep: var(--bg-canvas);
+  --surface: var(--surface-card);
+  --surface-2: var(--surface-card);
+  --surface-3: var(--surface-raised);
+  --surface-elevated: var(--surface-card);
+  --ink: var(--text-primary);
+  --ink-2: #334155;
+  --ink-3: var(--text-secondary);
+  --muted: #64748B;
+  --line: var(--border-subtle);
+  --line-strong: #94A3B8;
+
+  --paper-50: var(--bg-canvas);
+  --paper-100: #FFFFFF;
+  --paper-200: #FFFFFF;
+  --paper-300: var(--surface-raised);
+  --paper-400: rgba(15, 23, 42, 0.10);
+  --paper-500: rgba(15, 23, 42, 0.20);
+  --paper-600: rgba(15, 23, 42, 0.32);
+
+  --slate-900: #0F172A;
+  --slate-800: #0F172A;
+  --slate-700: #334155;
+  --slate-600: #475569;
+  --slate-500: #475569;
+  --slate-400: #64748B;
+
+  --accent-rgb: 5 150 105;
+  --gold-rgb: 180 83 9;
+  --gold-100: #FEF3C7;
+  --gold-200: #FDE68A;
+  --gold-400: #B45309;
+  --gold-500: #B45309;
+  --gold-600: #D97706;
+  --gold-700: #92400E;
+
+  --cerulean-100: #D1FAE5;
+  --cerulean-200: #A7F3D0;
+  --cerulean-300: #6EE7B7;
+  --cerulean-400: #10B981;
+  --cerulean-500: var(--accent-gis);
+  --cerulean-600: #047857;
+  --cerulean-700: #065F46;
+
+  --orange: var(--accent-brand);
+  --orange-bright: #F97316;
+  --orange-soft: rgba(234, 88, 12, 0.12);
+  --orange-border: rgba(234, 88, 12, 0.5);
+  --copper: var(--accent-gis);
+  --copper-strong: #047857;
+  --copper-bright: #059669;
+  --copper-soft: rgba(5, 150, 105, 0.12);
+  --signal: var(--accent-gis);
+  --signal-strong: #047857;
+  --signal-soft: rgba(5, 150, 105, 0.12);
+  --success: var(--accent-gis);
+  --success-strong: #047857;
+  --success-soft: rgba(5, 150, 105, 0.12);
+  --warning: #B45309;
+  --warning-soft: rgba(180, 83, 9, 0.10);
+  --amber: #B45309;
+  --amber-bright: #D97706;
+  --amber-soft: rgba(180, 83, 9, 0.10);
+  --danger: #B91C1C;
+  --danger-soft: rgba(185, 28, 28, 0.10);
+  --error: #B91C1C;
+  --error-soft: rgba(185, 28, 28, 0.10);
+  --info: #0369A1;
+  --info-soft: rgba(3, 105, 161, 0.10);
+  --sky: #0284C7;
+  --sky-soft: rgba(2, 132, 199, 0.10);
+
+  --basalt: #1E293B;
+  --basalt-2: #334155;
+  --basalt-3: #475569;
+  --basalt-4: #64748B;
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-sm: 0 4px 14px rgba(15, 23, 42, 0.08);
+  --shadow-md: 0 18px 40px rgba(15, 23, 42, 0.14);
+  --shadow-lg: 0 32px 80px rgba(15, 23, 42, 0.20);
+}
