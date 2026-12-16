@@ -630,7 +630,13 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
         }
       }
       setEditNotice(tr('Storeys and footprint saved.'));
-      setReloadTick((value) => value + 1);
+      // Read the saved twin back before the global Save badge reports success, so the
+      // unsaved note clears at the same time as the badge.
+      const refreshed = await fetch(`${API_URL}/api/projects/${projectId}/twin`, { headers: authHeaders })
+        .then((response) => (response.ok ? response.json() : null))
+        .catch(() => null);
+      if (refreshed) setSummary(refreshed);
+      else setReloadTick((value) => value + 1);
     } catch (err) {
       setEditError(err.message);
       throw err;
