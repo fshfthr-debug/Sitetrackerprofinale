@@ -884,16 +884,40 @@ html[data-gis-theme='light'] .net-row.borrow strong { color: var(--sky); }
 @media (max-width: 760px) {
   .gis-rail.gis-glass { width: min(84vw, 300px); }
   .gis-inspector.gis-glass { width: min(86vw, 300px); }
-  .map-subbar { right: 12px; left: 58px; overflow-x: auto; }
+  /* The tool options wrap onto a second line instead of scrolling sideways, so Undo and
+     Clear stay visible and no button is cut at the right edge. */
+  .map-subbar {
+    right: 12px; left: 58px; flex-wrap: wrap; height: auto; min-height: 34px;
+    row-gap: 4px; padding: 6px 10px; overflow: visible;
+  }
+  .map-subbar .subbar-spacer,
+  .map-subbar .subbar-hint { display: none; }
+  /* On a narrow screen the tool options take the top strip; the search row would sit
+     under them, so it stands down while a tool is active. */
+  .gis-studio:has(.map-subbar) .map-top { display: none; }
+  /* The floating assistant and evidence buttons would sit on an open Cut & fill panel;
+     they stand down while it is open (both stay in the ribbon and the modules menu). */
+  body:has(.cutfill-panel) .ai-launcher-wrap,
+  body:has(.cutfill-panel) .evidence-launcher { display: none; }
   .gis-studio-bar { padding-left: 58px; overflow-x: auto; }
   .studio-context { display: none; }
   /* Still reserve the top-right control's width on small screens. */
   .map-top { right: 56px !important; left: 58px !important; }
   .cutfill-panel { width: min(90vw, 340px); }
   .telemetry { gap: 9px; font-size: var(--text-micro); }
+  /* A phone keeps the coordinates, zoom, basemap and working CRS; the project name,
+     elevation, scale and layer count stand down so the CRS badge is never cut off. */
+  .telemetry .tel-brand,
   .telemetry .tel-item:nth-child(4),
   .telemetry .tel-item:nth-child(5),
+  .telemetry .tel-item:nth-child(6),
+  .telemetry .tel-item:nth-child(8),
+  .telemetry .tel-item:nth-child(9),
   .telemetry .tel-theme { display: none; }
+}
+
+@media (max-width: 420px) {
+  .telemetry .tel-basemap { display: none; }
 }
 
 /* Keep MapLibre's attribution and scale clear of the telemetry bar and glass. */
@@ -907,9 +931,9 @@ html[data-gis-theme='light'] .net-row.borrow strong { color: var(--sky); }
   left: calc(var(--dock-w) + var(--rail-w) + 24px);
 }
 
-/* A visible contextual toolbar owns the strip under the app bar, so the map
-   search row steps down instead of hiding behind it. */
-.gis-studio:has(.map-subbar) .map-top { top: 50px; }
+/* A visible contextual toolbar (top 46px, 34px tall) owns the strip under the app
+   bar, so the map search row steps below it (46 + 34 + 8) instead of hiding behind it. */
+.gis-studio:has(.map-subbar) .map-top { top: 88px; }
 .gis-rail.gis-glass { background: rgb(var(--navy-rgb) / 0.84); }
 
 /* ---------------------------------------------------------------------------
@@ -1138,6 +1162,9 @@ html[data-gis-theme='light'] .gis-studio {
   .map-hud-secondary { display: none; }
   .map-hud-more { display: block; }
   .gis-studio .map-badge.crs { display: none; }
+  /* The attribution wraps to two lines on a phone; the locate button steps up to the
+     view-bar row so it never covers the credit text. */
+  .gis-studio .map-geolocate { bottom: 96px; }
 }
 
 /* Tablet widths keep the floating panels but never let the view bar run under them. */
