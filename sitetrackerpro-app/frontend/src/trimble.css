@@ -1564,6 +1564,9 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
    covers the Layers handle or the drawing tools. Phones keep the bottom-sheet rule. */
 @media (min-width: 768px) {
   .gis-float { left: 68px; }
+  /* The Layers handle shows its icon only while the card is open, so left: 68px clears it. */
+  .gis-studio:has(.cutfill-panel) .drawer-tab.left { padding: 0 8px; }
+  .gis-studio:has(.cutfill-panel) .drawer-tab.left span { display: none; }
 }
 
 /* Inspector handle, Field evidence and the Site AI assistant share one right-aligned
