@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { tr } from '../i18n/ui';
 import axios from 'axios';
 import AlignmentPreviewMap from './AlignmentPreviewMap';
@@ -61,6 +62,7 @@ export default function Georeferencing({
 }) {
   const [georef, setGeoref] = useState(null);
   const [points, setPoints] = useState([]);
+  const [pairsListRef] = useAutoAnimate({ duration: 200, easing: 'ease-out' });
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [fitting, setFitting] = useState(false);
@@ -577,7 +579,7 @@ export default function Georeferencing({
                   <th style={styles.th} />
                 </tr>
               </thead>
-              <tbody>
+              <tbody ref={pairsListRef}>
                 {points.map(item => (
                   <tr key={item.id}>
                     <td style={styles.td}>{item.pointName}</td>

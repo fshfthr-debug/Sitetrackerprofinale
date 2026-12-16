@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useAutoAnimate } from '@formkit/auto-animate/react';
 import axios from 'axios';
 import maplibregl from 'maplibre-gl';
 import proj4 from 'proj4';
@@ -190,6 +192,7 @@ function formatCursor(lngLat, crs, crsList) {
 export default function GisWorkspace({ token, projects, activeProject, onCreateProject }) {
   // The project is chosen once, in the command bar; every panel here follows it.
   const [projectId, setProjectId] = useState(() => (activeProject?.id ? String(activeProject.id) : ''));
+  const [layersListRef] = useAutoAnimate({ duration: 200, easing: 'ease-out' });
   const [workspaces, setWorkspaces] = useState([]);
   const [workspaceId, setWorkspaceId] = useState('');
   const [workspace, setWorkspace] = useState(null);
@@ -2288,7 +2291,12 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
           </div>
         )}
 
-        <div className={`gis-rail gis-glass${leftOpen ? '' : ' collapsed'}`}>
+        <motion.div
+          className={`gis-rail gis-glass${leftOpen ? '' : ' collapsed'}`}
+          initial={false}
+          animate={{ x: leftOpen ? '0%' : '-105%', opacity: leftOpen ? 1 : 0 }}
+          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+        >
           <button type="button" className="rail-toggle" onClick={toggleLeftDrawer} aria-label={tr('Toggle layer and asset tree')}>
             <Icon name={leftOpen ? 'chevronLeft' : 'chevronRight'} size={12} />
           </button>
@@ -2524,7 +2532,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                 </div>
               </div>
 
-              <div style={{ ...styles.card, marginTop: '12px' }}>
+              <div ref={layersListRef} style={{ ...styles.card, marginTop: '12px' }}>
                 <h3 style={{ marginTop: 0 }}>{tr("Layers")}</h3>
                 {layers.length === 0 && <p style={styles.helper}>{tr('No layers yet. Add a dataset, DEM hillshade or the survey points below.')}</p>}
                 {[...layers].sort((a, b) => b.zIndex - a.zIndex).map(layer => (
@@ -3089,7 +3097,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               onError={setError}
             />
           )}
-        </div>
+        </motion.div>
 
         <div className="gis-map-column">
           <div className="map-shell gis-map-shell">
@@ -3369,7 +3377,12 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
           />
         )}
 
-        <aside className={`gis-inspector gis-glass${inspectorOpen ? '' : ' collapsed'}`}>
+        <motion.aside
+          className={`gis-inspector gis-glass${inspectorOpen ? '' : ' collapsed'}`}
+          initial={false}
+          animate={{ x: inspectorOpen ? '0%' : '105%', opacity: inspectorOpen ? 1 : 0 }}
+          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+        >
           <button type="button" className="rail-toggle right" onClick={toggleInspectorDrawer} aria-label={tr('Toggle inspector')}>
             <Icon name={inspectorOpen ? 'chevronRight' : 'chevronLeft'} size={12} />
           </button>
@@ -3416,7 +3429,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
             onFlyTo={flyToClash}
             onClear={() => setClashResult(null)}
           />
-        </aside>
+        </motion.aside>
 
         {inspectorOpen && (
           <div
@@ -3464,17 +3477,19 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
         canFinish={sketch.length >= 2}
       />
 
-      {cutFillOpen && (
-        <CutFillPanel
-          token={token}
-          projectId={projectId}
-          surveys={terrains}
-          polygon={cutFillPolygon}
-          onClose={() => setCutFillOpen(false)}
-          onDrawPolygon={() => { applyTool('cut-fill'); setCutFillOpen(true); }}
-          onClearPolygon={() => setCutFillPolygon(null)}
-        />
-      )}
+      <AnimatePresence>
+        {cutFillOpen && (
+          <CutFillPanel
+            token={token}
+            projectId={projectId}
+            surveys={terrains}
+            polygon={cutFillPolygon}
+            onClose={() => setCutFillOpen(false)}
+            onDrawPolygon={() => { applyTool('cut-fill'); setCutFillOpen(true); }}
+            onClearPolygon={() => setCutFillPolygon(null)}
+          />
+        )}
+      </AnimatePresence>
 
       {georefOpen && view === 'georef' && (
         <div

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import Icon from '../ui/Icon';
@@ -395,11 +396,18 @@ function IntelligenceDock({ open, onClose, token, projects, activeProject, onNav
     }
   };
 
-  if (!open) return null;
-
   return (
-    <>
-      <aside className="drawer drawer--chat" role="dialog" aria-label={tr('Site AI assistant')}>
+    <AnimatePresence>
+      {open && (
+      <motion.aside
+        className="drawer drawer--chat"
+        role="dialog"
+        aria-label={tr('Site AI assistant')}
+        initial={{ x: 28, opacity: 0 }}
+        animate={{ x: 0, opacity: 1 }}
+        exit={{ x: 28, opacity: 0 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      >
         <div className="drawer-head">
           <div className="brand-mark brand-mark--vector brand-mark--icon" style={{ width: 34, height: 34, borderRadius: 10 }}>
             <LogoIcon />
@@ -532,8 +540,9 @@ function IntelligenceDock({ open, onClose, token, projects, activeProject, onNav
             </button>
           </div>
         )}
-      </aside>
-    </>
+      </motion.aside>
+      )}
+    </AnimatePresence>
   );
 }
 

@@ -422,7 +422,7 @@ html[data-gis-theme='light'] .map-hud-btn.active {
   position: absolute; left: calc(var(--dock-w) + 12px); top: 10px; bottom: 12px;
   width: var(--rail-w); z-index: 22; overflow-y: auto; overscroll-behavior: contain;
   padding: 10px; border-radius: 10px; display: flex; flex-direction: column; gap: 9px;
-  transition: transform 200ms var(--ease), opacity 160ms linear;
+  transition: none;
   scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
 
   /* Re-map the light design tokens so existing inline-styled cards follow the glass. */
@@ -461,7 +461,7 @@ html[data-gis-theme='light'] .map-hud-btn.active {
   position: absolute; right: 12px; top: 10px; bottom: 12px; width: var(--inspector-w);
   z-index: 23; overflow-y: auto; border-radius: 10px; padding: 12px;
   display: flex; flex-direction: column; gap: 12px;
-  transition: transform 200ms var(--ease), opacity 160ms linear;
+  transition: none;
   --copper: var(--cerulean-400);
 }
 .gis-inspector.gis-glass.collapsed { transform: translateX(calc(100% + 20px)); opacity: 0; pointer-events: none; }
@@ -1305,7 +1305,7 @@ html[data-gis-theme='light'] .gis-georef-body button { border-color: var(--line-
 .float-head-actions { display: flex; align-items: center; gap: 4px; flex: none; }
 .float-collapse svg { transition: transform 160ms var(--ease); }
 .cutfill-panel.is-collapsed .float-collapse svg { transform: rotate(180deg); }
-.cutfill-panel.is-collapsed .float-body { display: none; }
+/* The body height is animated by the panel component so it rolls up smoothly. */
 
 /* Phones (< 768px): Cut & fill becomes a bottom-sheet drawer like Layers and Inspector,
    sliding up from the bottom edge instead of floating over the map canvas. */
@@ -1317,7 +1317,6 @@ html[data-gis-theme='light'] .gis-georef-body button { border-color: var(--line-
     border-left: 0; border-right: 0; border-bottom: 0;
     z-index: 35;
     box-shadow: 0 -18px 44px rgba(0, 0, 0, 0.46);
-    animation: gis-sheet-up 220ms var(--ease) both;
   }
   .cutfill-panel::before {
     content: ''; position: absolute; top: 6px; left: 50%; transform: translateX(-50%);

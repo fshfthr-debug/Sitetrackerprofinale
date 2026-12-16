@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAutoAnimate } from '@formkit/auto-animate/react';
 import axios from 'axios';
 import Icon from '../ui/Icon';
 import { tr } from '../i18n/ui';
@@ -57,6 +58,7 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
   const projectId = activeProject?.id || '';
 
   const [boq, setBoq] = useState(null);
+  const [boqRowsRef] = useAutoAnimate({ duration: 200, easing: 'ease-out' });
   const [register, setRegister] = useState(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -708,7 +710,7 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
                     <th className="num">{tr('Left')}</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody ref={boqRowsRef}>
                   {items.map(item => {
                     const measured = unclaimedByItem.get(String(item.id)) || 0;
                     const left = Number(item.contractQty) - Number(item.certifiedQty) - measured;

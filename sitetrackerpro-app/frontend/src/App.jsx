@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import GisWorkspace from './gis/GisWorkspace';
@@ -2122,6 +2123,44 @@ function compactValue(value) {
   return amount.toFixed(0);
 }
 
+// Counts a headline number up from its previous value to the new one in 300ms.
+// Reduced-motion users see the final value at once.
+function CountUp({ value, format = v => String(Math.round(v)), duration = 0.3 }) {
+  const reduce = useReducedMotion();
+  const target = Number(value) || 0;
+  const currentRef = useRef(reduce ? target : 0);
+  const [display, setDisplay] = useState(() => (reduce ? target : 0));
+
+  useEffect(() => {
+    if (reduce) {
+      currentRef.current = target;
+      setDisplay(target);
+      return undefined;
+    }
+    const from = currentRef.current;
+    if (Math.abs(target - from) < 1e-9) {
+      setDisplay(target);
+      return undefined;
+    }
+    let frame;
+    let start;
+    const tick = now => {
+      if (start === undefined) start = now;
+      const t = Math.min(1, (now - start) / (duration * 1000));
+      const eased = 1 - Math.pow(1 - t, 3);
+      const next = from + (target - from) * eased;
+      currentRef.current = next;
+      setDisplay(next);
+      if (t < 1) frame = requestAnimationFrame(tick);
+      else { currentRef.current = target; setDisplay(target); }
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [target, reduce, duration]);
+
+  return <>{format(display)}</>;
+}
+
 // The module band on the overview: one tile per workspace the app actually opens.
 const OVERVIEW_MODULES = [
   {
@@ -2248,6 +2287,15 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
   const leadSpendPct = leadBudget > 0 ? Math.max(0, Math.min(100, (leadSpent / leadBudget) * 100)) : 0;
   const leadBurnGap = (leadPct || 0) - leadSpendPct;
 
+  const reduceMotion = useReducedMotion();
+  const cardVariants = reduceMotion
+    ? { hidden: { opacity: 1 }, show: { opacity: 1 } }
+    : {
+        hidden: { opacity: 0, y: 10 },
+        show: { opacity: 1, y: 0, transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] } }
+      };
+  const gridVariants = { hidden: {}, show: { transition: { staggerChildren: 0.045, delayChildren: 0.03 } } };
+
   return (
     <div className="page">
       <div className="page-head">
@@ -2270,31 +2318,31 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
         </div>
       </div>
 
-      <div className="kpi-grid">
-        <div className="kpi">
+      <motion.div className="kpi-grid" variants={gridVariants} initial="hidden" animate="show">
+        <motion.div className="kpi" variants={cardVariants}>
           <div className="kpi-label"><Icon name="building" size={12} /> {tr("Active projects")}</div>
-          <div className="kpi-value">{projects.length}</div>
+          <div className="kpi-value"><CountUp value={projects.length} /></div>
           <div className="kpi-meta"><strong>{projects.filter(project => project.location).length}</strong> {tr("with site context")}</div>
-        </div>
-        <div className="kpi">
+        </motion.div>
+        <motion.div className="kpi" variants={cardVariants}>
           <div className="kpi-label"><Icon name="database" size={12} /> {tr("Portfolio value")}</div>
-          <div className="kpi-value">{compactValue(totalBudget)} <small>ETB</small></div>
+          <div className="kpi-value"><CountUp value={totalBudget} format={compactValue} /> <small>ETB</small></div>
           <div className="kpi-meta">{totalBudget > 0 ? tr('Across active budgets') : tr('No budgets recorded')}</div>
-        </div>
-        <div className="kpi">
+        </motion.div>
+        <motion.div className="kpi" variants={cardVariants}>
           <div className="kpi-label"><Icon name="shield" size={12} /> {tr("Open risk flags")}</div>
-          <div className="kpi-value">{alertCount}</div>
+          <div className="kpi-value"><CountUp value={alertCount} /></div>
           <div className={`kpi-meta ${alertCount > 0 ? 'warn' : ''}`}>
             <span className={alertCount > 0 ? 'warn' : 'good'}>{alertCount > 0 ? tr('Review required') : tr('All clear')}</span>
             {alertCount > 0 ? ` · ${tr('payment assurance')}` : ` · ${tr('no payment blocks')}`}
           </div>
-        </div>
-        <div className="kpi">
+        </motion.div>
+        <motion.div className="kpi" variants={cardVariants}>
           <div className="kpi-label"><Icon name="activity" size={12} /> {tr("Field reporting")}</div>
-          <div className="kpi-value">{coverage}<small>%</small></div>
+          <div className="kpi-value"><CountUp value={coverage} /><small>%</small></div>
           <div className="kpi-meta"><strong>{reported}</strong> {tr("of")} {projects.length} {tr("projects reporting")}</div>
-        </div>
-      </div>
+        </motion.div>
+      </motion.div>
 
       <section className="module-band">
         <div className="module-band-head">
@@ -2304,9 +2352,9 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
             {tr("Capture, georeference, model and certify in one connected record. Open a module to see the workspace behind the numbers above.")}
           </p>
         </div>
-        <div className="module-tiles">
+        <motion.div className="module-tiles" variants={gridVariants} initial="hidden" animate="show">
           {OVERVIEW_MODULES.map(module => (
-            <article className="module-tile" key={module.screen}>
+            <motion.article className="module-tile" key={module.screen} variants={cardVariants}>
               <button
                 className="module-tile-media"
                 onClick={() => setCurrentScreen(module.screen)}
@@ -2320,9 +2368,9 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
               <button className="module-tile-link" onClick={() => setCurrentScreen(module.screen)}>
                 {tr("Learn more")} <Icon name="chevronRight" size={11} />
               </button>
-            </article>
+            </motion.article>
           ))}
-        </div>
+        </motion.div>
       </section>
 
       <div className="dash-grid">

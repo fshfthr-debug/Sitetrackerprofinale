@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import { tr } from '../i18n/ui';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
@@ -61,6 +62,8 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [collapsed, setCollapsed] = useState(false);
+  // On a phone the panel is a bottom sheet, so it slides up from the bottom edge.
+  const [isPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
 
   const survey = ready.find(item => String(item.id) === String(surveyId)) || null;
   const cut = Number(result?.cutVolumeM3) || 0;
@@ -103,7 +106,14 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
   };
 
   return (
-    <section className={`gis-float cutfill-panel${collapsed ? ' is-collapsed' : ''}`} aria-label={t('cutfill.title')}>
+    <motion.section
+      className={`gis-float cutfill-panel${collapsed ? ' is-collapsed' : ''}`}
+      aria-label={t('cutfill.title')}
+      initial={{ y: isPhone ? '100%' : 16, opacity: isPhone ? 0.6 : 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      exit={{ y: isPhone ? '100%' : 16, opacity: isPhone ? 0.6 : 0 }}
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+    >
       <header className="float-head">
         <div>
           <strong>{t('cutfill.title')}</strong>
@@ -124,6 +134,13 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
         </div>
       </header>
 
+      <motion.div
+        className="float-body-wrap"
+        initial={false}
+        animate={{ height: collapsed ? 0 : 'auto', opacity: collapsed ? 0 : 1 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        style={{ overflow: 'hidden' }}
+      >
       <div className="float-body">
         <div className={`poly-state${polygon ? ' ready' : ''}`}>
           <Icon name={polygon ? 'checkCircle' : 'pen'} size={14} />
@@ -213,6 +230,7 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
           </div>
         )}
       </div>
-    </section>
+      </motion.div>
+    </motion.section>
   );
 }

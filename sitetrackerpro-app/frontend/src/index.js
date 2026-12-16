@@ -1,5 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import { MotionConfig } from 'motion/react';
 import App from './App';
 import startTableLabels from './lib/tableLabels';
 import { startDeviceDetection } from './device';
@@ -15,7 +16,12 @@ import './trimble.css';
 startDeviceDetection();
 
 const container = document.getElementById('root');
-createRoot(container).render(<App />);
+// "user" honours the computer's Reduce Motion setting for every motion animation.
+createRoot(container).render(
+  <MotionConfig reducedMotion="user">
+    <App />
+  </MotionConfig>
+);
 
 // Phone only: copy each column heading onto its cells so a stacked row still says what each
 // value means (see src/design.css, the block below 640px).

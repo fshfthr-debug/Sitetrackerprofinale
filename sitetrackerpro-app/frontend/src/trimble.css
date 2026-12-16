@@ -1244,3 +1244,6 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: #eef2f4; 
   height: 100%;
   border-radius: inherit;
 }
+
+/* Drawer motion is driven by the component transition. */
+.drawer.drawer--chat { animation: none; }
