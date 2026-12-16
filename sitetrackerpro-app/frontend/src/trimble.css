@@ -1225,3 +1225,22 @@ html[data-gis-theme='light'] .subbar-action.primary { color: var(--white); backg
 /* Dark map canvas while the tiles load; the light GIS theme keeps its pale ground. */
 .gis-studio .maplibregl-map { background: #0b1a20; }
 html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: #eef2f4; }
+
+/* The vector brand mark carries its own rounded ground, so the wrapper is clear
+   and the SVG (or the PNG fallback) fills it edge to edge. */
+.cmdbar-mark.cmdbar-mark--vector,
+.cmdbar-mark.cmdbar-mark--icon,
+.brand-mark.brand-mark--vector,
+.auth-brand .brand-mark.brand-mark--vector {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.cmdbar-mark--vector svg,
+.brand-mark--vector svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}

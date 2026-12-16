@@ -1,16 +1,15 @@
 import React from 'react';
+import LogoWithFallback from './LogoWithFallback';
 
-// The supplied SiteTracker Pro shield, mastered to a transparent PNG in public/.
-// Rendered as an image rather than an inline SVG so the artwork stays exactly as
-// drawn: navy shield, gold frame and the SiteTracker Pro banner.
+// Full SiteTracker Pro mark, used on the sign-in screen and workspace brand.
+// The inline SVG is the live mark; public/logo-mark.png stays as the fallback
+// for browsers that cannot draw SVG.
 export default function LogoMark({ className = '' }) {
   return (
-    <img
+    <LogoWithFallback
       className={className}
-      src={`${process.env.PUBLIC_URL}/logo-mark.png`}
-      alt=""
-      aria-hidden="true"
-      draggable="false"
+      fallbackSrc={`${process.env.PUBLIC_URL}/logo-mark.png`}
+      size={48}
     />
   );
 }
