@@ -1821,6 +1821,7 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
      make fixed children position against the long page instead of the phone viewport. */
   .page:has(.bim-viewer),
   .page:has(.twin-progress-panel) {
+    animation: none !important;
     transform: none !important;
   }
   .bim-viewer .bim-stage {
