@@ -1757,3 +1757,8 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
   .cmd-project { max-width: 230px; }
   .cmd-project select { max-width: 180px; }
 }
+/* Around the common laptop width all six module tabs fit whole beside the ribbon actions. */
+@media (min-width: 1181px) and (max-width: 1440px) {
+  .cmd-tab { padding: 0 4px; }
+  .cmd-tabs { gap: 3px; }
+}
