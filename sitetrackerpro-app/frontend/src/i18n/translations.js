@@ -71,7 +71,7 @@ export const translations = {
     'modes.payment': 'Payment Assurance',
 
     'fraud.eyebrow': 'Commercial / payment control',
-    'fraud.title': 'Risk & fraud',
+    'fraud.title': 'Risk & Fraud',
     'fraud.subtitle': 'Test a material delivery against market price, expected quantity and schedule. The score flags invoices worth reviewing before payment — it is not proof of fraud.',
     'fraud.deliveryDetails': 'Delivery details',
     'fraud.deliveryDetailsSub': 'Quantities per unit, price per unit, and both dates.',
@@ -134,7 +134,7 @@ export const translations = {
     'fraud.supplierCall': 'Call supplier',
 
     'progress.eyebrow': 'Delivery / commercial control',
-    'progress.title': 'Progress & budget',
+    'progress.title': 'Progress & Budget',
     'progress.subtitle': 'Record physical progress against spend, then compare the burn with the rated take-off and payment-risk position before certifying work.',
     'progress.burnAhead': 'Spending is {{points}} points ahead of progress — cost is outrunning the work done.',
     'progress.burnBehind': 'Spending is {{points}} points behind progress — the project is earning faster than it is consuming budget.',
@@ -197,7 +197,7 @@ export const translations = {
     'cutfill.chooseComparison': 'Choose a comparison survey.',
     'cutfill.failed': 'The volume could not be computed.',
 
-    'materials.title': 'Materials database',
+    'materials.title': 'Materials Database',
     'materials.trilingual': 'English — አማርኛ / Afaan Oromoo',
     'materials.allThree': 'All three',
     'materials.trilingualHint': 'Show the English, Amharic and Afaan Oromo name together',

@@ -107,6 +107,10 @@
   --surface-2: #0e2a33;
   --surface-3: #123540;
   --surface-raised: #0e2a33;
+  /* Named tokens for elevated dark chrome (3D viewer toolbar, slide-over panels). */
+  --surface-elevated: #0e2a33;
+  --border-subtle: rgba(140, 190, 200, 0.16);
+  --text-primary: #e9f2f2;
 
   --ink: #e9f2f2;
   --ink-2: #c9dde0;
@@ -3236,3 +3240,38 @@ input[type="file"].input::file-selector-button {
   .input, select.input, textarea.input { min-height: 44px; }
   .input { font-size: 16px; } /* 16px stops the phone zooming the page when a box is tapped */
 }
+
+/* --------------------------------------------------------------------------
+   Topographic contour texture
+
+   A seamless inline SVG wave pattern. Dark-teal ground #0D2429 with #10B981
+   contour lines at 0.14 opacity; inside the light GIS theme it switches to
+   #F8FAFC ground with #0F172A lines at 0.10 opacity. Apply the class to the
+   dashboard canvas, the sign-in screen and empty-state panels.
+   -------------------------------------------------------------------------- */
+:root {
+  --contour-ground: #0D2429;
+  --contour-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke='%2310B981' stroke-opacity='0.14' stroke-width='1'%3E%3Cpath d='M0 40 C43 14 87 66 130 40 S217 14 260 40'/%3E%3Cpath d='M0 130 C43 104 87 156 130 130 S217 104 260 130'/%3E%3Cpath d='M0 220 C43 194 87 246 130 220 S217 194 260 220'/%3E%3Cellipse cx='72' cy='85' rx='24' ry='16' transform='rotate(-20 72 85)'/%3E%3Cellipse cx='72' cy='85' rx='38' ry='26' transform='rotate(-20 72 85)'/%3E%3Cellipse cx='188' cy='175' rx='26' ry='17' transform='rotate(24 188 175)'/%3E%3Cellipse cx='188' cy='175' rx='42' ry='28' transform='rotate(24 188 175)'/%3E%3C/g%3E%3C/svg%3E");
+}
+.bg-contour-pattern {
+  background-color: var(--contour-ground);
+  background-image: var(--contour-image);
+  background-repeat: repeat;
+  background-size: 260px 260px;
+}
+
+html[data-gis-theme='light'] .bg-contour-pattern {
+  background-color: #F8FAFC;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke='%230F172A' stroke-opacity='0.10' stroke-width='1'%3E%3Cpath d='M0 40 C43 14 87 66 130 40 S217 14 260 40'/%3E%3Cpath d='M0 130 C43 104 87 156 130 130 S217 104 260 130'/%3E%3Cpath d='M0 220 C43 194 87 246 130 220 S217 194 260 220'/%3E%3Cellipse cx='72' cy='85' rx='24' ry='16' transform='rotate(-20 72 85)'/%3E%3Cellipse cx='72' cy='85' rx='38' ry='26' transform='rotate(-20 72 85)'/%3E%3Cellipse cx='188' cy='175' rx='26' ry='17' transform='rotate(24 188 175)'/%3E%3Cellipse cx='188' cy='175' rx='42' ry='28' transform='rotate(24 188 175)'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Sign-in screen: the contour sits under the form card, so the panel gives up its flat fill.
+   The higher-specificity selector also beats trimble.css's later .auth shorthand. */
+.auth.bg-contour-pattern,
+.empty.bg-contour-pattern {
+  background-color: var(--contour-ground);
+  background-image: var(--contour-image);
+  background-repeat: repeat;
+  background-size: 260px 260px;
+}
+.auth.bg-contour-pattern .auth-panel { background: transparent; }

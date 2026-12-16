@@ -1173,3 +1173,169 @@ html[data-gis-theme='light'] .gis-studio {
   .drawer-tab.left { bottom: 46px; }
   .drawer-tab.right { bottom: 46px; }
 }
+
+/* ---------------------------------------------------------------------------
+   Dashboard canvas, split-screen safe map canvas and georeferencing panel
+   --------------------------------------------------------------------------- */
+
+/* The dashboard canvas runs the contour texture edge to edge; its content stays centred. */
+.app-shell--command .app-main.app-main--dashboard { max-width: none; }
+.app-shell--command .app-main.app-main--dashboard > .page { max-width: 1580px; width: 100%; margin: 0 auto; }
+
+/* Bottom map actions centre on the safe canvas (window minus open drawers), and wrap
+   instead of sliding under an open drawer or the inspector. */
+@media (min-width: 768px) {
+  .gis-studio .dockable-toolbar[data-dock='bottom'] {
+    left: calc(var(--safe-left, 0px) + (100% - var(--safe-left, 0px) - var(--safe-right, 0px)) / 2);
+    max-width: calc(100% - var(--safe-left, 0px) - var(--safe-right, 0px) - 16px);
+  }
+  .gis-studio .dockable-toolbar[data-dock='bottom'] .dt-body { min-width: 0; max-width: 100%; }
+  .gis-studio .dockable-toolbar[data-dock='bottom'] .map-hud {
+    flex-wrap: wrap; justify-content: center; max-width: 100%;
+  }
+}
+
+/* Survey georeferencing: a wide slide-over over the map instead of a card in the
+   narrow layer drawer. It owns its dark glass tokens so the inline-styled cards
+   inside Georeferencing.jsx stay readable. */
+.gis-georef-overlay {
+  position: absolute; inset: 0; z-index: 60;
+  display: flex; justify-content: flex-end;
+  background: rgba(2, 8, 12, 0.5);
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+  animation: gis-georef-fade 160ms ease both;
+}
+.gis-georef-panel {
+  position: relative;
+  width: min(760px, 100%);
+  height: 100%;
+  display: flex; flex-direction: column;
+  border-radius: 18px 0 0 18px;
+  border: 1px solid rgba(140, 190, 200, 0.18);
+  border-right: 0;
+  background: rgb(var(--navy-rgb) / 0.96);
+  -webkit-backdrop-filter: blur(22px) saturate(1.3); backdrop-filter: blur(22px) saturate(1.3);
+  box-shadow: -24px 0 60px rgba(0, 0, 0, 0.5);
+  color: var(--chrome-ink);
+  animation: gis-georef-slide 240ms var(--ease) both;
+  --surface: rgba(255, 255, 255, 0.055);
+  --surface-2: rgba(255, 255, 255, 0.04);
+  --surface-3: rgba(255, 255, 255, 0.09);
+  --surface-raised: rgba(255, 255, 255, 0.07);
+  --ink: var(--chrome-ink);
+  --ink-2: var(--chrome-ink-2);
+  --ink-3: #b9cbd0;
+  --muted: #a9bdc3;
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.18);
+  --copper: var(--cerulean-400);
+  --copper-soft: rgb(var(--accent-rgb) / 0.18);
+  --copper-strong: var(--cerulean-100);
+  --danger: var(--chrome-danger);
+  --danger-soft: rgb(168 63 55 / 0.26);
+  --signal: var(--chrome-success);
+  --signal-strong: var(--chrome-success);
+  --signal-soft: rgba(57, 217, 138, 0.14);
+  --success: var(--chrome-success);
+}
+.gis-georef-head {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 18px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.gis-georef-head .eyebrow { margin-bottom: 2px; }
+.gis-georef-head strong { font-family: var(--font-display); font-size: var(--text-workspace); color: var(--chrome-ink); }
+.gis-georef-body {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 4px 18px calc(var(--status-h) + 18px);
+}
+.gis-georef-body h3 { color: var(--chrome-ink); }
+.gis-georef-body input,
+.gis-georef-body select,
+.gis-georef-body textarea {
+  background: rgba(0, 0, 0, 0.28) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: var(--chrome-ink) !important;
+}
+.gis-georef-body select option { color: var(--ink); }
+.gis-georef-body button { border-color: rgba(255, 255, 255, 0.16); }
+@keyframes gis-georef-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gis-georef-slide { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+html[data-gis-theme='light'] .gis-georef-panel {
+  background: rgba(255, 255, 255, 0.97);
+  border-color: var(--line-strong);
+  box-shadow: -24px 0 60px rgba(10, 42, 64, 0.18);
+  color: var(--slate-800);
+  --surface: var(--white);
+  --surface-2: var(--paper-200);
+  --surface-3: var(--paper-300);
+  --surface-raised: var(--white);
+  --ink: var(--slate-800);
+  --ink-2: var(--slate-700);
+  --ink-3: var(--slate-500);
+  --muted: var(--slate-400);
+  --line: var(--paper-400);
+  --line-strong: var(--paper-500);
+  --copper: var(--cerulean-500);
+  --copper-soft: #e6f2fa;
+  --copper-strong: var(--navy-500);
+  --danger: var(--error);
+  --danger-soft: var(--error-soft);
+  --signal: var(--success);
+  --signal-strong: var(--success);
+  --signal-soft: var(--success-soft);
+  --success: var(--success);
+}
+html[data-gis-theme='light'] .gis-georef-head { border-bottom-color: var(--line); }
+html[data-gis-theme='light'] .gis-georef-head strong,
+html[data-gis-theme='light'] .gis-georef-body h3 { color: var(--ink); }
+html[data-gis-theme='light'] .gis-georef-body input,
+html[data-gis-theme='light'] .gis-georef-body select,
+html[data-gis-theme='light'] .gis-georef-body textarea {
+  background: var(--surface) !important; border-color: var(--line-strong) !important; color: var(--ink) !important;
+}
+html[data-gis-theme='light'] .gis-georef-body button { border-color: var(--line-strong); color: var(--ink-2); }
+
+@media (max-width: 767px) {
+  .gis-georef-panel { width: 100%; border-radius: 0; border-left: 0; }
+  .gis-georef-body { padding: 4px 14px calc(var(--status-h) + 16px); }
+}
+
+/* Cut & fill panel header: a collapse control that works on every size. */
+.float-head-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.float-collapse svg { transition: transform 160ms var(--ease); }
+.cutfill-panel.is-collapsed .float-collapse svg { transform: rotate(180deg); }
+.cutfill-panel.is-collapsed .float-body { display: none; }
+
+/* Phones (< 768px): Cut & fill becomes a bottom-sheet drawer like Layers and Inspector,
+   sliding up from the bottom edge instead of floating over the map canvas. */
+@media (max-width: 767px) {
+  .cutfill-panel {
+    left: 0; right: 0; top: auto; bottom: var(--status-h, 26px); width: auto;
+    max-height: min(72vh, 520px);
+    border-radius: 16px 16px 0 0;
+    border-left: 0; border-right: 0; border-bottom: 0;
+    z-index: 35;
+    box-shadow: 0 -18px 44px rgba(0, 0, 0, 0.46);
+    animation: gis-sheet-up 220ms var(--ease) both;
+  }
+  .cutfill-panel::before {
+    content: ''; position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
+    width: 36px; height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.28);
+  }
+  html[data-gis-theme='light'] .cutfill-panel::before { background: rgba(10, 42, 64, 0.22); }
+  .cutfill-panel .float-head { padding: 16px 12px 8px; }
+  .cutfill-panel .float-body { padding: 10px 14px calc(var(--status-h) + 12px); }
+  .cutfill-panel.is-collapsed { max-height: none; }
+  @keyframes gis-sheet-up {
+    from { transform: translateY(100%); opacity: 0.6; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+}
+
+/* Light GIS tokens for the elevated chrome tokens added to :root. */
+html[data-gis-theme='light'] .gis-studio {
+  --surface-elevated: #ffffff;
+  --border-subtle: #dde5e9;
+  --text-primary: #12212a;
+}

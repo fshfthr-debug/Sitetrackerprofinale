@@ -139,7 +139,7 @@ export default function FaydaScreen({ token, activeProject, setCurrentScreen }) 
         <div className="page-head">
           <div className="page-head-copy">
             <div className="eyebrow">{tr('Assurance')}</div>
-            <h1 className="page-title">{tr('Fayda sign-off')}</h1>
+            <h1 className="page-title">{tr('Fayda Sign-Off')}</h1>
           </div>
         </div>
         <div className="section-note">
@@ -159,7 +159,7 @@ export default function FaydaScreen({ token, activeProject, setCurrentScreen }) 
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">{tr('Assurance')}</div>
-          <h1 className="page-title">{tr('Fayda sign-off')}</h1>
+          <h1 className="page-title">{tr('Fayda Sign-Off')}</h1>
           <p className="page-sub">{tr('Keep a signed-off list of the people and firms whose identity was checked against Fayda.')}</p>
         </div>
         <div className="page-actions">

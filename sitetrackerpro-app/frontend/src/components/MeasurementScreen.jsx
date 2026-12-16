@@ -339,7 +339,7 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">{tr('Delivery · measurement')}</div>
-          <h1 className="page-title">{tr('Measurement register')}</h1>
+          <h1 className="page-title">{tr('Measurement Register')}</h1>
           <p className="page-sub">
             {tr('Record what was built against each contract line, period by period. A payment certificate values these quantities at the contract rate, so what is recorded here is the work that gets paid.')}
           </p>
@@ -576,7 +576,7 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
           )}
 
           {items.length === 0 ? (
-            <div className="empty" style={{ minHeight: 150 }}>
+            <div className="empty bg-contour-pattern" style={{ minHeight: 150 }}>
               <div className="empty-icon"><Icon name="table" /></div>
               <h4>{tr('No contract BOQ yet')}</h4>
               <p>{tr('A measurement is recorded against a rated line, so the contract BOQ comes first. Add the first line, then record its quantities month by month.')}</p>
@@ -738,7 +738,7 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
       <section className="panel">
         <div className="panel-head">
           <div className="panel-head-copy">
-            <h3>{tr('Measurement register')}</h3>
+            <h3>{tr('Measurement Register')}</h3>
             <p>{tr('Every quantity recorded on this project, newest period first, with the certificate that claimed it.')}</p>
           </div>
           <span className="panel-eyebrow">{rows.length} {tr('rows')}</span>
@@ -769,7 +769,7 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
           </div>
 
           {rows.length === 0 ? (
-            <div className="empty" style={{ minHeight: 140 }}>
+            <div className="empty bg-contour-pattern" style={{ minHeight: 140 }}>
               <div className="empty-icon"><Icon name="ruler" /></div>
               <h4>{measurements.length === 0 ? tr('No measurements yet') : tr('Nothing matches that filter')}</h4>
               <p>

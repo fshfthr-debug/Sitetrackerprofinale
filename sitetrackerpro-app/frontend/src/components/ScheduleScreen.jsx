@@ -139,7 +139,7 @@ export default function ScheduleScreen({ token, activeProject, setCurrentScreen 
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">{tr('Delivery · programme')}</div>
-          <h1 className="page-title">{tr('Programme schedule')}</h1>
+          <h1 className="page-title">{tr('Programme Schedule')}</h1>
           <p className="page-sub">
             {tr('The plan the site is measured against: tasks, dates and weights imported from Microsoft Project, kept next to the quantities, progress and payments recorded here.')}
           </p>
@@ -229,7 +229,7 @@ export default function ScheduleScreen({ token, activeProject, setCurrentScreen 
       <section className="panel">
         <div className="panel-head">
           <div className="panel-head-copy">
-            <h3>{tr('Programme schedule')}</h3>
+            <h3>{tr('Programme Schedule')}</h3>
             <p>{tr('In Microsoft Project choose File > Save As, then XML Format (*.xml).')}</p>
           </div>
           {summary && summary.importedAt && (
@@ -241,7 +241,7 @@ export default function ScheduleScreen({ token, activeProject, setCurrentScreen 
 
         <div className="panel-body flush">
           {!summary || summary.tasks === 0 ? (
-            <div className="empty" style={{ margin: 14, minHeight: 160 }}>
+            <div className="empty bg-contour-pattern" style={{ margin: 14, minHeight: 160 }}>
               <div className="empty-icon"><Icon name="chart" /></div>
               <h4>{tr('No programme yet')}</h4>
               <p>{tr('Export the plan in Microsoft Project as XML, then import it here.')}</p>

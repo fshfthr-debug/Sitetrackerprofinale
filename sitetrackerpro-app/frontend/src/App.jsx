@@ -231,7 +231,7 @@ export default function SiteTrackerPro() {
 // (the top bar) and gives the two ways out, instead of leaving a screen blank or a form disabled.
 function NoProjectState({ icon = 'projects', title, detail, setCurrentScreen }) {
   return (
-    <div className="empty">
+    <div className="empty bg-contour-pattern">
       <div className="empty-icon"><Icon name={icon} /></div>
       <h4>{title}</h4>
       <p>{detail}</p>
@@ -568,7 +568,7 @@ function AuthScreen({ setToken, sessionExpired = false, notice = '' }) {
   }
 
   return (
-    <div className="auth">
+    <div className="auth bg-contour-pattern">
       <section className="auth-brand">
         <div className="auth-brand-top">
           <Brand size={48} />
@@ -1057,7 +1057,7 @@ function AuditScreen({ token }) {
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">{tr('Workspace / accountability')}</div>
-          <h1 className="page-title">{tr("Audit trail")}</h1>
+          <h1 className="page-title">{tr("Audit Trail")}</h1>
           <p className="page-sub">
             {tr('Every sign-in, upload, deletion and role change, newest first. The record is append-only: nothing in the app can edit or remove an entry, and a deleted account leaves its history behind.')}
           </p>
@@ -1359,7 +1359,7 @@ function TeamScreen({ token }) {
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">{tr("Workspace / access control")}</div>
-          <h1 className="page-title">{tr("Team & access")}</h1>
+          <h1 className="page-title">{tr("Team & Access")}</h1>
           <p className="page-sub">
             {tr('One role per account. Viewers read every record, analysts add and edit project data, admins also delete records and assign roles. The API refuses anything the role does not allow, whatever the screen offers.')}
           </p>
@@ -2253,7 +2253,7 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">{tr("Operations / live portfolio")}</div>
-          <h1 className="page-title">{tr("Infrastructure overview")}</h1>
+          <h1 className="page-title">{tr("Infrastructure Overview")}</h1>
           <p className="page-sub">
             {tr("One operating picture across field evidence, spatial records and commercial control.")}
             {' '}
@@ -2347,7 +2347,7 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
                   </div>
                 </div>
               ) : attention.length === 0 ? (
-                <div className="empty">
+                <div className="empty bg-contour-pattern">
                   <div className="empty-icon"><Icon name="checkCircle" /></div>
                   <h4>{tr("No active projects yet")}</h4>
                   <p>{tr("Create a project to start an evidence chain from field capture to payment assurance.")}</p>
@@ -2394,7 +2394,7 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
             </div>
             <div className="panel-body flush">
               {projects.length === 0 ? (
-                <div className="empty" style={{ margin: 14 }}>
+                <div className="empty bg-contour-pattern" style={{ margin: 14 }}>
                   <div className="empty-icon"><Icon name="projects" /></div>
                   <h4>{tr("Your portfolio is empty")}</h4>
                   <p>{tr("Add the first project to give field, spatial and commercial records a home.")}</p>
@@ -2697,7 +2697,7 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">{tr("Delivery / model input")}</div>
-          <h1 className="page-title">{tr("BIM import")}</h1>
+          <h1 className="page-title">{tr("BIM Import")}</h1>
           <p className="page-sub">
             {tr('Bring a quantity take-off from Revit, ArchiCAD, Navisworks or any IFC tool into the evidence chain. Imported components feed the quantity survey, BOM and digital twin.')}
           </p>
@@ -2841,7 +2841,7 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
             </div>
             <div className="panel-body flush">
               {components.length === 0 ? (
-                <div className="empty" style={{ margin: 14 }}>
+                <div className="empty bg-contour-pattern" style={{ margin: 14 }}>
                   <div className="empty-icon"><Icon name="box" /></div>
                   <h4>{tr("No components yet")}</h4>
                   <p>{tr('Import a take-off above and the quantity survey and digital twin will have data to work with.')}</p>
@@ -3240,7 +3240,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                 </div>
                 <div className="panel-body">
                   {history.length === 0 ? (
-                    <div className="empty" style={{ minHeight: 170 }}>
+                    <div className="empty bg-contour-pattern" style={{ minHeight: 170 }}>
                       <div className="empty-icon"><Icon name="activity" /></div>
                       <h4>{tr("No progress entries")}</h4>
                       <p>{tr("Each save in the form adds a point to this trend. Record the first entry to begin.")}</p>
@@ -3341,7 +3341,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
                 </div>
                 <div className="panel-body flush">
                   {alerts.length === 0 ? (
-                    <div className="empty" style={{ margin: 14, minHeight: 120 }}>
+                    <div className="empty bg-contour-pattern" style={{ margin: 14, minHeight: 120 }}>
                       <div className="empty-icon"><Icon name="shield" /></div>
                       <h4>{tr("No risk checks")}</h4>
                       <p>{tr('Run a check on Risk & fraud and its recommendation will appear here.')}</p>
@@ -3655,7 +3655,7 @@ function SurveyingControlPointsScreen({ token, projects, activeProject, setCurre
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">{tr("Field / survey control")}</div>
-          <h1 className="page-title">{tr('Field survey')}</h1>
+          <h1 className="page-title">{tr('Field Survey')}</h1>
           <p className="page-sub">
             Record the site control point and design levels, then derive excavation, fill and the
             material quantities that follow from the earthworks balance.
@@ -4578,7 +4578,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
         <div className="page-head">
           <div className="page-head-copy">
             <div className="eyebrow">{tr("Asset operations / digital twin")}</div>
-            <h1 className="page-title">{tr("Digital twin")}</h1>
+            <h1 className="page-title">{tr("Digital Twin")}</h1>
             <p className="page-sub">
               Inspect the model, terrain and asset records as one operational object. A linked IFC, GLB
               or glTF is drawn as the building itself; the quantity blocks remain a separate view of the
@@ -4788,7 +4788,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
           setCurrentScreen={setCurrentScreen}
         />
       ) : components.length === 0 && !loading && !showModel && (!terrain || !terrainVisible) ? (
-        <div className="empty">
+        <div className="empty bg-contour-pattern">
           <div className="empty-icon"><Icon name="box" /></div>
           <h4>{tr("No geometry yet")}</h4>
           <p>{tr('Import a take-off on BIM Import and each component will appear here as a block.')}</p>
@@ -5015,7 +5015,7 @@ function ThreeDViewerScreen({ token, projects, activeProject, setCurrentScreen }
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">{tr("Asset operations / 3D model")}</div>
-          <h1 className="page-title">{tr('3D viewer')}</h1>
+          <h1 className="page-title">{tr('3D Viewer')}</h1>
           <p className="page-sub">
             {tr('Open an exported IFC, GLB or glTF file to see the building itself — elements, storeys, properties, measurements, section cuts and quantities. The take-off chart remains available as a separate view of the imported components.')}
           </p>
@@ -5046,7 +5046,7 @@ function ThreeDViewerScreen({ token, projects, activeProject, setCurrentScreen }
 
       {view === 'bim' ? (
         <React.Suspense fallback={
-          <div className="empty">
+          <div className="empty bg-contour-pattern">
             <div className="empty-icon"><Icon name="cube" /></div>
             <h4>{tr("Loading the BIM viewer")}</h4>
             <p>{tr('Preparing the IFC geometry engine. The first load downloads the WebAssembly module.')}</p>
@@ -5217,7 +5217,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">{tr("Commercial / measurement")}</div>
-          <h1 className="page-title">{tr("Quantity survey")}</h1>
+          <h1 className="page-title">{tr("Quantity Survey")}</h1>
           <p className="page-sub">
             {tr('Totals are built from the imported take-off, grouped by material and unit. Set a rate once, then generate the bill of materials used for procurement and payment.')}
           </p>
@@ -5289,7 +5289,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
               </div>
               <div className="panel-body flush">
                 {summary.length === 0 ? (
-                  <div className="empty" style={{ margin: 14 }}>
+                  <div className="empty bg-contour-pattern" style={{ margin: 14 }}>
                     <div className="empty-icon"><Icon name="upload" /></div>
                     <h4>{tr("No components yet")}</h4>
                     <p>{tr('Import a take-off on the BIM Import screen and the survey will fill in automatically.')}</p>
@@ -5355,7 +5355,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
               </div>
               <div className="panel-body">
                 {!bom ? (
-                  <div className="empty" style={{ minHeight: 180 }}>
+                  <div className="empty bg-contour-pattern" style={{ minHeight: 180 }}>
                     <div className="empty-icon"><Icon name="receipt" /></div>
                     <h4>{tr("No bill of materials")}</h4>
                     <p>{tr('Rate the material lines, then generate a BOM to price procurement.')}</p>
@@ -6110,7 +6110,7 @@ function MachineryFleetScreen({ token, activeProject, setCurrentScreen }) {
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">{tr('Delivery / plant & fuel')}</div>
-          <h1 className="page-title">{tr("Machinery & fleet")}</h1>
+          <h1 className="page-title">{tr("Machinery & Fleet")}</h1>
           <p className="page-sub">
             {tr("One row per machine per working day. Hours, trips and diesel are checked against the machine's own limits before the cost reaches the Equipment (5%) budget line.")}
           </p>
@@ -6816,7 +6816,7 @@ function ProjectsScreen({ token, projects, projectsError, fetchProjects, setSele
       )}
 
       {projects.length === 0 ? (
-        <div className="empty">
+        <div className="empty bg-contour-pattern">
           <div className="empty-icon"><Icon name="projects" /></div>
           <h4>{tr("No projects in the portfolio")}</h4>
           <p>{tr("Create the first project to connect field evidence, spatial context and commercial control.")}</p>
@@ -6985,11 +6985,11 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
         <div className="page-head">
           <div className="page-head-copy">
             <div className="eyebrow">{tr("Project record")}</div>
-            <h1 className="page-title">{tr("Project details")}</h1>
+            <h1 className="page-title">{tr("Project Details")}</h1>
             <p className="page-sub">{tr('Select a project from the portfolio to open its connected records.')}</p>
           </div>
         </div>
-        <div className="empty">
+        <div className="empty bg-contour-pattern">
           <div className="empty-icon"><Icon name="projects" /></div>
           <h4>{tr("No project selected")}</h4>
           <p>{tr("Open the portfolio and choose a site to see its take-off, BOM, progress, risk and earthworks.")}</p>
@@ -7144,7 +7144,7 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
             </div>
             <div className="panel-body flush">
               {lines.length === 0 ? (
-                <div className="empty" style={{ margin: 14 }}>
+                <div className="empty bg-contour-pattern" style={{ margin: 14 }}>
                   <div className="empty-icon"><Icon name="upload" /></div>
                   <h4>{tr("No take-off imported")}</h4>
                   <p>{tr("Import components on BIM Import and the survey, BOM and twin will use them.")}</p>
@@ -7189,7 +7189,7 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
             </div>
             <div className="panel-body">
               {!bom ? (
-                <div className="empty" style={{ minHeight: 130 }}>
+                <div className="empty bg-contour-pattern" style={{ minHeight: 130 }}>
                   <div className="empty-icon"><Icon name="receipt" /></div>
                   <h4>{tr("No BOM generated")}</h4>
                   <p>{tr("Build one on Quantity Survey once the material rates are set.")}</p>
@@ -7322,7 +7322,7 @@ function NewProjectScreen({ token, fetchProjects, setCurrentScreen }) {
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">{tr('Portfolio / new record')}</div>
-          <h1 className="page-title">{tr("Create project")}</h1>
+          <h1 className="page-title">{tr("Create Project")}</h1>
           <p className="page-sub">
             Set the commercial envelope and site identity first. Field evidence, quantities, progress
             and risk records attach to this project.

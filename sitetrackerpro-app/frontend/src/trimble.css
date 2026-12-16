@@ -1011,6 +1011,8 @@ body:has(.gis-studio) .ai-launcher-wrap {
 }
 .bim-open:hover { background: #5fe3a3 !important; border-color: #5fe3a3 !important; color: #06231a !important; }
 
+/* Dark-teal glass so the viewer toolbar and drawer tabs sit on the dark stage instead
+   of reading as a bright white bar. Colours come from the named dark-chrome tokens. */
 .bim-toolbar {
   position: absolute;
   top: 10px;
@@ -1022,16 +1024,17 @@ body:has(.gis-studio) .ai-launcher-wrap {
   gap: 4px;
   padding: 4px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid var(--line);
-  box-shadow: 0 10px 26px rgba(18, 28, 24, 0.12);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
   -webkit-backdrop-filter: blur(12px) saturate(1.15);
   backdrop-filter: blur(12px) saturate(1.15);
 }
 .bim-tool {
   height: 26px;
   padding: 0 10px;
-  color: #33474f;
+  color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: 10px;
   font-weight: 600;
@@ -1042,8 +1045,9 @@ body:has(.gis-studio) .ai-launcher-wrap {
   cursor: pointer;
   transition: background 120ms var(--ease), color 120ms var(--ease);
 }
-.bim-tool:hover { color: #12212a; background: rgba(10, 42, 64, 0.09); }
+.bim-tool:hover { color: #ffffff; background: rgba(255, 255, 255, 0.1); }
 .bim-tool.is-on { color: #06231a; background: var(--copper); border-color: var(--copper); }
+.bim-tool:disabled { opacity: 0.42; cursor: default; }
 
 .bim-drawer-tab {
   position: absolute;
@@ -1055,21 +1059,21 @@ body:has(.gis-studio) .ai-launcher-wrap {
   width: 24px;
   height: 82px;
   padding: 0;
-  color: #33474f;
+  color: var(--text-primary);
   font-size: 9px;
   font-weight: 650;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   writing-mode: vertical-rl;
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid var(--line-strong);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
   cursor: pointer;
-  box-shadow: 0 8px 18px rgba(18, 28, 24, 0.12);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.36);
   transform: translateY(-50%);
 }
 .bim-drawer-tab.left { left: 0; border-left: 0; border-radius: 0 8px 8px 0; }
 .bim-drawer-tab.right { right: 0; border-right: 0; border-radius: 8px 0 0 8px; }
-.bim-drawer-tab:hover { color: #12212a; background: #ffffff; }
+.bim-drawer-tab:hover { color: #ffffff; background: #123540; }
 .bim-drawer-tab[aria-pressed='true'] { color: #06231a; background: var(--copper); border-color: var(--copper); }
 
 @media (max-width: 900px) {

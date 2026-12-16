@@ -60,6 +60,7 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [collapsed, setCollapsed] = useState(false);
 
   const survey = ready.find(item => String(item.id) === String(surveyId)) || null;
   const cut = Number(result?.cutVolumeM3) || 0;
@@ -102,13 +103,25 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
   };
 
   return (
-    <section className="gis-float cutfill-panel" aria-label={t('cutfill.title')}>
+    <section className={`gis-float cutfill-panel${collapsed ? ' is-collapsed' : ''}`} aria-label={t('cutfill.title')}>
       <header className="float-head">
         <div>
           <strong>{t('cutfill.title')}</strong>
           <small>{t('cutfill.subtitle')}</small>
         </div>
-        <button type="button" className="icon-btn" onClick={onClose} aria-label={t('cutfill.title')}><Icon name="x" size={14} /></button>
+        <div className="float-head-actions">
+          <button
+            type="button"
+            className="icon-btn float-collapse"
+            onClick={() => setCollapsed(value => !value)}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? tr('Expand') : tr('Collapse')}
+            title={collapsed ? tr('Expand') : tr('Collapse')}
+          >
+            <Icon name="chevronDown" size={14} />
+          </button>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('cutfill.title')}><Icon name="x" size={14} /></button>
+        </div>
       </header>
 
       <div className="float-body">

@@ -158,7 +158,7 @@ export default function WebhooksScreen({ token }) {
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">{tr('Assurance')}</div>
-          <h1 className="page-title">{tr('API webhooks')}</h1>
+          <h1 className="page-title">{tr('API Webhooks')}</h1>
           <p className="page-sub">{tr('Send a signed message to your own system when a take-off is imported or a payment risk is saved.')}</p>
         </div>
       </div>

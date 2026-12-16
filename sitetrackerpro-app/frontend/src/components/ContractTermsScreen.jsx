@@ -128,7 +128,7 @@ export default function ContractTermsScreen({ token, activeProject, setCurrentSc
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">{tr('Commercial · payment')}</div>
-          <h1 className="page-title">{tr('Contract terms')}</h1>
+          <h1 className="page-title">{tr('Contract Terms')}</h1>
           <p className="page-sub">
             {tr('Retention, the advance and its recovery, VAT and withholding are what turn measured work into an amount payable. Set them once per contract here; every certificate is valued from them.')}
           </p>

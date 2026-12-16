@@ -95,7 +95,7 @@ export default function TaxAuditScreen({ token, activeProject, setCurrentScreen 
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">{tr('Assurance · Ministry of Revenue')}</div>
-          <h1 className="page-title">{tr('MoR tax audit')}</h1>
+          <h1 className="page-title">{tr('MoR Tax Audit')}</h1>
           <p className="page-sub">
             {tr('Working papers built from this project’s saved payment checks: invoiced value, overcharge exposure, output VAT and withholding, with every held payment kept out of the declared figures.')}
           </p>
@@ -189,7 +189,7 @@ export default function TaxAuditScreen({ token, activeProject, setCurrentScreen 
             </div>
             <div className="panel-body flush">
               {findings.length === 0 ? (
-                <div className="empty" style={{ margin: 14, minHeight: 140 }}>
+                <div className="empty bg-contour-pattern" style={{ margin: 14, minHeight: 140 }}>
                   <div className="empty-icon"><Icon name="receipt" /></div>
                   <h4>{tr('No payment checks yet')}</h4>
                   <p>{tr('Run a check on Risk & fraud — its invoice detail becomes the first line of this audit pack.')}</p>

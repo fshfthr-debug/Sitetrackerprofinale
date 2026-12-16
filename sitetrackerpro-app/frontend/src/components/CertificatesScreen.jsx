@@ -268,7 +268,7 @@ export default function CertificatesScreen({ token, activeProject, setCurrentScr
       <div className="page-head">
         <div className="page-head-copy">
           <div className="eyebrow">{tr('Commercial · payment')}</div>
-          <h1 className="page-title">{tr('Payment certificates')}</h1>
+          <h1 className="page-title">{tr('Payment Certificates')}</h1>
           <p className="page-sub">
             {tr('A certificate values the quantities measured in a period at their contract rates, then applies retention, advance recovery, VAT and withholding to reach the amount payable.')}
           </p>
@@ -380,7 +380,7 @@ export default function CertificatesScreen({ token, activeProject, setCurrentScr
         </div>
         <div className="panel-body flush">
           {certificates.length === 0 ? (
-            <div className="empty" style={{ margin: 14, minHeight: 140 }}>
+            <div className="empty bg-contour-pattern" style={{ margin: 14, minHeight: 140 }}>
               <div className="empty-icon"><Icon name="receipt" /></div>
               <h4>{tr('No certificates yet')}</h4>
               <p>{tr('Record measurements on the Measurement register, then draft a certificate for that period above.')}</p>
@@ -603,7 +603,7 @@ export default function CertificatesScreen({ token, activeProject, setCurrentScr
                 )}
 
                 {lines.length === 0 && (
-                  <div className="empty" style={{ minHeight: 120 }}>
+                  <div className="empty bg-contour-pattern" style={{ minHeight: 120 }}>
                     <div className="empty-icon"><Icon name="ruler" /></div>
                     <h4>{tr('No measured work in this period')}</h4>
                     <p>{tr('This draft values nothing. Record measurements for the period, then recalculate it.')}</p>

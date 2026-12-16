@@ -261,8 +261,13 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
   const [annotationText, setAnnotationText] = useState('');
   const [annotationColour, setAnnotationColour] = useState('#b54708');
   const [narrow, setNarrow] = useState(typeof window !== 'undefined' && window.innerWidth < 900);
+  // Live window width, so the map can keep a usable canvas when the desktop window shrinks
+  // into a split-screen layout.
+  const [viewportWidth, setViewportWidth] = useState(typeof window !== 'undefined' ? window.innerWidth : 1440);
   const [mapQuery, setMapQuery] = useState('');
   const [mapSearchOpen, setMapSearchOpen] = useState(false);
+  // Survey georeferencing is a wide slide-over, not a card inside the narrow layer drawer.
+  const [georefOpen, setGeorefOpen] = useState(false);
 
   // ---- Workstation state (tool dock, glass panels, sketch, analysis) ----
   const [activeTool, setActiveTool] = useState('select');
@@ -302,10 +307,24 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
   const [placeRecord, setPlaceRecord] = useState(null);
 
   useEffect(() => {
-    const onResize = () => setNarrow(window.innerWidth < 900);
+    const onResize = () => {
+      setNarrow(window.innerWidth < 900);
+      setViewportWidth(window.innerWidth);
+    };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  useEffect(() => {
+    if (!georefOpen) return undefined;
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return;
+      setGeorefOpen(false);
+      setView(current => (current === 'georef' ? 'workspace' : current));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [georefOpen]);
 
   // The MapTiler key arrives from the server at runtime. Until it does, the raster fallback
   // (CARTO / Esri) is what renders, so the map is never blank and never depends on OSM tiles.
@@ -1999,14 +2018,64 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
     }
   }, [cursor]);
 
+  // Below 1200px (split-screen or a small desktop window) the two side drawers never open
+  // together: one collapses as the other opens, so the centre map keeps at least half the width.
+  const compactCanvas = viewportWidth > 0 && viewportWidth < 1200;
+  const halfWidthCap = Math.max(PANEL_MIN_W, Math.floor(viewportWidth * 0.5) - 12);
+  const effectiveRailWidth = compactCanvas ? Math.min(railWidth, halfWidthCap) : railWidth;
+  const effectiveInspectorWidth = compactCanvas ? Math.min(inspectorWidth, halfWidthCap) : inspectorWidth;
+
+  // The inner safe map canvas: the window minus whatever the open drawers take from each side.
+  const safeCanvas = useMemo(() => {
+    const left = leftOpen ? effectiveRailWidth : 0;
+    const right = inspectorOpen ? effectiveInspectorWidth : 0;
+    return { left, right, width: Math.max(0, viewportWidth - left - right) };
+  }, [leftOpen, inspectorOpen, effectiveRailWidth, effectiveInspectorWidth, viewportWidth]);
+
+  useEffect(() => {
+    if (compactCanvas && leftOpen && inspectorOpen) setInspectorOpen(false);
+  }, [compactCanvas, leftOpen, inspectorOpen]);
+
+  const openLeftDrawer = () => {
+    setLeftOpen(true);
+    if (compactCanvas) setInspectorOpen(false);
+  };
+  const toggleLeftDrawer = () => {
+    const next = !leftOpen;
+    setLeftOpen(next);
+    if (next && compactCanvas) setInspectorOpen(false);
+  };
+  const openInspectorDrawer = () => {
+    setInspectorOpen(true);
+    if (compactCanvas) setLeftOpen(false);
+  };
+  const toggleInspectorDrawer = () => {
+    const next = !inspectorOpen;
+    setInspectorOpen(next);
+    if (next && compactCanvas) setLeftOpen(false);
+  };
+
+  const openGeorefPanel = () => {
+    setView('georef');
+    setGeorefOpen(true);
+  };
+  const closeGeorefPanel = () => {
+    setGeorefOpen(false);
+    setView(current => (current === 'georef' ? 'workspace' : current));
+  };
+  const openGisTab = (key) => {
+    if (key === 'georef') { openGeorefPanel(); return; }
+    setView(key);
+  };
+
   // ---- Commands from the top menu bar / mode tabs ----
   const applyTool = (tool) => {
     setActiveTool(tool);
     setSketch([]);
     setSketchResult('');
     if (tool === 'cut-fill') { setDrawMode('polygon'); setCutFillOpen(true); }
-    if (tool === 'clash') { setInspectorOpen(true); }
-    if (tool === 'georef') { setView('georef'); setLeftOpen(true); }
+    if (tool === 'clash') { openInspectorDrawer(); }
+    if (tool === 'georef') { openGeorefPanel(); }
   };
 
   const fitProject = () => {
@@ -2029,8 +2098,8 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
     map.fitBounds([[west, south], [east, north]], {
       padding: {
         top: 90,
-        left: leftOpen ? railWidth + 90 : 90,
-        right: inspectorOpen ? inspectorWidth + 100 : 90,
+        left: leftOpen ? effectiveRailWidth + 90 : 90,
+        right: inspectorOpen ? effectiveInspectorWidth + 100 : 90,
         bottom: 70
       },
       duration: 900
@@ -2071,18 +2140,18 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
     }
     switch (command) {
       case 'panel:layers':
-        setLeftOpen(value => !value);
+        toggleLeftDrawer();
         break;
       case 'panel:inspector':
-        setInspectorOpen(value => !value);
+        toggleInspectorDrawer();
         break;
       case 'panel:import':
-        setLeftOpen(true);
+        openLeftDrawer();
         setView('workspace');
         setTimeout(() => document.getElementById('gis-import-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 140);
         break;
       case 'panel:analysis':
-        setLeftOpen(true);
+        openLeftDrawer();
         setView('workspace');
         setTimeout(() => document.getElementById('gis-analysis-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 140);
         break;
@@ -2094,8 +2163,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
         setEthiopiaOpen(true);
         break;
       case 'panel:georef':
-        setView('georef');
-        setLeftOpen(true);
+        openGeorefPanel();
         break;
       case 'map:fit':
         fitProject();
@@ -2186,7 +2254,13 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
       className="gis-studio"
       data-tool={activeTool}
       data-theme={theme}
-      style={{ '--rail-w': `${railWidth}px`, '--inspector-w': `${inspectorWidth}px` }}
+      style={{
+        '--rail-w': `${effectiveRailWidth}px`,
+        '--inspector-w': `${effectiveInspectorWidth}px`,
+        '--safe-left': `${safeCanvas.left}px`,
+        '--safe-right': `${safeCanvas.right}px`,
+        '--safe-w': `${safeCanvas.width}px`
+      }}
     >
       <div className="gis-stage" ref={stageRef}>
         {(error || notice || busy || (basemapError && basemapId === 'local')) && (
@@ -2213,7 +2287,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
         )}
 
         <div className={`gis-rail gis-glass${leftOpen ? '' : ' collapsed'}`}>
-          <button type="button" className="rail-toggle" onClick={() => setLeftOpen(value => !value)} aria-label={tr('Toggle layer and asset tree')}>
+          <button type="button" className="rail-toggle" onClick={toggleLeftDrawer} aria-label={tr('Toggle layer and asset tree')}>
             <Icon name={leftOpen ? 'chevronLeft' : 'chevronRight'} size={12} />
           </button>
           <div style={{ ...styles.card, borderColor: 'var(--copper)' }}>
@@ -2355,7 +2429,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                   className="gis-tab"
                   role="tab"
                   aria-selected={view === key}
-                  onClick={() => setView(key)}
+                  onClick={() => openGisTab(key)}
                 >
                   {label}
                 </button>
@@ -2997,21 +3071,6 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
             />
           )}
 
-          {view === 'georef' && (
-            <Georeferencing
-              projectId={projectId}
-              authHeaders={authHeaders}
-              crsList={crsList}
-              survey={survey}
-              onNotice={setNotice}
-              onError={setError}
-              model3d={model3d}
-              model3dStatus={model3dStatus}
-              onShowModel={setModel3d}
-              onHideModel={() => setModel3d(null)}
-            />
-          )}
-
           {view === 'survey' && (
             <SurveyGis
               projectId={projectId}
@@ -3187,12 +3246,12 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
 
             {/* The drawers slide fully off the canvas, so their handles live on the map, not inside them. */}
             {!leftOpen && (
-              <button type="button" className="drawer-tab left" onClick={() => setLeftOpen(true)} aria-label={tr('Open the layer and asset drawer')}>
+              <button type="button" className="drawer-tab left" onClick={openLeftDrawer} aria-label={tr('Open the layer and asset drawer')}>
                 <Icon name="layers" size={13} /><span>{tr("Layers")}</span>
               </button>
             )}
             {!inspectorOpen && (
-              <button type="button" className="drawer-tab right" onClick={() => setInspectorOpen(true)} aria-label={tr('Open the inspector drawer')}>
+              <button type="button" className="drawer-tab right" onClick={openInspectorDrawer} aria-label={tr('Open the inspector drawer')}>
                 <Icon name="panel" size={13} /><span>{tr('Inspector')}</span>
               </button>
             )}
@@ -3309,7 +3368,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
         )}
 
         <aside className={`gis-inspector gis-glass${inspectorOpen ? '' : ' collapsed'}`}>
-          <button type="button" className="rail-toggle right" onClick={() => setInspectorOpen(value => !value)} aria-label={tr('Toggle inspector')}>
+          <button type="button" className="rail-toggle right" onClick={toggleInspectorDrawer} aria-label={tr('Toggle inspector')}>
             <Icon name={inspectorOpen ? 'chevronRight' : 'chevronLeft'} size={12} />
           </button>
 
@@ -3413,6 +3472,44 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
           onDrawPolygon={() => { applyTool('cut-fill'); setCutFillOpen(true); }}
           onClearPolygon={() => setCutFillPolygon(null)}
         />
+      )}
+
+      {georefOpen && view === 'georef' && (
+        <div
+          className="gis-georef-overlay"
+          onMouseDown={event => { if (event.target === event.currentTarget) closeGeorefPanel(); }}
+        >
+          <section
+            className="gis-georef-panel gis-glass"
+            role="dialog"
+            aria-modal="true"
+            aria-label={tr('Survey georeferencing')}
+          >
+            <header className="gis-georef-head">
+              <div>
+                <div className="eyebrow">{tr('Georeferencing')}</div>
+                <strong>{tr('Survey georeferencing')}</strong>
+              </div>
+              <button type="button" className="icon-btn" onClick={closeGeorefPanel} aria-label={tr('Close')}>
+                <Icon name="x" size={14} />
+              </button>
+            </header>
+            <div className="gis-georef-body">
+              <Georeferencing
+                projectId={projectId}
+                authHeaders={authHeaders}
+                crsList={crsList}
+                survey={survey}
+                onNotice={setNotice}
+                onError={setError}
+                model3d={model3d}
+                model3dStatus={model3dStatus}
+                onShowModel={setModel3d}
+                onHideModel={() => setModel3d(null)}
+              />
+            </div>
+          </section>
+        </div>
       )}
 
       <Popup

@@ -243,7 +243,7 @@ function CommandPalette({ open, onClose, currentScreen, projects, onNavigate, on
           )}
 
           {navResults.length === 0 && projectResults.length === 0 && (
-            <div className="empty" style={{ margin: 8 }}>
+            <div className="empty bg-contour-pattern" style={{ margin: 8 }}>
               <div className="empty-icon"><Icon name="search" /></div>
               <h4>{tr("Nothing matched")}</h4>
               <p>{tr('Try a module name, a project name or a location.')}</p>
@@ -682,7 +682,7 @@ export default function AppShell({
         activeTab={activeTab}
       />
 
-      <main className={`app-main${currentScreen === 'gis' ? ' app-main--gis' : ''}`}>{children}</main>
+      <main className={`app-main${currentScreen === 'gis' ? ' app-main--gis' : ''}${currentScreen === 'dashboard' ? ' app-main--dashboard bg-contour-pattern' : ''}`}>{children}</main>
 
       <GuidedTourDrawer
         open={tourOpen}

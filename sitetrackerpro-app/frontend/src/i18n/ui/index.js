@@ -68,16 +68,46 @@ somaliRows.forEach(([english, som]) => {
 
 export const UI_PHRASE_COUNT = rows.length + tigrinya.length + somaliRows.length;
 
+// Screen headings are written in Title Case. Their translations are keyed by the older
+// sentence-case wording, so a Title Case heading looks up its sentence-case pair in every
+// language without duplicating each row.
+const HEADING_ALIASES = {
+  'Audit Trail': 'Audit trail',
+  'Team & access': 'Team & access',
+  'Team & Access': 'Team & access',
+  'Infrastructure Overview': 'Infrastructure overview',
+  'BIM Import': 'BIM import',
+  'Field Survey': 'Field survey',
+  'Digital Twin': 'Digital twin',
+  '3D Viewer': '3D viewer',
+  'Quantity Survey': 'Quantity survey',
+  'Progress & Budget': 'Progress & budget',
+  'Machinery & Fleet': 'Machinery & fleet',
+  'Project Details': 'Project details',
+  'Create Project': 'Create project',
+  'Payment Certificates': 'Payment certificates',
+  'Contract Terms': 'Contract terms',
+  'Fayda Sign-Off': 'Fayda sign-off',
+  'Measurement Register': 'Measurement register',
+  'Programme Schedule': 'Programme schedule',
+  'MoR Tax Audit': 'MoR tax audit',
+  'API Webhooks': 'API webhooks'
+};
+
 // Language changes re-render the shell (it subscribes through useTranslation), and every
 // screen below it re-renders with it, so this reads the live language rather than caching.
 export function tr(text) {
   if (typeof text !== 'string' || text === '') return text;
   const table = byLanguage[currentLanguage()] || byLanguage.en;
-  return table.get(text) || text;
+  if (table.has(text)) return table.get(text) || text;
+  const alias = HEADING_ALIASES[text];
+  if (alias && table.has(alias)) return table.get(alias) || text;
+  return text;
 }
 
 export function hasTranslation(text) {
-  return byLanguage[currentLanguage()].has(text);
+  const table = byLanguage[currentLanguage()];
+  return table.has(text) || (HEADING_ALIASES[text] ? table.has(HEADING_ALIASES[text]) : false);
 }
 
 export { i18n };
