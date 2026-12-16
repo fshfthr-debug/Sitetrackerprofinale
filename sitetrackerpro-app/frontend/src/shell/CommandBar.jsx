@@ -7,6 +7,7 @@ import LogoIcon from '../icons/logo-icon';
 import { BASEMAP_CHOICES } from '../gis/basemaps';
 import { resetGisToolbarLayout } from '../gis/DockableToolbar';
 import { getWorkspaceSettings, sendGisCommand, updateWorkspaceSettings } from './workspaceSettings';
+import { getSyncStatus, runGlobalSave, subscribeSyncStatus } from './syncStatus';
 import { tr } from '../i18n/ui';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
@@ -113,6 +114,7 @@ export default function CommandBar({
   onLogout,
   onOpenCommand,
   onOpenAI,
+  onOpenSettings,
   onOpenEvidence,
   onOpenGuide,
   onOpenTour,
@@ -173,7 +175,15 @@ export default function CommandBar({
   const [basemapOpen, setBasemapOpen] = useState(false);
   const [modulesOpen, setModulesOpen] = useState(false);
   const [basemap, setBasemap] = useState(() => getWorkspaceSettings().basemap);
+  const [sync, setSync] = useState(() => getSyncStatus());
   const rootRef = useRef(null);
+
+  useEffect(() => subscribeSyncStatus(setSync), []);
+
+  const handleSave = async () => {
+    if (sync.saving) return;
+    await runGlobalSave();
+  };
   const hoverOpen = useRef(null);
 
   // Hover intent for the menu bar: a short pause opens a menu, and sliding from
@@ -285,7 +295,9 @@ export default function CommandBar({
         { divider: true },
         { label: tr('Cut & fill volumes'), icon: 'cutfill', hint: 'C', run: () => goGis('tool:cut-fill') },
         { label: tr('Clash & encroachment'), icon: 'clash', hint: 'K', run: () => goGis('tool:clash') },
-        { label: tr('Slope hazards'), icon: 'slope', run: () => goGis('tool:clash-slope') }
+        { label: tr('Slope hazards'), icon: 'slope', run: () => goGis('tool:clash-slope') },
+        { divider: true },
+        { label: tr('Live market price benchmarks'), icon: 'activity', run: () => navigate('materials') }
       ]
     },
     {
@@ -332,9 +344,20 @@ export default function CommandBar({
       items: [
         { label: tr('Progress & budget'), icon: 'chart', run: () => navigate('project-dashboard') },
         { label: tr('Quantity survey'), icon: 'clipboard', run: () => navigate('quantity-survey') },
-        { label: tr('Schedule & WBS'), icon: 'clock', run: () => navigate('schedule') },
+        { label: tr('Measurements'), icon: 'ruler', run: () => navigate('measurements') },
+        { label: tr('Certificates'), icon: 'receipt', run: () => navigate('certificates') },
+        { label: tr('Contract terms'), icon: 'settings', run: () => navigate('contract-terms') },
+        { divider: true },
+        { label: tr('Schedule & WBS (MS Project XML)'), icon: 'clock', run: () => navigate('schedule') },
+        { label: tr('Machinery & fleet logs'), icon: 'route', run: () => navigate('machinery') },
+        { label: tr('Materials'), icon: 'box', run: () => navigate('materials') },
+        { label: tr('Live market price benchmarks'), icon: 'activity', run: () => navigate('materials') },
+        { divider: true },
         { label: tr('Risk & fraud'), icon: 'shield', run: () => navigate('fraud') },
-        { label: tr('MoR tax audit'), icon: 'receipt', run: () => navigate('tax-audit') },
+        { label: tr('MoR tax audit & Peachtree export'), icon: 'receipt', run: () => navigate('tax-audit') },
+        { label: tr('Fayda sign-off'), icon: 'shield', run: () => navigate('fayda') },
+        { label: tr('Audit trail'), icon: 'receipt', run: () => navigate('audit') },
+        { divider: true },
         { label: tr('Print layout'), icon: 'file', hint: 'P', run: () => goGis('map:print') }
       ]
     },
@@ -343,6 +366,10 @@ export default function CommandBar({
       items: [
         { label: tr('Team & access'), icon: 'shield', run: () => navigate('team') },
         { label: tr('Account & security'), icon: 'key', run: () => navigate('account') },
+        { label: tr('API webhooks'), icon: 'route', run: () => navigate('api-webhooks') },
+        { label: tr('Fayda sign-off'), icon: 'shield', run: () => navigate('fayda') },
+        { label: tr('Audit trail'), icon: 'receipt', run: () => navigate('audit') },
+        { label: tr('Settings'), icon: 'settings', run: () => onOpenSettings?.() },
         { divider: true },
         { label: tr('Feature guide'), icon: 'help', hint: '?', run: () => onOpenGuide?.() },
         { label: 'Site AI', icon: 'sparkles', hint: '⌘J', run: () => onOpenAI?.() }
@@ -490,6 +517,28 @@ export default function CommandBar({
           )}
         </div>
 
+        <div className={`cmd-sync${sync.unsaved ? ' is-dirty' : ''}`} aria-live="polite">
+          {sync.unsaved ? (
+            <button
+              type="button"
+              className="cmd-save-btn"
+              onClick={handleSave}
+              disabled={sync.saving}
+              title={sync.lastMessage && sync.lastMessage.indexOf('Could not') === 0
+                ? sync.lastMessage
+                : tr('Save pending changes (Ctrl+S / ⌘S)')}
+            >
+              <Icon name="save" size={13} />
+              <span>{sync.saving ? tr('Saving…') : tr('Unsaved changes — Save')}</span>
+            </button>
+          ) : (
+            <span className="cmd-sync-badge" title={tr('All changes saved')}>
+              <Icon name="checkCircle" size={13} />
+              <span>{tr('All changes saved')}</span>
+            </span>
+          )}
+        </div>
+
         <nav className="cmd-menubar" aria-label={tr("Application menus")}>
           {menus.map(group => (
             <div className="cmd-menu-root" key={group.label}>
@@ -578,6 +627,10 @@ export default function CommandBar({
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={15} />
         </button>
 
+        <button type="button" className="cmd-icon" onClick={onOpenSettings} title={tr('Settings')} aria-label={tr('Settings')}>
+          <Icon name="settings" size={15} />
+        </button>
+
         <span className={`cmd-role role-${role || 'member'}`} title={tr("Your access level")}>
           {roleLabel}
         </span>
@@ -604,6 +657,9 @@ export default function CommandBar({
               </button>
               <button type="button" role="menuitem" className="cmd-menu-item" onClick={() => { setProfileOpen(false); navigate('team'); }}>
                 <Icon name="shield" size={14} /><span>{tr("Team & access")}</span>
+              </button>
+              <button type="button" role="menuitem" className="cmd-menu-item" onClick={() => { setProfileOpen(false); onOpenSettings?.(); }}>
+                <Icon name="settings" size={14} /><span>{tr("Settings")}</span>
               </button>
               <button type="button" role="menuitem" className="cmd-menu-item" onClick={() => { setProfileOpen(false); onOpenGuide?.(); }}>
                 <Icon name="help" size={14} /><span>{tr("Feature guide")}</span><kbd>?</kbd>

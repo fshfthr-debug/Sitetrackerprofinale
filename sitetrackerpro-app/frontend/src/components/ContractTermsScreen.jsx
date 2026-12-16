@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import Icon from '../ui/Icon';
 import { tr } from '../i18n/ui';
+import { clearPendingEdit, registerPendingEdit } from '../shell/syncStatus';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
 
@@ -93,8 +94,8 @@ export default function ContractTermsScreen({ token, activeProject, setCurrentSc
   const update = (key, value) => setForm(current => ({ ...current, [key]: value }));
 
   const save = async (event) => {
-    event.preventDefault();
-    if (!projectId || saving) return;
+    if (event && event.preventDefault) event.preventDefault();
+    if (!projectId || saving) return false;
     setSaving(true);
     setError('');
     setNotice('');
@@ -114,12 +115,32 @@ export default function ContractTermsScreen({ token, activeProject, setCurrentSc
       // Read back so the screen shows the stored values, not the ones that were typed.
       await load();
       setNotice(tr('Contract terms saved. Certificates drafted from now on will use them.'));
+      return true;
     } catch (err) {
       setError(err.response?.data?.error || tr('The contract terms could not be saved.'));
+      return false;
     } finally {
       setSaving(false);
     }
   };
+
+  const saveRef = useRef(null);
+  saveRef.current = save;
+  useEffect(() => {
+    const key = `contract-terms:${projectId}`;
+    if (!dirty || !projectId) {
+      clearPendingEdit(key);
+      return undefined;
+    }
+    registerPendingEdit(key, {
+      label: 'Contract terms',
+      save: async () => {
+        const ok = await saveRef.current();
+        if (!ok) throw new Error('Could not save contract terms.');
+      }
+    });
+    return () => clearPendingEdit(key);
+  }, [dirty, projectId]);
 
   const main = activeProject && terms;
 

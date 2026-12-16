@@ -1,7 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { tr } from '../i18n/ui';
 import axios from 'axios';
+import { getWorkspaceSettings } from '../shell/workspaceSettings';
+import { clearPendingEdit, registerPendingEdit } from '../shell/syncStatus';
 import AlignmentPreviewMap from './AlignmentPreviewMap';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
@@ -38,6 +40,36 @@ const styles = {
 
 const valueOrNull = value => (value === '' || value === null || value === undefined ? null : Number(value));
 const show = (value, digits = 4) => (value === null || value === undefined ? '—' : Number(value).toFixed(digits));
+
+const EMPTY_GEOREF_FORM = {
+  crs: '', verticalDatum: '',
+  anchorLat: '', anchorLon: '', anchorElevation: '',
+  originEast: '', originNorth: '', originUp: '',
+  rotationDeg: '', scale: '', zOffset: '', northReference: 'grid',
+  notes: '', verifiedBy: ''
+};
+
+// One shape for the saved record and the editable form, so a diff means a real edit.
+function formFromGeoref(data) {
+  const preferred = getWorkspaceSettings().defaultCrs || '';
+  if (!data || !data.configured) return { ...EMPTY_GEOREF_FORM, crs: preferred };
+  return {
+    crs: data.crs || '',
+    verticalDatum: data.verticalDatum || '',
+    anchorLat: data.anchor?.lat ?? '',
+    anchorLon: data.anchor?.lon ?? '',
+    anchorElevation: data.anchor?.elevation ?? '',
+    originEast: data.modelOrigin?.east ?? '',
+    originNorth: data.modelOrigin?.north ?? '',
+    originUp: data.modelOrigin?.up ?? '',
+    rotationDeg: data.rotationDeg ?? '',
+    scale: data.scale ?? '',
+    zOffset: data.zOffset ?? '',
+    northReference: data.northReference === 'true' ? 'true' : 'grid',
+    notes: data.notes || '',
+    verifiedBy: data.verifiedBy || ''
+  };
+}
 
 function Field({ id, label, value, onChange, placeholder, type = 'number', step = 'any' }) {
   return (
@@ -78,13 +110,7 @@ export default function Georeferencing({
   const [placementLoading, setPlacementLoading] = useState(false);
   const [placementError, setPlacementError] = useState('');
   const [pair, setPair] = useState({ controlPointId: '', modelEast: '', modelNorth: '', modelUp: '' });
-  const [form, setForm] = useState({
-    crs: '', verticalDatum: '',
-    anchorLat: '', anchorLon: '', anchorElevation: '',
-    originEast: '', originNorth: '', originUp: '',
-    rotationDeg: '', scale: '', zOffset: '', northReference: 'grid',
-    notes: '', verifiedBy: ''
-  });
+  const [form, setForm] = useState(() => ({ ...EMPTY_GEOREF_FORM }));
 
   const controls = useMemo(() => (survey?.features || []).map(feature => ({
     id: Number(String(feature.properties.id || feature.properties.pointId || '').replace(/^CP-/, '')),
@@ -100,27 +126,11 @@ export default function Georeferencing({
 
   const applyGeoref = data => {
     setGeoref(data);
-    if (!data?.configured) {
-      setForm(current => ({ ...current, crs: current.crs || '', verticalDatum: '' }));
-      return;
-    }
-    setForm({
-      crs: data.crs || '',
-      verticalDatum: data.verticalDatum || '',
-      anchorLat: data.anchor?.lat ?? '',
-      anchorLon: data.anchor?.lon ?? '',
-      anchorElevation: data.anchor?.elevation ?? '',
-      originEast: data.modelOrigin?.east ?? '',
-      originNorth: data.modelOrigin?.north ?? '',
-      originUp: data.modelOrigin?.up ?? '',
-      rotationDeg: data.rotationDeg ?? '',
-      scale: data.scale ?? '',
-      zOffset: data.zOffset ?? '',
-      northReference: data.northReference === 'true' ? 'true' : 'grid',
-      notes: data.notes || '',
-      verifiedBy: data.verifiedBy || ''
-    });
+    setForm(formFromGeoref(data));
   };
+
+  const savedForm = useMemo(() => formFromGeoref(georef), [georef]);
+  const dirty = useMemo(() => Boolean(georef) && JSON.stringify(form) !== JSON.stringify(savedForm), [form, savedForm, georef]);
 
   const load = async () => {
     if (!projectId) return;
@@ -176,6 +186,10 @@ export default function Georeferencing({
   const update = (key, value) => setForm(current => ({ ...current, [key]: value }));
 
   const save = async () => {
+    if (!form.crs) {
+      setLocalError(tr('Choose a model CRS first.'));
+      return false;
+    }
     setSaving(true);
     setLocalError('');
     setMessage('');
@@ -207,12 +221,33 @@ export default function Georeferencing({
       setPlacementError('');
       setMessage('Georeferencing saved. No geometry was moved or re-projected.');
       onNotice?.('Georeferencing parameters saved. No geometry shifted.');
+      return true;
     } catch (err) {
       setLocalError(err.response?.data?.error || err.message);
+      return false;
     } finally {
       setSaving(false);
     }
   };
+
+  // The top bar Save button and Ctrl+S / Cmd+S save these parameters through the same path.
+  const saveRef = useRef(null);
+  saveRef.current = save;
+  useEffect(() => {
+    const key = `georef:${projectId}`;
+    if (!dirty || !projectId) {
+      clearPendingEdit(key);
+      return undefined;
+    }
+    registerPendingEdit(key, {
+      label: 'Georeferencing',
+      save: async () => {
+        const ok = await saveRef.current();
+        if (!ok) throw new Error('Could not save georeferencing.');
+      }
+    });
+    return () => clearPendingEdit(key);
+  }, [dirty, projectId]);
 
   const addPair = async () => {
     setLocalError('');

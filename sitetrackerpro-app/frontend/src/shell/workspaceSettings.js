@@ -13,10 +13,23 @@
 // something.
 const STORAGE_KEY = 'stp.workspace.settings.v3';
 
+export const CRS_CHOICES = [
+  { value: 'EPSG:32637', label: 'EPSG:32637 — WGS 84 / UTM zone 37N' },
+  { value: 'EPSG:32638', label: 'EPSG:32638 — WGS 84 / UTM zone 38N' },
+  { value: 'EPSG:4326', label: 'EPSG:4326 — WGS 84 (latitude / longitude)' }
+];
+
 const DEFAULTS = {
   gisTheme: 'dark',
-  basemap: 'dark'
+  basemap: 'dark',
+  defaultCrs: 'EPSG:32637',
+  vatPercent: '15',
+  withholdingPercent: '2',
+  retentionPercent: '5',
+  currency: 'ETB'
 };
+
+const CRS_CODES = CRS_CHOICES.map(choice => choice.value);
 
 function readStored() {
   if (typeof window === 'undefined') return { ...DEFAULTS };
@@ -24,9 +37,15 @@ function readStored() {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULTS };
     const parsed = JSON.parse(raw);
+    const text = value => (value === null || value === undefined || value === '' ? null : String(value));
     return {
       gisTheme: parsed.gisTheme === 'light' ? 'light' : 'dark',
-      basemap: typeof parsed.basemap === 'string' && parsed.basemap ? parsed.basemap : DEFAULTS.basemap
+      basemap: typeof parsed.basemap === 'string' && parsed.basemap ? parsed.basemap : DEFAULTS.basemap,
+      defaultCrs: CRS_CODES.includes(parsed.defaultCrs) ? parsed.defaultCrs : DEFAULTS.defaultCrs,
+      vatPercent: text(parsed.vatPercent) ?? DEFAULTS.vatPercent,
+      withholdingPercent: text(parsed.withholdingPercent) ?? DEFAULTS.withholdingPercent,
+      retentionPercent: text(parsed.retentionPercent) ?? DEFAULTS.retentionPercent,
+      currency: typeof parsed.currency === 'string' && parsed.currency ? parsed.currency : DEFAULTS.currency
     };
   } catch (err) {
     return { ...DEFAULTS };

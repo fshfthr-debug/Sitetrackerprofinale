@@ -33,6 +33,7 @@ import {
   coverageByRegion, regionLabel, searchEthiopia
 } from './ethiopia';
 import { tr } from '../i18n/ui';
+import { clearPendingEdit, registerPendingEdit } from '../shell/syncStatus';
 import { DWG_NOTICE, isDwgFile } from '../bim/cadStructure';
 import BaselineTerrainButton from '../terrain/BaselineTerrainButton';
 
@@ -1075,7 +1076,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
   };
 
   const saveView = async () => {
-    if (!workspace || !mapRef.current) return;
+    if (!workspace || !mapRef.current) return false;
     setSavingView(true);
     setError('');
     try {
@@ -1093,12 +1094,64 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
       await refreshWorkspaceList();
       setNotice('View saved to this workspace.');
       setTimeout(() => setNotice(''), 2500);
+      return true;
     } catch (err) {
       setError(err.response?.data?.error || err.message);
+      return false;
     } finally {
       setSavingView(false);
     }
   };
+
+  // A map panned or zoomed away from the saved view is a pending workspace edit: the top bar
+  // offers Save, and Ctrl+S / Cmd+S stores the view through the same call as "Save view".
+  const [viewDirty, setViewDirty] = useState(false);
+  const saveViewRef = useRef(null);
+  saveViewRef.current = saveView;
+
+  useEffect(() => {
+    setViewDirty(false);
+  }, [workspaceId, projectId]);
+
+  useEffect(() => {
+    if (!mapReady || !workspace || !mapRef.current) { setViewDirty(false); return undefined; }
+    const map = mapRef.current;
+    const saved = workspace.viewState || {};
+    const hasSavedView = Array.isArray(saved.center) && saved.center.length === 2 && Number.isFinite(Number(saved.zoom));
+    const matches = () => {
+      if (!hasSavedView) return false;
+      const center = map.getCenter();
+      return Math.abs(Number(saved.center[0]) - center.lng) < 1e-4
+        && Math.abs(Number(saved.center[1]) - center.lat) < 1e-4
+        && Math.abs(Number(saved.zoom) - map.getZoom()) < 0.01
+        && Math.abs(Number(saved.bearing || 0) - map.getBearing()) < 0.5
+        && Math.abs(Number(saved.pitch || 0) - map.getPitch()) < 0.5;
+    };
+    const check = fromMove => {
+      if (!fromMove && !hasSavedView) return;
+      setViewDirty(!matches());
+    };
+    const onMoveEnd = () => check(true);
+    check(false);
+    map.on('moveend', onMoveEnd);
+    return () => map.off('moveend', onMoveEnd);
+  }, [mapReady, workspace]);
+
+  useEffect(() => {
+    const key = `gis-view:${projectId}:${workspaceId}`;
+    if (!viewDirty || !workspaceId || !projectId) {
+      clearPendingEdit(key);
+      return undefined;
+    }
+    registerPendingEdit(key, {
+      label: 'Workspace view',
+      save: async () => {
+        const ok = await saveViewRef.current();
+        if (!ok) throw new Error('Could not save the workspace view.');
+      }
+    });
+    return () => clearPendingEdit(key);
+  }, [viewDirty, projectId, workspaceId]);
 
   const createAnnotationAt = async lngLat => {
     const text = annotationText.trim();

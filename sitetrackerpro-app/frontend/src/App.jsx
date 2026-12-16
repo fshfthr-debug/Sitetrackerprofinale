@@ -5,6 +5,7 @@ import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import GisWorkspace from './gis/GisWorkspace';
 import AppShell, { Brand } from './shell/AppShell';
+import { clearPendingEdit, registerPendingEdit } from './shell/syncStatus';
 import Icon from './ui/Icon';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
@@ -2185,6 +2186,43 @@ const OVERVIEW_MODULES = [
   }
 ];
 
+// Quick-action cards on the overview: every built feature that is not on the six-step
+// ribbon gets a first-class entry point here.
+const QUICK_ACTIONS = [
+  {
+    screen: 'schedule', icon: 'clock', title: 'Schedule (MS Project XML)',
+    copy: 'Import an MS Project XML plan and read the Gantt with tasks, dates and progress.'
+  },
+  {
+    screen: 'machinery', icon: 'route', title: 'Machinery & fleet logs',
+    copy: 'Hours, trips, fuel, rental rates and verification for plant on site.'
+  },
+  {
+    screen: 'materials', icon: 'activity', title: 'Live market price benchmarks',
+    copy: 'KoboToolbox supplier quotes and the Conmart index, with 14-day medians by zone.'
+  },
+  {
+    screen: 'fayda', icon: 'shield', title: 'Fayda sign-offs',
+    copy: 'Verification list for workers and signatories on the active project.'
+  },
+  {
+    screen: 'tax-audit', icon: 'receipt', title: 'Ministry of Revenue & Peachtree',
+    copy: 'MoR tax audit pack and the balanced Peachtree (Sage 50) journal export.'
+  },
+  {
+    screen: 'audit', icon: 'file', title: 'Audit trail',
+    copy: 'Append-only record of sign-ins, uploads, deletions and role changes, with CSV export.'
+  },
+  {
+    screen: 'api-webhooks', icon: 'key', title: 'API webhooks',
+    copy: 'Company endpoints, signing secrets, test deliveries and delivery logs.'
+  },
+  {
+    screen: 'contract-terms', icon: 'settings', title: 'Contract terms',
+    copy: 'Retention, advance recovery, VAT and withholding that value every certificate.'
+  }
+];
+
 function DashboardScreen({ token, projects, activeProject, setSelectedProject, setCurrentScreen }) {
   const [stats, setStats] = useState(null);
   const [signals, setSignals] = useState({});
@@ -2371,6 +2409,35 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
             </motion.article>
           ))}
         </motion.div>
+      </section>
+
+      <section className="quick-actions" aria-label={tr('Quick actions')}>
+        <div className="quick-actions-head">
+          <div>
+            <div className="eyebrow">{tr('Quick actions')}</div>
+            <h2 className="module-band-title">{tr('Every built module, one click away')}</h2>
+          </div>
+          <p className="module-band-sub">
+            {tr('Jump straight to schedules, fleet logs, market prices, sign-offs, tax exports, webhooks and the audit trail.')}
+          </p>
+        </div>
+        <div className="quick-action-grid">
+          {QUICK_ACTIONS.map(action => (
+            <button
+              type="button"
+              className="quick-action-card"
+              key={action.screen + action.title}
+              onClick={() => setCurrentScreen(action.screen)}
+            >
+              <span className="quick-action-icon"><Icon name={action.icon} size={15} /></span>
+              <span className="quick-action-copy">
+                <strong>{tr(action.title)}</strong>
+                <span>{tr(action.copy)}</span>
+              </span>
+              <Icon name="chevronRight" size={13} />
+            </button>
+          ))}
+        </div>
       </section>
 
       <div className="dash-grid">
@@ -5188,7 +5255,8 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
     }
   })();
 
-  const summary = survey?.summary || [];
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- survey is the source; a stable empty list keeps the pending-rate memo from re-running each render.
+  const summary = useMemo(() => survey?.summary || [], [survey]);
   const projectName = projects.find(p => String(p.id) === String(projectId))?.name;
   const stamp = todayStamp();
   const totalAmount = num(survey?.totalAmount);
@@ -5202,6 +5270,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
   };
 
   const handleSaveRates = async () => {
+    if (!projectId) { setError(tr('Choose a project in the top bar first.')); return false; }
     setSavingRates(true); setError(''); setNotice('');
 
     try {
@@ -5217,12 +5286,41 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
       const response = await axios.put(`${API_URL}/api/rates/${projectId}`, { rates }, { headers: authHeaders });
       setNotice(tr('Rates saved — {priced} of {lines} lines now priced.').replace('{priced}', response.data.pricedLines).replace('{lines}', response.data.lines.length));
       await loadSurvey(projectId);
+      return true;
     } catch (err) {
       setError(err.response?.data?.error || err.message);
+      return false;
     } finally {
       setSavingRates(false);
     }
   };
+
+  // Draft rates that differ from the saved ones show the global Save button in the top bar.
+  const ratesDirty = useMemo(() => {
+    if (!summary.length) return false;
+    return summary.some(line => {
+      const original = line.rate === null || line.rate === undefined ? '' : String(line.rate);
+      const draft = draftRates[`${line.materialType}|${line.unit}`];
+      return String(draft ?? '') !== original;
+    });
+  }, [summary, draftRates]);
+  const saveRatesRef = useRef(null);
+  saveRatesRef.current = handleSaveRates;
+  useEffect(() => {
+    const key = `boq-rates:${projectId}`;
+    if (!ratesDirty || !projectId) {
+      clearPendingEdit(key);
+      return undefined;
+    }
+    registerPendingEdit(key, {
+      label: 'BOQ rates',
+      save: async () => {
+        const ok = await saveRatesRef.current();
+        if (!ok) throw new Error('Could not save BOQ rates.');
+      }
+    });
+    return () => clearPendingEdit(key);
+  }, [ratesDirty, projectId]);
 
   const exportSurvey = () => {
     const csv = buildCsv(

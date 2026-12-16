@@ -10,7 +10,9 @@ import { answerQuestion } from '../ai/siteAi';
 import { buildHostedContext, conversationForModel, draftFromAnswer, shouldUseHostedAi } from '../ai/hosted';
 import CommandBar from './CommandBar';
 import GuidedTourDrawer from '../components/GuidedTourDrawer';
+import SettingsModal from '../components/SettingsModal';
 import { getWorkspaceSettings, updateWorkspaceSettings } from './workspaceSettings';
+import { runGlobalSave } from './syncStatus';
 import { tr } from '../i18n/ui';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
@@ -141,7 +143,7 @@ function compactMoney(value) {
   return amount.toFixed(0);
 }
 
-function CommandPalette({ open, onClose, currentScreen, projects, onNavigate, onSelectProject, onOpenAI, sections = NAV_SECTIONS }) {
+function CommandPalette({ open, onClose, currentScreen, projects, onNavigate, onSelectProject, onOpenAI, onOpenSettings, sections = NAV_SECTIONS }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const inputRef = useRef(null);
@@ -238,6 +240,13 @@ function CommandPalette({ open, onClose, currentScreen, projects, onNavigate, on
                 <span className="command-item-copy">
                   <span className="command-item-title">{tr("Create a project")}</span>
                   <span className="command-item-sub">{tr('Set budget, location and delivery window')}</span>
+                </span>
+              </button>
+              <button className="command-item" onClick={() => { onClose(); onOpenSettings?.(); }}>
+                <Icon name="settings" size={15} />
+                <span className="command-item-copy">
+                  <span className="command-item-title">{tr("Settings")}</span>
+                  <span className="command-item-sub">{tr('Workspace, tax rules, security, integrations, team and audit')}</span>
                 </span>
               </button>
             </>
@@ -569,6 +578,7 @@ export default function AppShell({
 }) {
   const [commandOpen, setCommandOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [tourPercent, setTourPercent] = useState(null);
   const [tourRefresh, setTourRefresh] = useState(0);
@@ -608,6 +618,10 @@ export default function AppShell({
         event.preventDefault();
         setAiOpen(true);
       }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        runGlobalSave();
+      }
       if (event.key === '?' && !event.metaKey && !event.ctrlKey) {
         const tag = String(event.target?.tagName || '').toLowerCase();
         if (tag !== 'input' && tag !== 'textarea' && tag !== 'select') {
@@ -618,6 +632,7 @@ export default function AppShell({
       if (event.key === 'Escape') {
         setCommandOpen(false);
         setAiOpen(false);
+        setSettingsOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -641,7 +656,7 @@ export default function AppShell({
     return () => { cancelled = true; };
   }, [token, activeProject?.id, currentScreen, projects.length, tourRefresh]);
 
-  const locked = commandOpen || aiOpen;
+  const locked = commandOpen || aiOpen || settingsOpen;
   useEffect(() => {
     if (!locked) return undefined;
     const previous = document.body.style.overflow;
@@ -654,6 +669,7 @@ export default function AppShell({
     setActiveTab(tabId || TAB_FOR_SCREEN[screen] || '');
     setCommandOpen(false);
     setAiOpen(false);
+    setSettingsOpen(false);
   };
 
   const selectProject = (project) => {
@@ -686,6 +702,7 @@ export default function AppShell({
         onLogout={onLogout}
         onOpenCommand={() => setCommandOpen(true)}
         onOpenAI={() => setAiOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
         onOpenEvidence={onOpenEvidence}
         onOpenGuide={() => setGuideTrigger(value => value + 1)}
         onOpenTour={() => setTourOpen(true)}
@@ -749,7 +766,17 @@ export default function AppShell({
         onNavigate={navigate}
         onSelectProject={selectProject}
         onOpenAI={() => setAiOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
         sections={navSections}
+      />
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        token={token}
+        activeProject={activeProject}
+        navigate={navigate}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
       <IntelligenceDock
         open={aiOpen}
