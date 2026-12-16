@@ -210,7 +210,9 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
   const [mapReady, setMapReady] = useState(false);
   const [styleVersion, setStyleVersion] = useState(0);
   const [basemapError, setBasemapError] = useState(false);
-  const [basemapId, setBasemapId] = useState(DEFAULT_BASEMAP);
+  // Start from the saved workspace basemap (Dark GIS by default), not the light Street
+  // fallback, so the map canvas is dark from the first paint.
+  const [basemapId, setBasemapId] = useState(() => getWorkspaceSettings().basemap || DEFAULT_BASEMAP);
   // Set when MapTiler stops serving mid-session; shown in the status bar next to the basemap name.
   const [basemapNote, setBasemapNote] = useState('');
   const [mapKey, setMapKey] = useState('');

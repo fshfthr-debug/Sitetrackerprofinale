@@ -131,6 +131,12 @@
   --copper-bright: #54e79c;
   --copper-soft: rgba(57, 217, 138, 0.12);
 
+  /* Engineering Orange: brand accent for calls to action and active navigation. */
+  --orange: #F97316;
+  --orange-bright: #FB923C;
+  --orange-soft: rgba(249, 115, 22, 0.14);
+  --orange-border: rgba(249, 115, 22, 0.5);
+
   --signal: #39d98a;
   --signal-strong: #8ff0bd;
   --signal-soft: rgba(57, 217, 138, 0.12);

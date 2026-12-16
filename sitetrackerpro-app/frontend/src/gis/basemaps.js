@@ -87,7 +87,7 @@ export const BASEMAP_CHOICES = [
   }
 ];
 
-export const DEFAULT_BASEMAP = 'street';
+export const DEFAULT_BASEMAP = 'dark';
 
 export function basemapChoice(id) {
   return BASEMAP_CHOICES.find(choice => choice.id === id) || BASEMAP_CHOICES[0];
