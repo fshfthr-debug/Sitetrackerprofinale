@@ -1646,34 +1646,114 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
 
 /* ---------------------------------------------------- Terrain & Survey layout */
 
-/* The floating Cut & fill card starts to the right of the left drawing toolbar so it never
-   covers the Layers handle or the drawing tools. Phones keep the bottom-sheet rule. */
-@media (min-width: 768px) {
-  .gis-float { left: 68px; }
-  /* The Layers handle shows its icon only while the card is open, so left: 68px clears it. */
-  .gis-studio:has(.cutfill-panel) .drawer-tab.left { padding: 0 8px; }
-  .gis-studio:has(.cutfill-panel) .drawer-tab.left span { display: none; }
+/* Full-bleed HUD overlay: every map control sits on a strict 12px grid, and the
+   overlay itself lets pointer events fall through to the MapLibre canvas. */
+.gis-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 26;
+  box-sizing: border-box;
+  padding: 12px;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
 }
+.gis-hud .gis-rnd,
+.gis-hud .dockable-toolbar,
+.gis-hud .gis-float,
+.gis-hud .map-top,
+.gis-hud .map-search,
+.gis-hud .map-search-results,
+.gis-hud .map-badge,
+.gis-hud .map-geolocate,
+.gis-hud .drawer-tab { pointer-events: auto; }
 
-/* Inspector handle, Field evidence and the Site AI assistant share one right-aligned
-   vertical stack above the bottom bar on the map screen. Phones keep their own layout. */
+/* react-rnd Cut & fill card fills its frame; the body scrolls inside. */
+.gis-rnd.cutfill-rnd .gis-rnd-inner { display: flex; }
+.gis-rnd.cutfill-rnd .gis-float.cutfill-panel {
+  position: relative !important;
+  left: auto !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  margin: 0;
+}
+.cutfill-rnd .float-body-wrap { flex: 1 1 auto; min-height: 0; display: flex; }
+.cutfill-rnd .float-body { flex: 1 1 auto; min-height: 0; }
+.cutfill-rnd .float-head.dockable-grip { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.cutfill-rnd .float-head.dockable-grip:active { cursor: grabbing; }
+
+/* Inspector handle, Field evidence and the Site AI assistant share one straight
+   vertical column on the right edge (12px from the edge, 8px gaps) above the
+   attribution line. Phones keep their own layout. */
 @media (min-width: 641px) {
   body:has(.gis-studio) .ai-launcher-wrap {
-    right: 16px;
-    bottom: 84px;
+    right: 12px;
+    bottom: calc(var(--status-h, 26px) + 30px);
+    height: 54px;
+    align-items: center;
   }
   body:has(.gis-studio) .evidence-launcher {
-    right: 16px;
-    bottom: 148px;
+    right: 12px;
+    bottom: calc(var(--status-h, 26px) + 30px + 54px + 8px);
+    height: 38px;
+    padding: 0 14px;
+    box-sizing: border-box;
   }
   body:has(.gis-studio) .drawer-tab.right {
     position: fixed;
-    right: 16px;
-    bottom: 200px;
+    right: 12px;
+    bottom: calc(var(--status-h, 26px) + 30px + 54px + 8px + 38px + 8px);
+    height: 38px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    z-index: 440;
   }
   /* An open Inspector drawer owns the right edge, so the two floating tools step left of it. */
   body:has(.gis-studio):has(.gis-inspector:not(.collapsed)) .ai-launcher-wrap,
   body:has(.gis-studio):has(.gis-inspector:not(.collapsed)) .evidence-launcher {
     right: calc(var(--gis-inspector-w, 300px) + 28px);
   }
+}
+
+/* Top PROJECT selector and ribbon tabs: keep labels whole, scroll tabs smoothly. */
+.cmd-project {
+  min-width: 200px;
+  max-width: 340px;
+  flex: 0 0 auto;
+}
+.cmd-project select {
+  min-width: 150px;
+  max-width: 240px;
+  flex: 1 1 auto;
+  text-overflow: ellipsis;
+}
+.cmd-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+.cmd-tab {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.cmd-ribbon-actions {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+.cmd-ribbon-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+@media (max-width: 1180px) {
+  .cmd-project { max-width: 230px; }
+  .cmd-project select { max-width: 180px; }
 }

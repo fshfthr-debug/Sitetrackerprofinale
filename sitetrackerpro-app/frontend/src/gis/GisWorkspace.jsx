@@ -3169,6 +3169,12 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               </div>
             )}
 
+            <div
+              ref={mapContainer}
+              style={{ ...styles.map, height: '100%', border: 0, borderRadius: 0 }}
+            />
+
+            <div className="gis-hud">
             <div className="map-top">
               <div className="map-search">
                 <Icon name="search" size={14} />
@@ -3219,6 +3225,8 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               icon="maximize"
               defaultDock="bottom"
               boundsRef={stageRef}
+              leftInset={leftOpen ? effectiveRailWidth : 0}
+              rightInset={inspectorOpen ? effectiveInspectorWidth : 0}
             >
             <div className="map-hud" role="toolbar" aria-label={tr('Map view controls')}>
               <button type="button" className="map-hud-btn" onClick={fitProject} title={tr("Fit project extent (F)")}>
@@ -3269,6 +3277,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               icon="compass"
               defaultDock="right"
               boundsRef={stageRef}
+              rightInset={inspectorOpen ? effectiveInspectorWidth : 0}
             >
               <div className="dt-nav">
                 <button type="button" onClick={() => mapRef.current?.zoomIn()} title={tr('Zoom in')} aria-label={tr('Zoom in')}>
@@ -3294,14 +3303,10 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               icon="cursor"
               defaultDock="left"
               boundsRef={stageRef}
+              leftInset={leftOpen ? effectiveRailWidth : 0}
             >
               <ToolDock activeTool={activeTool} onTool={applyTool} />
             </DockableToolbar>
-
-            <div
-              ref={mapContainer}
-              style={{ ...styles.map, height: '100%', border: 0, borderRadius: 0 }}
-            />
 
             <button className="icon-btn map-geolocate" onClick={locateMe} title={tr("Locate field position")} aria-label={tr('Locate field position')}>
               <Icon name="locate" size={16} />
@@ -3318,6 +3323,21 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                 <Icon name="panel" size={13} /><span>{tr('Inspector')}</span>
               </button>
             )}
+
+            <AnimatePresence>
+              {cutFillOpen && (
+                <CutFillPanel
+                  token={token}
+                  projectId={projectId}
+                  surveys={terrains}
+                  polygon={cutFillPolygon}
+                  boundsRef={stageRef}
+                  onClose={() => setCutFillOpen(false)}
+                  onDrawPolygon={() => { applyTool('cut-fill'); setCutFillOpen(true); }}
+                  onClearPolygon={() => setCutFillPolygon(null)}
+                />
+              )}
+            </AnimatePresence>
 
             {selected && (
               <div className="map-inspector">
@@ -3340,6 +3360,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                 </table>
               </div>
             )}
+            </div>
           </div>
 
           {tableLayer && (
@@ -3529,20 +3550,6 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
         onFinish={finishSketch}
         canFinish={sketch.length >= 2}
       />
-
-      <AnimatePresence>
-        {cutFillOpen && (
-          <CutFillPanel
-            token={token}
-            projectId={projectId}
-            surveys={terrains}
-            polygon={cutFillPolygon}
-            onClose={() => setCutFillOpen(false)}
-            onDrawPolygon={() => { applyTool('cut-fill'); setCutFillOpen(true); }}
-            onClearPolygon={() => setCutFillPolygon(null)}
-          />
-        )}
-      </AnimatePresence>
 
       {georefOpen && view === 'georef' && (
         <div

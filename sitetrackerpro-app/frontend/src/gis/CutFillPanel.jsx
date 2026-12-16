@@ -4,6 +4,7 @@ import { tr } from '../i18n/ui';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import Icon from '../ui/Icon';
+import GisHudRnd from './GisHudRnd';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
 
@@ -51,7 +52,7 @@ function downloadCsv(result) {
   URL.revokeObjectURL(url);
 }
 
-export default function CutFillPanel({ token, projectId, surveys = [], polygon, onClose, onDrawPolygon, onClearPolygon }) {
+export default function CutFillPanel({ token, projectId, surveys = [], polygon, onClose, onDrawPolygon, onClearPolygon, boundsRef }) {
   const { t } = useTranslation();
   const ready = useMemo(() => surveys.filter(survey => survey.status === 'ready'), [surveys]);
   const [surveyId, setSurveyId] = useState(() => (ready[0] ? String(ready[0].id) : ''));
@@ -105,7 +106,27 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
     }
   };
 
+  // Default rectangle on Terrain & Survey: x 64, y 56 keeps the bottom-left
+  // Layers handle and the bottom view bar (Fit, Save view, Print, Ethiopia) clear.
+  const defaultRect = ({ width: parentWidth, height: parentHeight }) => ({
+    x: 64,
+    y: 56,
+    width: 344,
+    height: Math.min(560, Math.max(240, parentHeight - 56 - 12)),
+    minWidth: parentWidth
+  });
+
   return (
+    <GisHudRnd
+      id="cutfill"
+      boundsRef={boundsRef}
+      defaults={defaultRect}
+      minWidth={280}
+      minHeight={180}
+      heightOverride={collapsed ? 54 : null}
+      zIndex={31}
+      className="cutfill-rnd"
+    >
     <motion.section
       className={`gis-float cutfill-panel${collapsed ? ' is-collapsed' : ''}`}
       aria-label={t('cutfill.title')}
@@ -114,7 +135,7 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
       exit={{ y: isPhone ? '100%' : 16, opacity: isPhone ? 0.6 : 0 }}
       transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
     >
-      <header className="float-head">
+      <header className="float-head dockable-grip" title={tr('Drag to move')}>
         <div>
           <strong>{t('cutfill.title')}</strong>
           <small>{t('cutfill.subtitle')}</small>
@@ -232,5 +253,6 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
       </div>
       </motion.div>
     </motion.section>
+    </GisHudRnd>
   );
 }
