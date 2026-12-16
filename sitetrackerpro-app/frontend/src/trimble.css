@@ -1806,6 +1806,9 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
 
 /* At laptop widths the takeoff drawer starts below the (possibly two-row) toolbar. */
 @media (max-width: 1100px) {
+  .bim-viewer .bim-body {
+    min-height: 0 !important;
+  }
   .bim-viewer .bim-side,
   .bim-viewer .bim-side-right {
     top: 86px !important;
