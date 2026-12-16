@@ -232,7 +232,8 @@ html[data-gis-theme='light'] .dt-snap-preview {
 /* Field tablets keep the grip: a 768–1023px screen has room to drag a toolbar by touch. */
 @media (min-width: 768px) and (max-width: 1023px) {
   .dockable-toolbar[data-dock='left'] { left: 8px; top: 50%; transform: translateY(-50%); }
-  .dockable-toolbar[data-dock='right'] { right: 8px; top: 50%; transform: translateY(-50%); }
+  /* Step clear of an open Inspector drawer; the collapsed rule above brings it back to 12px. */
+  .dockable-toolbar[data-dock='right'] { right: calc(var(--inspector-w, 0px) + 24px); top: 50%; transform: translateY(-50%); }
   .dockable-toolbar[data-dock='top'] { top: 8px; left: 50%; transform: translateX(-50%); }
   .dockable-toolbar[data-dock='bottom'] { bottom: 10px; left: 50%; transform: translateX(-50%); }
 }

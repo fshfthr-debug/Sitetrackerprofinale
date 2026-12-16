@@ -98,16 +98,21 @@ const HEADING_ALIASES = {
 // screen below it re-renders with it, so this reads the live language rather than caching.
 export function tr(text) {
   if (typeof text !== 'string' || text === '') return text;
-  const table = byLanguage[currentLanguage()] || byLanguage.en;
+  const lang = currentLanguage();
+  const table = byLanguage[lang] || byLanguage.en;
   if (table.has(text)) return table.get(text) || text;
   const alias = HEADING_ALIASES[text];
-  if (alias && table.has(alias)) return table.get(alias) || text;
+  // English keeps the Title Case heading as written; other languages borrow the
+  // translation stored under the older sentence-case key.
+  if (alias && lang !== 'en' && table.has(alias)) return table.get(alias) || text;
   return text;
 }
 
 export function hasTranslation(text) {
-  const table = byLanguage[currentLanguage()];
-  return table.has(text) || (HEADING_ALIASES[text] ? table.has(HEADING_ALIASES[text]) : false);
+  const lang = currentLanguage();
+  const table = byLanguage[lang];
+  if (table.has(text)) return true;
+  return Boolean(HEADING_ALIASES[text] && table.has(HEADING_ALIASES[text]));
 }
 
 export { i18n };
