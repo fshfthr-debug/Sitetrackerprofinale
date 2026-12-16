@@ -1339,3 +1339,8 @@ html[data-gis-theme='light'] .gis-studio {
   --border-subtle: #dde5e9;
   --text-primary: #12212a;
 }
+
+/* The floating assistant and evidence buttons step aside while the georeferencing slide-over
+   is open, so they never sit on top of its fields. */
+body:has(.gis-georef-overlay) .ai-launcher-wrap,
+body:has(.gis-georef-overlay) .evidence-launcher { display: none; }
