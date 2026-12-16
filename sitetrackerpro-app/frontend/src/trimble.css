@@ -1694,13 +1694,13 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
 @media (min-width: 641px) {
   body:has(.gis-studio) .ai-launcher-wrap {
     right: 12px;
-    bottom: calc(var(--status-h, 26px) + 30px);
+    bottom: calc(var(--status-h, 26px) + 54px);
     height: 54px;
     align-items: center;
   }
   body:has(.gis-studio) .evidence-launcher {
     right: 12px;
-    bottom: calc(var(--status-h, 26px) + 30px + 54px + 8px);
+    bottom: calc(var(--status-h, 26px) + 54px + 54px + 8px);
     height: 38px;
     padding: 0 14px;
     box-sizing: border-box;
@@ -1708,7 +1708,7 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
   body:has(.gis-studio) .drawer-tab.right {
     position: fixed;
     right: 12px;
-    bottom: calc(var(--status-h, 26px) + 30px + 54px + 8px + 38px + 8px);
+    bottom: calc(var(--status-h, 26px) + 54px + 54px + 8px + 38px + 8px);
     height: 38px;
     padding: 0 12px;
     box-sizing: border-box;

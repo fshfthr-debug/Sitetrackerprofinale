@@ -85,7 +85,6 @@ export default function DockableToolbar({
     >
       <div
         className={`dockable-toolbar${collapsed ? ' is-collapsed' : ''}`}
-        data-dock={defaultDock}
         data-toolbar={id}
         role="toolbar"
         aria-label={label}

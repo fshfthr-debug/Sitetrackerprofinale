@@ -203,10 +203,6 @@ export default function GisHudRnd({
       position={{ x: Math.round(x), y: Math.round(y) }}
       minWidth={sizeOverride ? sizeOverride.width : minWidth}
       minHeight={sizeOverride ? sizeOverride.height : Math.min(minHeight, displayHeight)}
-      onMouseDown={stop}
-      onTouchStart={stop}
-      onDragStart={stop}
-      onResizeStart={stop}
       onDragStop={persistMove}
       onResizeStop={persistResize}
       className={`gis-rnd ${className}`.trim()}
@@ -220,8 +216,6 @@ export default function GisHudRnd({
       <div
         className="gis-rnd-inner"
         onPointerDown={stop}
-        onMouseDown={stop}
-        onTouchStart={stop}
       >
         {children}
       </div>

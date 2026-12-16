@@ -108,12 +108,11 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
 
   // Default rectangle on Terrain & Survey: x 64, y 56 keeps the bottom-left
   // Layers handle and the bottom view bar (Fit, Save view, Print, Ethiopia) clear.
-  const defaultRect = ({ width: parentWidth, height: parentHeight }) => ({
+  const defaultRect = ({ height: parentHeight }) => ({
     x: 64,
     y: 56,
     width: 344,
-    height: Math.min(560, Math.max(240, parentHeight - 56 - 12)),
-    minWidth: parentWidth
+    height: Math.min(560, Math.max(200, parentHeight - 120))
   });
 
   return (
