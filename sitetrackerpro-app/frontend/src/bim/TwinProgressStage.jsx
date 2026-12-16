@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
 import { tr } from '../i18n/ui';
 import { useDevice, DEVICE_PHONE } from '../device';
+import { clearPendingEdit, registerPendingEdit } from '../shell/syncStatus';
 import { addStageEnvironment } from './stageEnvironment';
 import { GROUND_IMAGERY_ATTRIBUTION } from './siteImagery';
 import {
@@ -22,10 +23,12 @@ import {
   buildCadBuilding,
   buildFootprintStorey,
   disposeCadBuilding,
+  refreshStructuralTheme,
   structuralTakeoffRows,
   takeoffCsv,
   TRADE_STAGES
 } from './structuralAssemblies';
+import { readBimConcrete, readBimSteel, readThemeToken } from './themeTokens';
 import { DWG_NOTICE, cadStructureLabel, isDwgFile, readCadStructure } from './cadStructure';
 import {
   assignMeshesToStoreys,
@@ -57,18 +60,10 @@ import {
 const API_URL = process.env.REACT_APP_API_URL || '';
 const WASM_PATH = `${process.env.PUBLIC_URL || ''}/`;
 
-const COLOURS = {
-  complete: 0xc7bfae,
-  completeEdge: 0x8d8474,
-  active: 0xe39b2f,
-  future: 0x93a3b1,
-  ground: 0xb4b0a4
-};
-
 const styles = {
-  panel: { marginTop: 14, background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--radius-md)', overflow: 'hidden' },
-  head: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '12px 16px', borderBottom: '1px solid var(--line)' },
-  title: { margin: 0, fontFamily: 'var(--font-display)', fontSize: 14, fontWeight: 600, letterSpacing: '-0.02em' },
+  panel: { marginTop: 14, background: 'var(--surface-raised)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', overflow: 'hidden', color: 'var(--text-primary)' },
+  head: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '12px 16px', borderBottom: '1px solid var(--border-subtle)' },
+  title: { margin: 0, fontFamily: 'var(--font-display)', fontSize: 14, fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--text-primary)' },
   badge: (tone) => ({
     fontSize: 9.5,
     fontWeight: 600,
@@ -76,56 +71,57 @@ const styles = {
     textTransform: 'uppercase',
     padding: '4px 8px',
     borderRadius: 999,
-    background: tone === 'model' ? 'rgba(20,90,140,0.12)' : 'rgba(180,120,20,0.14)',
-    color: tone === 'model' ? '#145a8c' : '#8a5a08'
+    background: tone === 'model' ? 'var(--signal-soft)' : 'var(--amber-soft)',
+    color: tone === 'model' ? 'var(--signal-strong)' : 'var(--amber)'
   }),
   body: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: 0, minHeight: 520 },
   // A phone has no room for the model and the inspector side by side: the model takes the
   // full width and the inspector follows underneath it.
   bodyStacked: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 0 },
-  stageWrap: { position: 'relative', minHeight: 520, background: 'var(--surface-2)' },
+  stageWrap: { position: 'relative', minHeight: 520, background: 'var(--surface-card)' },
   canvasHost: { position: 'absolute', inset: 0 },
-  overlay: { position: 'absolute', left: 10, top: 10, right: 10, display: 'flex', gap: 6, flexWrap: 'wrap' },
-  chip: { fontSize: 9.5, background: 'rgba(10,42,64,0.86)', color: '#fff', padding: '5px 9px', borderRadius: 6, maxWidth: '100%' },
-  chipButton: { fontSize: 9, fontFamily: 'inherit', background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,0.5)', borderRadius: 4, padding: '1px 5px', marginLeft: 6, cursor: 'pointer' },
-  inspector: { borderLeft: '1px solid var(--line)', padding: 14, overflow: 'auto', maxHeight: 620 },
-  inspectorStacked: { borderLeft: 0, borderTop: '1px solid var(--line)', padding: 14, overflow: 'visible', maxHeight: 'none' },
-  card: { border: '1px solid var(--line)', borderRadius: 10, padding: 12, marginBottom: 10, background: 'var(--surface)' },
-  label: { fontSize: 9, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--ink-3)', margin: '0 0 6px' },
-  big: { margin: 0, fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em' },
-  meta: { margin: '2px 0 0', fontSize: 10.5, color: 'var(--ink-3)' },
+  overlay: { position: 'absolute', left: 10, top: 10, right: 10, display: 'flex', gap: 6, flexWrap: 'wrap', zIndex: 3 },
+  chip: { fontSize: 9.5, background: 'var(--surface-raised)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', padding: '5px 9px', borderRadius: 6, maxWidth: '100%' },
+  chipButton: { fontSize: 9, fontFamily: 'inherit', background: 'transparent', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', borderRadius: 4, padding: '1px 5px', marginLeft: 6, cursor: 'pointer' },
+  inspector: { borderLeft: '1px solid var(--border-subtle)', padding: 14, overflow: 'auto', maxHeight: 620, color: 'var(--text-primary)' },
+  inspectorStacked: { borderLeft: 0, borderTop: '1px solid var(--border-subtle)', padding: 14, overflow: 'visible', maxHeight: 'none', color: 'var(--text-primary)' },
+  card: { border: '1px solid var(--border-subtle)', borderRadius: 10, padding: 12, marginBottom: 10, background: 'var(--surface-card)', color: 'var(--text-primary)' },
+  label: { fontSize: 9, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-secondary)', margin: '0 0 6px' },
+  big: { margin: 0, fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--text-primary)' },
+  meta: { margin: '2px 0 0', fontSize: 10.5, color: 'var(--text-secondary)' },
   table: { width: '100%', borderCollapse: 'collapse', fontSize: 11 },
-  th: { textAlign: 'left', color: 'var(--ink-3)', fontSize: 9.5, textTransform: 'uppercase', padding: '4px 3px', borderBottom: '1px solid var(--line)' },
-  td: { padding: '4px 3px', borderBottom: '1px solid var(--line)', verticalAlign: 'top', overflowWrap: 'break-word' },
-  hint: { margin: '6px 0 0', fontSize: 10, color: 'var(--ink-3)', lineHeight: 1.5 },
-  timeline: { borderTop: '1px solid var(--line)', padding: '12px 16px 14px' },
-  rail: { width: '100%', accentColor: 'var(--copper)', marginTop: 6 },
+  th: { textAlign: 'left', color: 'var(--text-secondary)', fontSize: 9.5, textTransform: 'uppercase', padding: '4px 3px', borderBottom: '1px solid var(--border-subtle)' },
+  td: { padding: '4px 3px', borderBottom: '1px solid var(--border-subtle)', verticalAlign: 'top', overflowWrap: 'break-word', color: 'var(--text-primary)' },
+  hint: { margin: '6px 0 0', fontSize: 10, color: 'var(--text-secondary)', lineHeight: 1.5 },
+  timeline: { borderTop: '1px solid var(--border-subtle)', padding: '12px 16px 14px', background: 'var(--surface-raised)', color: 'var(--text-primary)' },
+  rail: { width: '100%', maxWidth: '100%', boxSizing: 'border-box', accentColor: 'var(--copper)', marginTop: 6 },
   levelChips: { display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 8 },
   levelChip: (on, kind) => ({
     fontSize: 9.5,
     fontWeight: 600,
     padding: '3px 7px',
     borderRadius: 999,
-    border: `1px solid ${on ? 'var(--copper)' : 'var(--line)'}`,
-    background: kind === 'complete' ? 'rgba(199,191,174,0.5)' : kind === 'active' ? 'rgba(227,155,47,0.28)' : 'transparent',
-    color: on ? 'var(--ink)' : 'var(--ink-3)',
+    border: `1px solid ${on ? 'var(--copper)' : 'var(--border-subtle)'}`,
+    background: kind === 'complete' ? 'var(--surface-card)' : kind === 'active' ? 'var(--amber-soft)' : 'transparent',
+    color: on ? 'var(--text-primary)' : 'var(--text-secondary)',
     cursor: 'default'
   }),
   error: { margin: 12, padding: 10, borderRadius: 8, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 11 },
-  input: { width: '100%', boxSizing: 'border-box', padding: '5px 6px', fontSize: 11, color: 'var(--ink)', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 6 },
+  input: { width: '100%', boxSizing: 'border-box', padding: '5px 6px', fontSize: 11, color: 'var(--text-primary)', background: 'var(--surface-card)', border: '1px solid var(--border-subtle)', borderRadius: 6 },
   editorRow: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 74px auto', gap: 6, alignItems: 'center', marginBottom: 6 },
-  editorField: { display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 8, fontSize: 10, color: 'var(--ink-3)' },
-  textarea: { width: '100%', boxSizing: 'border-box', minHeight: 92, resize: 'vertical', padding: '6px 7px', fontSize: 10.5, fontFamily: 'var(--font-mono)', lineHeight: 1.5, color: 'var(--ink)', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 6 },
-  notice: { margin: '0 0 8px', fontSize: 10.5, color: 'var(--signal-strong, var(--copper-strong))', lineHeight: 1.5 }
+  editorField: { display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 8, fontSize: 10, color: 'var(--text-secondary)' },
+  textarea: { width: '100%', boxSizing: 'border-box', minHeight: 92, resize: 'vertical', padding: '6px 7px', fontSize: 10.5, fontFamily: 'var(--font-mono)', lineHeight: 1.5, color: 'var(--text-primary)', background: 'var(--surface-card)', border: '1px solid var(--border-subtle)', borderRadius: 6 },
+  notice: { margin: '0 0 8px', fontSize: 10.5, color: 'var(--signal-strong, var(--copper-strong))', lineHeight: 1.5 },
+  unsaved: { margin: '0 0 8px', fontSize: 10, fontWeight: 600, color: 'var(--amber)' }
 };
 
 function materialFor(kind) {
   if (kind === 'complete') {
-    return new THREE.MeshStandardMaterial({ color: COLOURS.complete, roughness: 0.72, metalness: 0.03 });
+    return new THREE.MeshStandardMaterial({ color: new THREE.Color(readBimConcrete('#94A3B8')), roughness: 0.72, metalness: 0.03 });
   }
   if (kind === 'active') {
     return new THREE.MeshStandardMaterial({
-      color: COLOURS.active,
+      color: new THREE.Color(readThemeToken('--gis-cut', '#D97706')),
       roughness: 0.45,
       metalness: 0.06,
       transparent: true,
@@ -134,12 +130,23 @@ function materialFor(kind) {
     });
   }
   return new THREE.MeshStandardMaterial({
-    color: COLOURS.future,
+    color: new THREE.Color(readBimSteel('#38BDF8')),
     wireframe: true,
     transparent: true,
     opacity: 0.5,
     roughness: 0.9
   });
+}
+
+function storeyRowDiffers(storey, base) {
+  if (!base) return true;
+  const nameChanged = String(storey.name || '').trim() !== String(base.name || '').trim();
+  const elevation = Number(storey.elevationM);
+  const baseElevation = Number(base.elevationM);
+  const elevationChanged = storey.elevationM === ''
+    || !Number.isFinite(elevation)
+    || Math.abs(elevation - baseElevation) > 0.0005;
+  return nameChanged || elevationChanged;
 }
 
 function footprintSpan(points) {
@@ -327,7 +334,8 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
                 <td style={styles.td}>
                   <button
                     type="button"
-                    style={{ ...styles.chipButton, color: 'var(--ink)', borderColor: 'var(--line)' }}
+                    className="twin-chip-toggle"
+                    style={{ ...styles.chipButton, color: 'var(--text-primary)', borderColor: 'var(--border-subtle)' }}
                     onClick={() => setTradeStage(index)}
                   >
                     {index === tradeStage ? tr('Shown') : tr('Up to here')}
@@ -446,63 +454,132 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     return { type: 'Polygon', coordinates: [ring] };
   };
 
+  const summaryFootprintText = useMemo(
+    () => footprintTextFrom(summary?.project?.footprintGeojson),
+    [summary]
+  );
+  const summaryFootprintStoreys = String(summary?.project?.totalStoreys ?? summaryLevels.length ?? 1);
+  const summaryFootprintHeight = String(summary?.project?.typicalStoreyHeightM ?? 3.2);
+
+  const dirtyStoreyRows = useMemo(() => {
+    if (!editorOpen || !isAdmin) return [];
+    return editStoreys.filter((storey) => storeyRowDiffers(storey, summaryLevels.find((level) => level.index === storey.index)));
+  }, [editorOpen, isAdmin, editStoreys, summaryLevels]);
+
+  const footprintDirty = useMemo(() => {
+    if (!editorOpen || !isAdmin) return false;
+    const heightNow = Number(footprintHeight);
+    const heightBase = Number(summaryFootprintHeight);
+    return footprintText.trim() !== summaryFootprintText.trim()
+      || String(footprintStoreys).trim() !== summaryFootprintStoreys
+      || footprintHeight === ''
+      || !Number.isFinite(heightNow)
+      || Math.abs(heightNow - heightBase) > 0.0005;
+  }, [editorOpen, isAdmin, footprintText, footprintStoreys, footprintHeight, summaryFootprintText, summaryFootprintStoreys, summaryFootprintHeight]);
+
+  const editorDirty = dirtyStoreyRows.length > 0 || footprintDirty;
+
   const toggleStoreyEditor = () => {
     if (editorOpen) { setEditorOpen(false); return; }
+    if (!isAdmin) {
+      setEditError(tr('Only an admin can change storeys or the footprint.'));
+      return;
+    }
     setEditStoreys(summaryLevels.map((level) => ({
       index: level.index,
       name: level.name || '',
       elevationM: String(level.elevationM ?? '')
     })));
-    setFootprintText(footprintTextFrom(summary?.project?.footprintGeojson));
-    setFootprintStoreys(String(summary?.project?.totalStoreys ?? summaryLevels.length ?? 1));
-    setFootprintHeight(String(summary?.project?.typicalStoreyHeightM ?? 3.2));
+    setFootprintText(summaryFootprintText);
+    setFootprintStoreys(summaryFootprintStoreys);
+    setFootprintHeight(summaryFootprintHeight);
     setEditNotice('');
     setEditError('');
     setEditorOpen(true);
   };
 
-  // Keep the rows in step with the summary after a save reloads it.
+  // Keep unsaved edits in the rows while adding any new level the server stored.
   useEffect(() => {
     if (!editorOpen) return;
-    setEditStoreys(summaryLevels.map((level) => ({
-      index: level.index,
-      name: level.name || '',
-      elevationM: String(level.elevationM ?? '')
-    })));
+    setEditStoreys((current) => summaryLevels.map((level) => {
+      const existing = current.find((row) => row.index === level.index);
+      return existing || {
+        index: level.index,
+        name: level.name || '',
+        elevationM: String(level.elevationM ?? '')
+      };
+    }));
   }, [editorOpen, summaryLevels]);
 
   const updateEditStorey = (index, field, value) => {
     setEditStoreys((list) => list.map((storey) => (storey.index === index ? { ...storey, [field]: value } : storey)));
   };
 
-  const saveStorey = async (storey) => {
-    if (!projectId || !isAdmin || savingStoreyIndex !== null) return;
+  const validateStoreyRow = (storey) => {
     const name = String(storey.name || '').trim();
     const elevationM = Number(storey.elevationM);
+    if (!name) throw new Error(tr('Enter a name for each storey.'));
+    if (storey.elevationM === '' || !Number.isFinite(elevationM)) {
+      throw new Error(tr('Enter a height in metres for each storey.'));
+    }
+    return { name, elevationM };
+  };
+
+  const validateFootprintFields = () => {
+    const geojson = parseFootprintText(footprintText);
+    const total = Number(footprintStoreys);
+    const height = Number(footprintHeight);
+    if (!Number.isInteger(total) || total < 1 || total > 40) {
+      throw new Error(tr('Storeys must be a whole number from 1 to 40.'));
+    }
+    if (footprintHeight === '' || !Number.isFinite(height) || height <= 0 || height > 10) {
+      throw new Error(tr('Storey height must be above 0 and at most 10 metres.'));
+    }
+    return { geojson, total, height };
+  };
+
+  const patchStorey = async (storey) => {
+    const { name, elevationM } = validateStoreyRow(storey);
+    const response = await fetch(`${API_URL}/api/projects/${projectId}/storeys/${storey.index}`, {
+      method: 'PATCH',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, elevationM })
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || `${tr('The storey could not be saved')} (HTTP ${response.status}).`);
+    const saved = {
+      index: storey.index,
+      name: payload.name ?? name,
+      elevationM: String(Number(payload.elevationM ?? elevationM))
+    };
+    setEditStoreys((list) => list.map((item) => (item.index === storey.index ? saved : item)));
+    return saved;
+  };
+
+  const putFootprint = async ({ geojson, total, height }) => {
+    const response = await fetch(`${API_URL}/api/projects/${projectId}/footprint`, {
+      method: 'PUT',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ footprintGeojson: geojson, totalStoreys: total, typicalStoreyHeightM: height })
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || `${tr('The footprint could not be saved')} (HTTP ${response.status}).`);
+    const saved = payload.project || {};
+    const savedGeojson = saved.footprintGeojson || geojson;
+    setFootprintText(footprintTextFrom(savedGeojson));
+    setFootprintStoreys(String(saved.totalStoreys ?? total));
+    setFootprintHeight(String(saved.typicalStoreyHeightM ?? height));
+    return saved;
+  };
+
+  const saveStorey = async (storey) => {
+    if (!projectId || !isAdmin || savingStoreyIndex !== null) return;
     setEditError('');
     setEditNotice('');
-    if (!name) { setEditError(tr('Enter a name for each storey.')); return; }
-    if (storey.elevationM === '' || !Number.isFinite(elevationM)) {
-      setEditError(tr('Enter an elevation in metres for each storey.'));
-      return;
-    }
     setSavingStoreyIndex(storey.index);
     try {
-      const response = await fetch(`${API_URL}/api/projects/${projectId}/storeys/${storey.index}`, {
-        method: 'PATCH',
-        headers: { ...authHeaders, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, elevationM })
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || `${tr('The storey could not be saved')} (HTTP ${response.status}).`);
-      const savedName = payload.name ?? name;
-      const savedElevation = Number(payload.elevationM ?? elevationM);
-      setEditStoreys((list) => list.map((item) => (
-        item.index === storey.index
-          ? { ...item, name: savedName, elevationM: String(savedElevation) }
-          : item
-      )));
-      setEditNotice(`${tr('Storey')} ${savedName} ${tr('saved at')} ${savedElevation.toFixed(2)} m.`);
+      const saved = await patchStorey(storey);
+      setEditNotice(`${tr('Storey')} ${saved.name} ${tr('saved at')} ${Number(saved.elevationM).toFixed(2)} m.`);
       setReloadTick((value) => value + 1);
     } catch (err) {
       setEditError(err.message);
@@ -515,32 +592,9 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     if (!projectId || !isAdmin || savingFootprint) return;
     setEditError('');
     setEditNotice('');
-    let geojson;
-    try {
-      geojson = parseFootprintText(footprintText);
-    } catch (err) {
-      setEditError(err.message);
-      return;
-    }
-    const total = Number(footprintStoreys);
-    const height = Number(footprintHeight);
-    if (!Number.isInteger(total) || total < 1 || total > 40) {
-      setEditError(tr('Storeys must be a whole number from 1 to 40.'));
-      return;
-    }
-    if (footprintHeight === '' || !Number.isFinite(height) || height <= 0 || height > 10) {
-      setEditError(tr('Storey height must be above 0 and at most 10 metres.'));
-      return;
-    }
     setSavingFootprint(true);
     try {
-      const response = await fetch(`${API_URL}/api/projects/${projectId}/footprint`, {
-        method: 'PUT',
-        headers: { ...authHeaders, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ footprintGeojson: geojson, totalStoreys: total, typicalStoreyHeightM: height })
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || `${tr('The footprint could not be saved')} (HTTP ${response.status}).`);
+      await putFootprint(validateFootprintFields());
       setEditNotice(tr('Footprint and storeys saved. The twin now uses the new outline.'));
       setReloadTick((value) => value + 1);
     } catch (err) {
@@ -549,6 +603,55 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       setSavingFootprint(false);
     }
   };
+
+  // Global Save / Ctrl+S / ⌘S saves every edited storey and the footprint in one pass.
+  const saveEditorAll = async () => {
+    if (!projectId || !isAdmin) throw new Error(tr('Only an admin can change storeys or the footprint.'));
+    setEditError('');
+    setEditNotice('');
+    try {
+      const rows = dirtyStoreyRows.slice();
+      rows.forEach((storey) => validateStoreyRow(storey));
+      const footprintPayload = footprintDirty ? validateFootprintFields() : null;
+      for (const storey of rows) {
+        setSavingStoreyIndex(storey.index);
+        try {
+          await patchStorey(storey);
+        } finally {
+          setSavingStoreyIndex(null);
+        }
+      }
+      if (footprintPayload) {
+        setSavingFootprint(true);
+        try {
+          await putFootprint(footprintPayload);
+        } finally {
+          setSavingFootprint(false);
+        }
+      }
+      setEditNotice(tr('Storeys and footprint saved.'));
+      setReloadTick((value) => value + 1);
+    } catch (err) {
+      setEditError(err.message);
+      throw err;
+    }
+  };
+
+  const saveEditorRef = useRef(null);
+  saveEditorRef.current = saveEditorAll;
+
+  useEffect(() => {
+    const key = `twin-editor:${projectId || 'none'}`;
+    if (!editorOpen || !isAdmin || !projectId || !editorDirty) {
+      clearPendingEdit(key);
+      return undefined;
+    }
+    registerPendingEdit(key, {
+      label: 'Digital Twin storeys & footprint',
+      save: () => saveEditorRef.current()
+    });
+    return () => clearPendingEdit(key);
+  }, [editorOpen, isAdmin, projectId, editorDirty]);
 
   // ---------------------------------------------------------------- data -----
   useEffect(() => {
@@ -784,7 +887,11 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     // ------------------------------------------------------ visual state -----
     // Kept here so a scrub or a trade change never undoes the inspection mode.
     let inspectMode = 'solid';
+    let lastScrub = latestProgressIndex(levelsForScene);
+    let lastStage = TRADE_STAGES.length - 1;
     const applyVisualState = (scrub, stage = TRADE_STAGES.length - 1) => {
+      lastScrub = scrub;
+      lastStage = stage;
       storeyGroups.forEach((meshes, index) => {
         const level = levelsForScene[index]
           || (levelsForScene.length === 0
@@ -827,18 +934,32 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       if (inspectMode !== 'solid') applyInspectMode(root, inspectMode);
     };
 
-    sceneRef.current = { applyVisualState, frameScene, setInspect: (mode) => { inspectMode = mode; applyInspectMode(root, mode); }, dispose: () => {
-      disposed = true;
-      controls.dispose();
-      stage.dispose();
-      disposeGroundMarker(pickMarker);
-      renderer.dispose();
-      if (modelHandle) modelHandle.dispose();
-      if (cadBuilt) disposeCadBuilding(cadBuilt);
-      if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement);
-    } };
+    sceneRef.current = {
+      applyVisualState,
+      frameScene,
+      setInspect: (mode) => { inspectMode = mode; applyInspectMode(root, mode); },
+      syncTheme: () => {
+        refreshStructuralTheme();
+        applyVisualState(lastScrub, lastStage);
+      },
+      dispose: () => {
+        disposed = true;
+        controls.dispose();
+        stage.dispose();
+        disposeGroundMarker(pickMarker);
+        renderer.dispose();
+        if (modelHandle) modelHandle.dispose();
+        if (cadBuilt) disposeCadBuilding(cadBuilt);
+        if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement);
+      }
+    };
 
-    applyVisualState(latestProgressIndex(levelsForScene));
+    applyVisualState(lastScrub, lastStage);
+
+    const themeObserver = new MutationObserver(() => {
+      if (!disposed && sceneRef.current && sceneRef.current.syncTheme) sceneRef.current.syncTheme();
+    });
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-gis-theme'] });
 
     const resize = () => {
       const { clientWidth, clientHeight } = host;
@@ -891,6 +1012,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     return () => {
       renderer.domElement.removeEventListener('click', onClick);
       observer.disconnect();
+      themeObserver.disconnect();
       renderer.setAnimationLoop(null);
       cleanup();
       sceneRef.current = null;
@@ -922,14 +1044,14 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
   }
 
   return (
-    <div style={styles.panel}>
+    <div className="twin-progress-panel" style={styles.panel}>
       <div style={styles.head}>
         <h3 style={styles.title}>{tr('4D progress — the building as it stands')}</h3>
         <span style={styles.badge(summary?.mode === 'ifc' || cadPlan ? 'model' : 'footprint')}>
           {summary?.mode === 'ifc' ? tr('IFC model') : cadPlan ? tr('CAD floor plan') : tr('Footprint extrusion')}
         </span>
         {frame.valid && (
-          <span style={{ fontSize: 10, color: 'var(--ink-3)' }}>
+          <span style={{ fontSize: 10, color: 'var(--text-secondary)' }}>
             {frame.widthM} × {frame.depthM} m · {frame.areaM2.toLocaleString()} m² · {levels.length} {levels.length === 1 ? 'level' : 'levels'}
           </span>
         )}
@@ -943,7 +1065,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
             {tr('Survey record incomplete')}
           </span>
         )}
-        <label className="btn-small" style={{ marginLeft: 'auto', cursor: cadBusy ? 'wait' : 'pointer' }} title={tr('Build the stage from a DXF or DWG floor plan')}>
+        <label className="btn-small" style={{ marginLeft: 'auto', cursor: cadBusy ? 'wait' : 'pointer', background: 'var(--surface-card)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }} title={tr('Build the stage from a DXF or DWG floor plan')}>
           {cadBusy ? tr('Reading the drawing…') : tr('Open CAD floor plan')}
           <input
             type="file"
@@ -960,7 +1082,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
         {cadPlan && (
           <>
             <label
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10, color: 'var(--ink-3)' }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10, color: 'var(--text-secondary)' }}
               title={tr('How many storeys the drawing is repeated on')}
             >
               {tr('Storeys')}
@@ -970,24 +1092,26 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
                 max={40}
                 value={cadStoreys}
                 onChange={(event) => setCadStoreys(Math.max(1, Math.min(Math.round(Number(event.target.value)) || 1, 40)))}
-                style={{ width: 54 }}
+                style={{ width: 54, background: 'var(--surface-card)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', borderRadius: 5 }}
               />
             </label>
-            <button type="button" className="btn-small" onClick={() => setCadPlan(null)}>
+            <button type="button" className="btn-small" onClick={() => setCadPlan(null)} style={{ background: 'var(--surface-card)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }}>
               {tr('Use footprint')}
             </button>
           </>
         )}
         <button
           type="button"
-          className="btn-small"
+          className="btn-small twin-edit-toggle"
           onClick={toggleStoreyEditor}
           aria-pressed={editorOpen}
-          title={tr('Edit storey names, elevations and the building footprint')}
+          disabled={!isAdmin}
+          title={isAdmin ? tr('Edit storey names, heights and the building footprint') : tr('Only an admin can edit storeys and the footprint.')}
+          style={{ background: editorOpen ? 'var(--copper)' : 'var(--surface-card)', color: editorOpen ? '#06231a' : 'var(--text-primary)', border: '1px solid var(--border-subtle)' }}
         >
-          {tr('Edit Storeys & Footprint')}
+          {isAdmin && editorOpen ? tr('Close editor') : tr('Edit Storeys & Footprint')}
         </button>
-        <button type="button" className="btn-small" onClick={() => sceneRef.current?.frameScene()}>
+        <button type="button" className="btn-small" onClick={() => sceneRef.current?.frameScene()} style={{ background: 'var(--surface-card)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }}>
           {tr('Fit')}
         </button>
       </div>
@@ -995,7 +1119,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       {cadNotice && (
         <div
           role="status"
-          style={{ margin: '0 16px 10px', padding: '8px 10px', borderRadius: 6, fontSize: 12, color: '#7a4b00', background: '#fdf3d8', border: '1px solid #eadfb8' }}
+          style={{ margin: '0 16px 10px', padding: '8px 10px', borderRadius: 6, fontSize: 12, color: 'var(--amber)', background: 'var(--amber-soft)', border: '1px solid var(--border-subtle)' }}
         >
           {tr(cadNotice)}
         </div>
@@ -1003,52 +1127,56 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       {(error || cadError) && <div style={styles.error}>{error || cadError}</div>}
       {loading && <p style={{ ...styles.hint, padding: '0 16px' }}>{tr('Reading the levels and quantities…')}</p>}
 
-      <div style={bodyStyle}>
-        <div style={stageStyle}>
+      <div className={`twin-progress-body${stacked ? ' is-stacked' : ''}`} style={bodyStyle}>
+        <div className="twin-progress-stage" style={stageStyle}>
           <div ref={hostRef} style={styles.canvasHost} />
-          <div style={styles.overlay}>
-            <span style={styles.chip}>
+          <div className="twin-overlay" style={styles.overlay}>
+            <span className="twin-chip" style={styles.chip}>
               {scrubLabel(levels, scrubIndex)}
             </span>
-            <span style={styles.chip}>
+            <span className="twin-chip" style={styles.chip}>
               {formatEtb(cumulativeEtb(summary?.timeline || [], scrubIndex))} {tr('measured to this level')}
             </span>
             {usedFallbackFootprint && (
-              <span style={styles.chip}>{tr('No footprint drawn yet — a stand-in rectangle is shown')}</span>
+              <span className="twin-chip" style={styles.chip}>{tr('No footprint drawn yet — a stand-in rectangle is shown')}</span>
             )}
             {sitePoint && (
-              <span style={styles.chip}>{tr('Satellite ground')} · {GROUND_IMAGERY_ATTRIBUTION}</span>
+              <span className="twin-chip" style={styles.chip}>{tr('Satellite ground')} · {GROUND_IMAGERY_ATTRIBUTION}</span>
             )}
             {cadPlan && (
-              <span style={styles.chip} title={cadPlan.unitsNote}>
+              <span className="twin-chip" style={styles.chip} title={cadPlan.unitsNote}>
                 {cadPlan.file} · {cadStructureLabel(cadPlan)} · {cadPlan.detectedUnit}
               </span>
             )}
             {picked && (
-              <span style={styles.chip}>
+              <span className="twin-chip" style={styles.chip}>
                 {formatLatLng(picked)}
-                <button type="button" style={styles.chipButton} onClick={copyPicked}>
+                <button type="button" className="twin-chip-toggle" style={styles.chipButton} onClick={copyPicked}>
                   {copied ? tr('Copied') : tr('Copy')}
                 </button>
               </span>
             )}
             {summary?.mode !== 'ifc' && storeyQuantities.length > 0 && (
               <>
-                <span style={styles.chip}>
+                <span className="twin-chip twin-chip--xray" style={styles.chip}>
                   {tr('X-Ray concrete')}
                   <button
                     type="button"
+                    className="twin-chip-toggle twin-chip-toggle--xray"
                     style={styles.chipButton}
+                    aria-pressed={xray}
                     onClick={() => { setXray((on) => !on); setRebarOnly(false); }}
                   >
                     {xray ? tr('On') : tr('Off')}
                   </button>
                 </span>
-                <span style={styles.chip}>
+                <span className="twin-chip twin-chip--rebar" style={styles.chip}>
                   {tr('Inspect rebar')}
                   <button
                     type="button"
+                    className="twin-chip-toggle twin-chip-toggle--rebar"
                     style={styles.chipButton}
+                    aria-pressed={rebarOnly}
                     onClick={() => { setRebarOnly((on) => !on); setXray(false); }}
                   >
                     {rebarOnly ? tr('On') : tr('Off')}
@@ -1056,14 +1184,17 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
                 </span>
               </>
             )}
-            {modelStatus && summary?.mode === 'ifc' && <span style={styles.chip}>{modelStatus}</span>}
+            {modelStatus && summary?.mode === 'ifc' && <span className="twin-chip" style={styles.chip}>{modelStatus}</span>}
           </div>
         </div>
 
-        <aside style={inspectorStyle}>
+        <aside className="twin-progress-inspector" style={inspectorStyle}>
           {editorOpen && (
-            <div style={styles.card}>
+            <div className="twin-editor-card" style={styles.card}>
               <p style={styles.label}>{tr('Edit Storeys & Footprint')}</p>
+              {editorDirty && isAdmin && (
+                <p style={styles.unsaved} className="twin-unsaved" role="status">{tr('Unsaved changes — use Save or Ctrl+S / ⌘S')}</p>
+              )}
               {!isAdmin ? (
                 <p style={styles.hint}>
                   {tr('Only an admin can change storeys or the footprint. Your role is')} {role || tr('member')}.
@@ -1085,6 +1216,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
                     <div key={storey.index} style={styles.editorRow}>
                       <input
                         type="text"
+                        className="twin-storey-name"
                         style={styles.input}
                         value={storey.name}
                         onChange={(event) => updateEditStorey(storey.index, 'name', event.target.value)}
@@ -1094,11 +1226,12 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
                       <input
                         type="number"
                         step="0.01"
+                        className="twin-storey-height"
                         style={styles.input}
                         value={storey.elevationM}
                         onChange={(event) => updateEditStorey(storey.index, 'elevationM', event.target.value)}
-                        aria-label={`${tr('Elevation (m)')} ${storey.index + 1}`}
-                        title={tr('Elevation in metres')}
+                        aria-label={`${tr('Storey height (m)')} ${storey.index + 1}`}
+                        title={tr('Storey height above the project datum in metres')}
                       />
                       <button
                         type="button"
@@ -1110,12 +1243,13 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
                       </button>
                     </div>
                   ))}
-                  <p style={styles.hint}>{tr('Name and elevation in metres for each storey.')}</p>
+                  <p style={styles.hint}>{tr('Name and height above the project datum in metres for each storey.')}</p>
 
                   <p style={{ ...styles.label, marginTop: 10 }}>{tr('Building footprint')}</p>
                   <label style={styles.editorField}>
                     <span>{tr('Corner points — longitude, latitude (EPSG:4326), one per line')}</span>
                     <textarea
+                      className="twin-footprint-text"
                       style={styles.textarea}
                       value={footprintText}
                       onChange={(event) => setFootprintText(event.target.value)}
@@ -1159,7 +1293,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
                     {savingFootprint ? tr('Saving…') : tr('Save footprint and storeys')}
                   </button>
                   <p style={styles.hint}>
-                    {tr('Admin only. Each change is written to the project audit trail.')}
+                    {tr('Admin only. Each change is written to the project audit trail. Saving uses the Save button or Ctrl+S / ⌘S.')}
                   </p>
                 </>
               )}
@@ -1225,7 +1359,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
                           <td style={styles.td}>
                             <div>{material.name}</div>
                             {(material.nameAm || material.nameOm) && (
-                              <div style={{ color: 'var(--ink-3)', fontSize: 9.5 }}>
+                              <div style={{ color: 'var(--text-secondary)', fontSize: 9.5 }}>
                                 {material.nameAm || ''}{material.nameAm && material.nameOm ? ' · ' : ''}{material.nameOm || ''}
                               </div>
                             )}
@@ -1261,15 +1395,16 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
         </aside>
       </div>
 
-      <div style={styles.timeline}>
-        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
+      <div className="twin-progress-timeline" style={styles.timeline}>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <p style={styles.label}>{tr('Timeline')}</p>
-          <span style={{ fontSize: 10.5, color: 'var(--ink-3)' }}>
+          <span style={{ fontSize: 10.5, color: 'var(--text-secondary)' }}>
             {formatEtb(cumulativeEtb(summary?.timeline || [], scrubIndex))} {tr('cumulative')}
           </span>
         </div>
         <input
           type="range"
+          className="twin-scrubber"
           style={styles.rail}
           min={0}
           max={Math.max(levels.length - 1, 0)}

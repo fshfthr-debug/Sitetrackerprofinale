@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { readBimConcrete, readBimSteel } from './themeTokens';
 
 // ---------------------------------------------------------------------------
 // IFC geometry extraction, shared by the BIM viewer and the GIS map layer.
@@ -12,15 +13,25 @@ import * as THREE from 'three';
 // control when it is fetched), so these functions take an initialised IfcAPI.
 // ---------------------------------------------------------------------------
 
-// Stable colour per IFC class. Presentation only.
+// Stable colour per IFC class. Presentation only. Structural steel and concrete
+// classes use the semantic engineering tokens so highlights match both themes.
 const typeColours = new Map();
 export const colourForType = (type) => {
-  if (!typeColours.has(type)) {
-    let hash = 0;
-    for (let i = 0; i < type.length; i++) hash = (hash * 31 + type.charCodeAt(i)) % 360;
-    typeColours.set(type, new THREE.Color().setHSL(hash / 360, 0.45, 0.62));
+  const name = String(type || '');
+  const short = name.replace(/^Ifc/i, '');
+  if (/^(Member|Plate|ReinforcingBar|ReinforcingMesh|Tendon|CurtainWall|Railing|Stair|Ramp)/i.test(short)) {
+    return new THREE.Color(readBimSteel('#38BDF8'));
   }
-  return typeColours.get(type);
+  if (/^(Column|Beam|Slab|Wall|Footing|Pile|Roof)/i.test(short)) {
+    return new THREE.Color(readBimConcrete('#94A3B8'));
+  }
+  const key = `${name}|${readBimSteel('#38BDF8')}|${readBimConcrete('#94A3B8')}`;
+  if (!typeColours.has(key)) {
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) % 360;
+    typeColours.set(key, new THREE.Color().setHSL(hash / 360, 0.45, 0.62));
+  }
+  return typeColours.get(key);
 };
 
 /**

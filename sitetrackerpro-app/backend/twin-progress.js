@@ -82,11 +82,13 @@ function normaliseStoreyUpdate(body, current = {}) {
     next.name = name;
   }
 
-  const rawElevation = patch.elevationM !== undefined ? patch.elevationM : patch.elevation_m;
+  // elevationM is the stored height above the project datum; heightM is accepted as its alias.
+  const rawElevation = patch.elevationM !== undefined ? patch.elevationM
+    : (patch.elevation_m !== undefined ? patch.elevation_m : patch.heightM);
   if (rawElevation !== undefined) {
     const elevation = rawElevation === '' || rawElevation === null ? NaN : Number(rawElevation);
     if (!Number.isFinite(elevation) || elevation < -1000 || elevation > 5000) {
-      throw Object.assign(new Error('elevationM must be a number in metres from -1000 to 5000'), { statusCode: 400 });
+      throw Object.assign(new Error('elevationM (storey height) must be a number in metres from -1000 to 5000'), { statusCode: 400 });
     }
     next.elevationM = Math.round(elevation * 1000) / 1000;
   }

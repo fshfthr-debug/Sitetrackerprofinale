@@ -13,8 +13,10 @@ import {
   buildAssembly,
   buildCadBuilding,
   disposeAssemblies,
-  disposeCadBuilding
+  disposeCadBuilding,
+  refreshStructuralTheme
 } from './bim/structuralAssemblies';
+import { readBimSteel } from './bim/themeTokens';
 import { DWG_NOTICE, cadStructureLabel, isDwgFile, readCadStructure } from './bim/cadStructure';
 import {
   disposeGroundMarker,
@@ -57,48 +59,46 @@ const CAD_KIND_LABEL = {
 };
 
 const styles = {
-  shell: { background: 'var(--surface)', borderRadius: 'var(--radius-md)', border: '1px solid var(--line)', boxShadow: 'none', overflow: 'hidden' },
-  topBar: { display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 14px', borderBottom: '1px solid var(--line)', flexWrap: 'wrap' },
+  shell: { background: 'var(--surface-card)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', boxShadow: 'none', overflow: 'hidden', color: 'var(--text-primary)' },
+  topBar: { display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 14px', borderBottom: '1px solid var(--border-subtle)', flexWrap: 'wrap' },
   toggle: { display: 'flex', gap: '6px', marginLeft: 'auto' },
-  tab: { padding: '7px 12px', borderRadius: '7px', border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink-2)', fontWeight: 600, fontSize: '11px', cursor: 'pointer' },
+  tab: { padding: '7px 12px', borderRadius: '7px', border: '1px solid var(--border-subtle)', background: 'var(--surface-raised)', color: 'var(--text-primary)', fontWeight: 600, fontSize: '11px', cursor: 'pointer' },
   tabOn: { padding: '7px 12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--copper)', background: 'var(--copper)', color: '#ffffff', fontWeight: 600, fontSize: '11px', cursor: 'pointer' },
   // The model is the work, so it owns the frame: the level and model panels are drawers
   // that slide over the canvas instead of taking two permanent columns beside it.
   body: { position: 'relative', minHeight: '560px' },
-  // Both panels use the app's own dark surface, so the viewer matches the rest of the
-  // screens and the light text has strong contrast. The colours are fixed here, not
-  // theme variables, so the panel stays dark and readable in every theme.
-  drawer: { position: 'absolute', top: '58px', bottom: '10px', width: '278px', zIndex: 6, padding: '14px', overflow: 'auto', minWidth: 0, borderRadius: '12px', border: '1px solid rgba(140,190,200,0.34)', background: '#0b2129', color: '#e9f2f2', boxShadow: '0 20px 44px rgba(0,0,0,0.45), 0 1px 0 rgba(140,190,200,0.12) inset', transition: 'transform 220ms cubic-bezier(.2,.7,.3,1), opacity 160ms linear' },
+  // Both panels follow the active theme tokens, so they stay readable in Dark and Light.
+  drawer: { position: 'absolute', top: '58px', bottom: '10px', width: '278px', zIndex: 6, padding: '14px', overflow: 'auto', minWidth: 0, borderRadius: '12px', border: '1px solid var(--border-subtle)', background: 'var(--surface-raised)', color: 'var(--text-primary)', boxShadow: '0 20px 44px rgba(0,0,0,0.35), 0 1px 0 var(--border-subtle) inset', transition: 'transform 220ms cubic-bezier(.2,.7,.3,1), opacity 160ms linear' },
   side: { left: '10px', transform: 'translateX(calc(-100% - 18px))', opacity: 0, pointerEvents: 'none' },
   sideRight: { right: '10px', transform: 'translateX(calc(100% + 18px))', opacity: 0, pointerEvents: 'none' },
   drawerOpen: { transform: 'none', opacity: 1, pointerEvents: 'auto' },
-  stage: { position: 'relative', minWidth: 0, height: 'clamp(560px, calc(100vh - 330px), 1200px)', minHeight: '560px', background: 'var(--surface-2)', borderRadius: 'var(--radius-md)', overflow: 'hidden' },
+  stage: { position: 'relative', minWidth: 0, height: 'clamp(560px, calc(100vh - 330px), 1200px)', minHeight: '560px', background: 'var(--surface-card)', borderRadius: 'var(--radius-md)', overflow: 'hidden' },
   canvasHost: { position: 'absolute', inset: 0 },
   toolbar: { position: 'absolute', top: '8px', left: '8px', right: '8px', display: 'flex', gap: '5px', flexWrap: 'wrap' },
-  tool: { padding: '6px 9px', fontSize: '10px', fontWeight: 600, border: '1px solid var(--line)', borderRadius: 'var(--radius-sm)', background: 'rgba(255,255,255,0.95)', color: 'var(--ink-2)', cursor: 'pointer' },
-  toolOn: { padding: '6px 9px', fontSize: '10px', fontWeight: 600, border: '1px solid var(--copper)', borderRadius: 'var(--radius-sm)', background: 'var(--copper)', color: '#ffffff', cursor: 'pointer' },
-  h4: { margin: '0 0 8px', paddingBottom: '6px', borderBottom: '1px solid rgba(140,190,200,0.22)', fontSize: '10px', letterSpacing: '0.12em', textTransform: 'uppercase', color: '#e9f2f2', fontWeight: 700 },
-  row: { display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', padding: '4px 0', color: '#e9f2f2', borderBottom: '1px solid rgba(140,190,200,0.12)' },
+  tool: { padding: '6px 9px', fontSize: '10px', fontWeight: 600, border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', background: 'var(--surface-raised)', color: 'var(--text-primary)', cursor: 'pointer' },
+  toolOn: { padding: '6px 9px', fontSize: '10px', fontWeight: 600, border: '1px solid var(--copper)', borderRadius: 'var(--radius-sm)', background: 'var(--copper)', color: '#06231a', cursor: 'pointer' },
+  h4: { margin: '0 0 8px', paddingBottom: '6px', borderBottom: '1px solid var(--border-subtle)', fontSize: '10px', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-primary)', fontWeight: 700 },
+  row: { display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', padding: '4px 0', color: 'var(--text-primary)', borderBottom: '1px solid var(--border-subtle)' },
   name: { flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  count: { color: '#9db3ba', fontFamily: 'var(--font-mono)', fontSize: '9px' },
-  drop: { border: '1px dashed rgba(140,190,200,0.45)', borderRadius: '9px', padding: '14px 10px', textAlign: 'center', fontSize: '11px', color: '#c9dde0', background: 'rgba(140,190,200,0.07)', cursor: 'pointer' },
-  hint: { fontSize: '10px', color: '#c9dde0', lineHeight: 1.5, margin: '6px 0 0' },
-  chip: { fontSize: '9px', background: 'rgba(10,42,64,0.88)', color: '#ffffff', padding: '5px 9px', borderRadius: 'var(--radius-sm)' },
+  count: { color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: '9px' },
+  drop: { border: '1px dashed var(--border-subtle)', borderRadius: '9px', padding: '14px 10px', textAlign: 'center', fontSize: '11px', color: 'var(--text-primary)', background: 'var(--surface-card)', cursor: 'pointer' },
+  hint: { fontSize: '10px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '6px 0 0' },
+  chip: { fontSize: '9px', background: 'var(--surface-raised)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', padding: '5px 9px', borderRadius: 'var(--radius-sm)' },
   chipWarn: { fontSize: '9px', background: 'var(--amber)', color: '#ffffff', padding: '5px 9px', borderRadius: 'var(--radius-sm)' },
   status: { position: 'absolute', left: '8px', bottom: '8px', right: '8px', display: 'flex', gap: '6px', flexWrap: 'wrap', pointerEvents: 'none' },
-  coordReadout: { position: 'absolute', right: '8px', bottom: '8px', zIndex: 7, display: 'flex', alignItems: 'center', gap: '7px', padding: '6px 9px', borderRadius: 'var(--radius-sm)', background: 'rgba(10,42,64,0.9)', color: '#ffffff', fontSize: '10px' },
-  coordLabel: { letterSpacing: '0.08em', textTransform: 'uppercase', fontSize: '8.5px', color: 'rgba(255,255,255,0.72)' },
+  coordReadout: { position: 'absolute', right: '8px', bottom: '8px', zIndex: 7, display: 'flex', alignItems: 'center', gap: '7px', padding: '6px 9px', borderRadius: 'var(--radius-sm)', background: 'var(--surface-raised)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', fontSize: '10px' },
+  coordLabel: { letterSpacing: '0.08em', textTransform: 'uppercase', fontSize: '8.5px', color: 'var(--text-secondary)' },
   coordValue: { fontFamily: 'var(--font-mono)', fontSize: '10.5px' },
-  coordCopy: { fontFamily: 'inherit', fontSize: '9px', background: 'transparent', color: '#ffffff', border: '1px solid rgba(255,255,255,0.5)', borderRadius: '4px', padding: '1px 5px', cursor: 'pointer' },
+  coordCopy: { fontFamily: 'inherit', fontSize: '9px', background: 'transparent', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', borderRadius: '4px', padding: '1px 5px', cursor: 'pointer' },
   table: { width: '100%', borderCollapse: 'collapse', fontSize: '11.5px', tableLayout: 'fixed' },
-  th: { textAlign: 'left', color: '#9db3ba', fontWeight: 600, fontSize: '10.5px', textTransform: 'uppercase', padding: '3px 4px', borderBottom: '1px solid rgba(140,190,200,0.22)' },
-  td: { padding: '3px 4px', borderBottom: '1px solid rgba(140,190,200,0.12)', overflowWrap: 'break-word', verticalAlign: 'top', color: '#e9f2f2' },
-  kv: { display: 'grid', gridTemplateColumns: '86px 1fr', gap: '4px 8px', fontSize: '12px', margin: 0, color: '#e9f2f2' },
-  dt: { color: '#9db3ba', fontWeight: 500 },
+  th: { textAlign: 'left', color: 'var(--text-secondary)', fontWeight: 600, fontSize: '10.5px', textTransform: 'uppercase', padding: '3px 4px', borderBottom: '1px solid var(--border-subtle)' },
+  td: { padding: '3px 4px', borderBottom: '1px solid var(--border-subtle)', overflowWrap: 'break-word', verticalAlign: 'top', color: 'var(--text-primary)' },
+  kv: { display: 'grid', gridTemplateColumns: '86px 1fr', gap: '4px 8px', fontSize: '12px', margin: 0, color: 'var(--text-primary)' },
+  dt: { color: 'var(--text-secondary)', fontWeight: 500 },
   dd: { margin: 0, overflowWrap: 'break-word' },
-  measure: { display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '3px 0', borderBottom: '1px solid rgba(140,190,200,0.12)' },
+  measure: { display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '3px 0', borderBottom: '1px solid var(--border-subtle)' },
   error: { margin: '10px 14px', padding: '10px', borderRadius: '8px', background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: '10px', lineHeight: 1.5 },
-  warning: { margin: '10px 14px', padding: '10px', borderRadius: '8px', background: 'rgba(240,140,0,0.12)', color: '#8a4b08', fontSize: '10px', lineHeight: 1.5 }
+  warning: { margin: '10px 14px', padding: '10px', borderRadius: '8px', background: 'var(--amber-soft)', color: 'var(--amber)', fontSize: '10px', lineHeight: 1.5 }
 };
 
 const refId = (value) => {
@@ -372,6 +372,19 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
     engine.cadUndo = [];
     engineRef.current = engine;
 
+    // Follow the active Dark/Light theme so material highlights keep the semantic tokens.
+    const syncTheme = () => {
+      refreshStructuralTheme();
+      if (engine.selected && engine.selected.material && engine.selected.material.emissive) {
+        engine.selected.material.emissive.setHex(0x000000);
+        engine.selected.material.emissive.set(readBimSteel('#38BDF8'));
+        engine.selected.material.emissiveIntensity = 0.45;
+      }
+    };
+    const themeObserver = new MutationObserver(syncTheme);
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-gis-theme'] });
+    engine.themeObserver = themeObserver;
+
     const resize = () => {
       const { clientWidth, clientHeight } = host;
       if (!clientWidth || !clientHeight) return;
@@ -482,11 +495,12 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
     const selectElement = (element) => {
       if (engine.selected && engine.selected.material && engine.selected.material.emissive) {
         engine.selected.material.emissive.setHex(0x000000);
+        engine.selected.material.emissiveIntensity = 1;
       }
       engine.selected = element || null;
       if (element && element.material && element.material.emissive) {
-        element.material.emissive.setHex(0x12314f);
-        element.material.emissiveIntensity = 0.5;
+        element.material.emissive.set(readBimSteel('#38BDF8'));
+        element.material.emissiveIntensity = 0.45;
       }
       setSelected(element ? {
         name: element.name,
@@ -714,6 +728,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
     renderer.setAnimationLoop(animate);
 
     engine.dispose = () => {
+      if (engine.themeObserver) engine.themeObserver.disconnect();
       renderer.setAnimationLoop(null);
       disposeGroundMarker(pickMarker);
       observer.disconnect();
@@ -1495,7 +1510,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
             }}
           />
         </label>
-        <label style={{ fontSize: '11px', color: 'var(--ink-3)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+        <label style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
           {tr('Storeys')}
           <input
             type="number"
@@ -1503,7 +1518,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
             max="40"
             value={storeyCount}
             onChange={(event) => setStoreyCount(Math.max(1, Math.min(Number(event.target.value) || 1, 40)))}
-            style={{ width: '52px', padding: '3px 5px', border: '1px solid var(--line)', borderRadius: '5px', fontFamily: 'inherit', fontSize: '11px' }}
+            style={{ width: '52px', padding: '3px 5px', border: '1px solid var(--border-subtle)', borderRadius: '5px', fontFamily: 'inherit', fontSize: '11px', background: 'var(--surface-raised)', color: 'var(--text-primary)' }}
           />
         </label>
         {cad && (
@@ -1512,16 +1527,16 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
           </button>
         )}
         {summary && (
-          <span style={{ fontSize: '12px', color: 'var(--ink-3)' }}>
+          <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
             {summary.fileName} · {summary.schema} · {summary.elements} elements
           </span>
         )}
         {cad && (
-          <span style={{ fontSize: '11px', color: 'var(--ink-3)' }} title={cad.unitsNote}>
+          <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }} title={cad.unitsNote}>
             {cadStructureLabel(cad)} · {cad.detectedUnit}
           </span>
         )}
-        <span style={{ fontSize: '11px', color: 'var(--ink-3)' }}>
+        <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
           geometry: {summary
             ? (summary.source === 'ifc' ? 'imported from IFC' : summary.source === 'cad' ? 'built from the CAD layers' : 'imported from glTF')
             : 'nothing loaded'}
@@ -1533,6 +1548,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
 
       <div className="bim-body" style={styles.body}>
         <div className="bim-side" style={{ ...styles.drawer, ...styles.side, ...(leftOpen ? styles.drawerOpen : {}) }} aria-hidden={!leftOpen}>
+          <button type="button" className="bim-sheet-close" onClick={() => setLeftOpen(false)} aria-label={tr('Close the levels and element filters')}>{tr('Close')}</button>
           <h4 style={styles.h4}>{tr("Levels")}</h4>
           {storeys.length === 0 ? (
             <p style={styles.hint}>{tr('Load an IFC model to see its storeys.')}</p>
@@ -1684,6 +1700,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
         </div>
 
         <div className="bim-side-right" style={{ ...styles.drawer, ...styles.sideRight, ...(rightOpen ? styles.drawerOpen : {}) }} aria-hidden={!rightOpen}>
+          <button type="button" className="bim-sheet-close" onClick={() => setRightOpen(false)} aria-label={tr('Close the model and properties panel')}>{tr('Close')}</button>
           <h4 style={styles.h4}>{tr("Model")}</h4>
           {!summary ? (
             <p style={styles.hint}>{tr('No model loaded.')}</p>
@@ -1813,7 +1830,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
             Nothing is invented.
           </p>
           {!projectIdInput && (
-            <p style={{ ...styles.hint, margin: '6px 0 0', padding: '7px 9px', border: '1px solid #d7dee7', borderRadius: '5px', background: '#f8fafc' }}>
+            <p style={{ ...styles.hint, margin: '6px 0 0', padding: '7px 9px', border: '1px solid var(--border-subtle)', borderRadius: '5px', background: 'var(--surface-card)', color: 'var(--text-secondary)' }}>
               No project is active, so this take-off cannot be sent anywhere yet. The chart and the
               CSV download still work — choose a project in the top bar to send quantities to it.
             </p>

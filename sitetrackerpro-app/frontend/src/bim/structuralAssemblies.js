@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { readBimConcrete, readBimSteel, readThemeToken } from './themeTokens';
 
 // ---------------------------------------------------------------------------
 // Parametric structural assemblies for the 3D viewers.
@@ -82,13 +83,21 @@ export function assemblyKindForIfcType(type) {
 // ---------------------------------------------------------------- materials --
 
 const MATERIAL_SPECS = {
-  concrete: { color: 0xb8b4a9, roughness: 0.88, metalness: 0.02 },
-  rebar: { color: 0x8f4f2c, roughness: 0.5, metalness: 0.85 },
-  structuralSteel: { color: 0x6f7a84, roughness: 0.36, metalness: 0.92 },
+  concrete: { color: 0x94a3b8, roughness: 0.88, metalness: 0.02 },
+  rebar: { color: 0x38bdf8, roughness: 0.5, metalness: 0.85 },
+  structuralSteel: { color: 0x38bdf8, roughness: 0.36, metalness: 0.92 },
   hcb: { color: 0xd9d2c3, roughness: 0.95, metalness: 0.0 },
-  mullion: { color: 0x4c565f, roughness: 0.34, metalness: 0.9 },
+  mullion: { color: 0x38bdf8, roughness: 0.34, metalness: 0.9 },
   glass: { color: 0x9fc4d6, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.34 },
   formwork: { color: 0xc08a4e, roughness: 0.9, metalness: 0.0 }
+};
+
+// Which materials follow the semantic engineering tokens.
+const TOKEN_MATERIALS = {
+  concrete: () => readBimConcrete('#94A3B8'),
+  rebar: () => readBimSteel('#38BDF8'),
+  structuralSteel: () => readBimSteel('#38BDF8'),
+  mullion: () => readBimSteel('#38BDF8')
 };
 
 const materialCache = new Map();
@@ -96,10 +105,40 @@ const materialCache = new Map();
 /** One shared PBR material per name. Shared so a toggle costs one flag change, not one clone per mesh. */
 export function structuralMaterial(name) {
   if (!materialCache.has(name)) {
-    const spec = MATERIAL_SPECS[name] || MATERIAL_SPECS.concrete;
-    materialCache.set(name, new THREE.MeshStandardMaterial({ ...spec }));
+    const key = MATERIAL_SPECS[name] ? name : 'concrete';
+    const spec = MATERIAL_SPECS[key];
+    const tokenColour = TOKEN_MATERIALS[key] ? TOKEN_MATERIALS[key]() : null;
+    materialCache.set(name, new THREE.MeshStandardMaterial({ ...spec, ...(tokenColour ? { color: new THREE.Color(tokenColour) } : {}) }));
+    if (key !== name) materialCache.set(key, materialCache.get(name));
   }
   return materialCache.get(name);
+}
+
+/** Re-read the theme tokens after Dark/Light switches and update cached materials. */
+export function refreshStructuralTheme() {
+  const steel = new THREE.Color(readBimSteel('#38BDF8'));
+  const concrete = new THREE.Color(readBimConcrete('#94A3B8'));
+  ['concrete'].forEach((name) => {
+    const material = materialCache.get(name);
+    if (material && material.color) {
+      material.color.copy(concrete);
+      material.needsUpdate = true;
+    }
+  });
+  ['rebar', 'structuralSteel', 'mullion'].forEach((name) => {
+    const material = materialCache.get(name);
+    if (material && material.color) {
+      material.color.copy(steel);
+      material.needsUpdate = true;
+    }
+  });
+  // The rebar highlight reads the active steel token too.
+  const rebar = materialCache.get('rebar');
+  if (rebar && rebar.emissive && rebar.emissiveIntensity !== undefined) {
+    const highlight = new THREE.Color(readThemeToken('--bim-steel', '#38BDF8'));
+    if (rebar.userData && rebar.userData.rebarInspect) rebar.emissive.copy(highlight).multiplyScalar(0.22);
+    rebar.needsUpdate = true;
+  }
 }
 
 /** 'solid', 'xray' (see the concrete, see the steel) or 'rebar' (steel only). */
@@ -112,7 +151,9 @@ export function applyInspectMode(root, mode = 'solid') {
   concrete.depthWrite = !(xray || rebarOnly);
   concrete.needsUpdate = true;
   const rebar = structuralMaterial('rebar');
-  rebar.emissive = new THREE.Color(rebarOnly ? 0x2a1206 : 0x000000);
+  rebar.userData = { ...(rebar.userData || {}), rebarInspect: rebarOnly };
+  rebar.emissive = new THREE.Color(rebarOnly ? readBimSteel('#38BDF8') : '#000000');
+  rebar.emissiveIntensity = rebarOnly ? 0.22 : 1;
   rebar.needsUpdate = true;
   if (!root) return;
   root.traverse((object) => {
