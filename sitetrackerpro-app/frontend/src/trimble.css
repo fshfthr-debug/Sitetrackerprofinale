@@ -1781,11 +1781,11 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
 .twin-overlay { pointer-events: none; }
 .twin-chip { pointer-events: auto; }
 .twin-chip-toggle { color: var(--text-primary); border-color: var(--border-subtle); }
-.twin-chip-toggle[aria-pressed='true'] { color: #06231a; background: var(--copper); border-color: var(--copper); }
+.twin-chip-toggle[aria-pressed='true'] { color: #06231a !important; background: var(--copper) !important; border-color: var(--copper) !important; }
 .twin-chip--xray { border-color: var(--bim-concrete) !important; }
 .twin-chip--rebar { border-color: var(--bim-steel) !important; }
-.twin-chip-toggle--xray[aria-pressed='true'] { background: var(--bim-concrete); border-color: var(--bim-concrete); }
-.twin-chip-toggle--rebar[aria-pressed='true'] { background: var(--bim-steel); border-color: var(--bim-steel); }
+.twin-chip-toggle--xray[aria-pressed='true'] { color: #06231a !important; background: var(--bim-concrete) !important; border-color: var(--bim-concrete) !important; }
+.twin-chip-toggle--rebar[aria-pressed='true'] { color: #06231a !important; background: var(--bim-steel) !important; border-color: var(--bim-steel) !important; }
 .twin-progress-timeline { max-width: 100%; box-sizing: border-box; }
 .twin-scrubber { width: 100%; max-width: 100%; min-width: 0; accent-color: var(--copper); }
 .twin-storey-name, .twin-storey-height, .twin-footprint-text { color: var(--text-primary) !important; background: var(--surface-card) !important; border-color: var(--border-subtle) !important; }
