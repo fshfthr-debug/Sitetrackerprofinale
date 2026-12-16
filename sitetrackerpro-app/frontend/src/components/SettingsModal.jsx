@@ -9,12 +9,63 @@ import { clearPendingEdit, registerPendingEdit } from '../shell/syncStatus';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
 
-const TABS = [
-  { id: 'workspace', label: 'Workspace & GIS', icon: 'map' },
-  { id: 'commercial', label: 'Commercial & Tax Rules', icon: 'receipt' },
-  { id: 'security', label: 'Fayda ID & Security', icon: 'shield' },
-  { id: 'integrations', label: 'Webhooks & Integrations', icon: 'route' },
-  { id: 'team', label: 'Team & Audit Trail', icon: 'team' }
+const TAB_GROUPS = [
+  {
+    id: 'personal',
+    label: 'User Preferences',
+    tabs: [
+      { id: 'profile', label: 'Profile & Display', icon: 'user' },
+      { id: 'notifications', label: 'Notifications & Alerts', icon: 'bell' }
+    ]
+  },
+  {
+    id: 'organization',
+    label: 'Project & Organization',
+    tabs: [
+      { id: 'workspace', label: 'Workspace & GIS', icon: 'map' },
+      { id: 'commercial', label: 'Commercial & Tax Rules', icon: 'receipt' },
+      { id: 'security', label: 'Fayda ID & Security', icon: 'shield' },
+      { id: 'integrations', label: 'Webhooks & Integrations', icon: 'route' },
+      { id: 'team', label: 'Team & Audit Trail', icon: 'team' },
+      { id: 'engineering', label: 'Engineering Defaults & Storage', icon: 'database' }
+    ]
+  }
+];
+
+const formatBytes = bytes => {
+  const value = Number(bytes) || 0;
+  if (value <= 0) return '0 B';
+  if (value < 1024) return `${Math.round(value)} B`;
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let size = value / 1024;
+  let unit = 0;
+  while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit += 1; }
+  return `${size >= 10 ? size.toFixed(0) : size.toFixed(1)} ${units[unit]}`;
+};
+
+// Existing project GET endpoints read into one JSON backup file on the client.
+const BACKUP_ENDPOINTS = [
+  ['project', id => `/api/projects/${id}`],
+  ['contractTerms', id => `/api/projects/${id}/contract-terms`],
+  ['boq', id => `/api/projects/${id}/boq`],
+  ['measurements', id => `/api/projects/${id}/measurements`],
+  ['certificates', id => `/api/projects/${id}/certificates`],
+  ['schedule', id => `/api/projects/${id}/schedule`],
+  ['twin', id => `/api/projects/${id}/twin`],
+  ['storeys', id => `/api/projects/${id}/storeys`],
+  ['progress', id => `/api/progress/${id}`],
+  ['progressHistory', id => `/api/progress/${id}/history`],
+  ['bimModels', id => `/api/bim/${id}`],
+  ['gisDatasets', id => `/api/gis/datasets/${id}`],
+  ['gisWorkspaces', id => `/api/gis/workspaces/${id}`],
+  ['gisSurveyPoints', id => `/api/gis/survey-points/${id}`],
+  ['terrainSurveys', id => `/api/terrain/${id}`],
+  ['controlPoints', id => `/api/surveying/${id}/control-points`],
+  ['earthworks', id => `/api/earthworks/${id}`],
+  ['quantitySurvey', id => `/api/quantity-survey/${id}`],
+  ['materials', id => `/api/materials/${id}`],
+  ['machineryLogs', id => `/api/machinery/logs/${id}`],
+  ['evidence', id => `/api/projects/${id}/evidence`]
 ];
 
 const ROLES = [
@@ -149,6 +200,182 @@ export default function SettingsModal({ open, onClose, token, activeProject, nav
     setError('');
     setTab(current => current || 'workspace');
   }, [open]);
+
+  // ---- profile & display (stored on this device workspace) ----
+  const profileTouched = useRef(false);
+  const [profile, setProfile] = useState(() => {
+    const current = getWorkspaceSettings();
+    return {
+      displayName: current.displayName || '',
+      professionalTitle: current.professionalTitle || '',
+      defaultLanding: current.defaultLanding,
+      coordinateFormat: current.coordinateFormat
+    };
+  });
+  const [profileSaved, setProfileSaved] = useState(() => {
+    const current = getWorkspaceSettings();
+    return {
+      displayName: current.displayName || '',
+      professionalTitle: current.professionalTitle || '',
+      defaultLanding: current.defaultLanding,
+      coordinateFormat: current.coordinateFormat
+    };
+  });
+  const profileDirty = JSON.stringify(profile) !== JSON.stringify(profileSaved);
+  const profileRef = useRef(null);
+  const persistProfile = useCallback(() => {
+    const next = {
+      displayName: String(profile.displayName || '').trim().slice(0, 80),
+      professionalTitle: String(profile.professionalTitle || '').trim().slice(0, 80),
+      defaultLanding: profile.defaultLanding === 'gis' ? 'gis' : 'dashboard',
+      coordinateFormat: profile.coordinateFormat === 'latlng' ? 'latlng' : 'utm'
+    };
+    updateWorkspaceSettings(next);
+    setProfile(next);
+    setProfileSaved(next);
+    profileTouched.current = false;
+    clearPendingEdit('settings-profile');
+    return true;
+  }, [profile]);
+  profileRef.current = persistProfile;
+
+  useEffect(() => {
+    if (!open) { profileTouched.current = false; return undefined; }
+    if (profileTouched.current) return undefined;
+    const current = getWorkspaceSettings();
+    const next = {
+      displayName: current.displayName || (me && me.full_name) || '',
+      professionalTitle: current.professionalTitle || '',
+      defaultLanding: current.defaultLanding,
+      coordinateFormat: current.coordinateFormat
+    };
+    setProfile(next);
+    setProfileSaved(next);
+    return undefined;
+  }, [open, me]);
+
+  useEffect(() => {
+    if (!open) { clearPendingEdit('settings-profile'); return undefined; }
+    if (!profileDirty) { clearPendingEdit('settings-profile'); return undefined; }
+    registerPendingEdit('settings-profile', {
+      label: 'Profile & display',
+      save: async () => {
+        if (!profileRef.current()) throw new Error('Could not save the profile and display preferences.');
+      }
+    });
+    return () => clearPendingEdit('settings-profile');
+  }, [open, profileDirty]);
+
+  // ---- notifications & alerts ----
+  const readNotificationSettings = () => {
+    const current = getWorkspaceSettings();
+    return {
+      notifyHighRisk: current.notifyHighRisk,
+      highRiskThreshold: current.highRiskThreshold,
+      notifyIpcApproval: current.notifyIpcApproval,
+      notifyFieldEvidence: current.notifyFieldEvidence
+    };
+  };
+  const [notifications, setNotifications] = useState(readNotificationSettings);
+  useEffect(() => { if (open) setNotifications(readNotificationSettings()); }, [open]);
+
+  // ---- engineering defaults, storage & backup ----
+  const readEngineeringSettings = () => {
+    const current = getWorkspaceSettings();
+    return {
+      defaultClashClearance: current.defaultClashClearance,
+      wasteFactor: current.wasteFactor
+    };
+  };
+  const [engineering, setEngineering] = useState(readEngineeringSettings);
+  const [engineeringSaved, setEngineeringSaved] = useState(readEngineeringSettings);
+  const engineeringDirty = JSON.stringify(engineering) !== JSON.stringify(engineeringSaved);
+  useEffect(() => {
+    if (!open) return;
+    const next = readEngineeringSettings();
+    setEngineering(next);
+    setEngineeringSaved(next);
+  }, [open]);
+  const engineeringRef = useRef(null);
+  const persistEngineering = useCallback(() => {
+    const clearance = Number(engineering.defaultClashClearance);
+    const waste = Number(engineering.wasteFactor);
+    const next = {
+      defaultClashClearance: String(Number.isFinite(clearance) && clearance > 0 ? Math.min(500, clearance) : 15),
+      wasteFactor: String(Number.isFinite(waste) && waste >= 0 ? Math.min(100, waste) : 5)
+    };
+    updateWorkspaceSettings(next);
+    setEngineering(next);
+    setEngineeringSaved(next);
+    clearPendingEdit('settings-engineering');
+    return true;
+  }, [engineering]);
+  engineeringRef.current = persistEngineering;
+  useEffect(() => {
+    if (!open) { clearPendingEdit('settings-engineering'); return undefined; }
+    if (!engineeringDirty) { clearPendingEdit('settings-engineering'); return undefined; }
+    registerPendingEdit('settings-engineering', {
+      label: 'Engineering defaults',
+      save: async () => {
+        if (!engineeringRef.current()) throw new Error('Could not save the engineering defaults.');
+      }
+    });
+    return () => clearPendingEdit('settings-engineering');
+  }, [open, engineeringDirty]);
+
+  const [storage, setStorage] = useState({ state: 'idle', items: [], totalBytes: 0, error: '' });
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupNote, setBackupNote] = useState('');
+  useEffect(() => { if (open) setBackupNote(''); }, [open]);
+
+  const loadStorage = useCallback(() => {
+    if (!token || !activeProject || !activeProject.id) {
+      setStorage({ state: 'idle', items: [], totalBytes: 0, error: '' });
+      return;
+    }
+    const id = activeProject.id;
+    setStorage({ state: 'loading', items: [], totalBytes: 0, error: '' });
+    Promise.allSettled([
+      axios.get(`${API_URL}/api/bim/${id}`, auth),
+      axios.get(`${API_URL}/api/terrain/${id}`, auth),
+      axios.get(`${API_URL}/api/projects/${id}/evidence`, auth),
+      axios.get(`${API_URL}/api/gis/datasets/${id}`, auth)
+    ]).then(([bimResult, terrainResult, evidenceResult, gisResult]) => {
+      const missing = [];
+      const models = bimResult.status === 'fulfilled' && Array.isArray(bimResult.value.data) ? bimResult.value.data : [];
+      if (bimResult.status === 'rejected') missing.push(tr('BIM models'));
+      const surveys = terrainResult.status === 'fulfilled' && Array.isArray(terrainResult.value.data) ? terrainResult.value.data : [];
+      if (terrainResult.status === 'rejected') missing.push(tr('terrain surveys'));
+      const evidence = evidenceResult.status === 'fulfilled' && evidenceResult.value.data && Array.isArray(evidenceResult.value.data.evidence)
+        ? evidenceResult.value.data.evidence : [];
+      if (evidenceResult.status === 'rejected') missing.push(tr('field evidence'));
+      const datasets = gisResult.status === 'fulfilled' && Array.isArray(gisResult.value.data) ? gisResult.value.data : [];
+      if (gisResult.status === 'rejected') missing.push(tr('GIS datasets'));
+
+      const terrainBytes = surveys.reduce((sum, survey) => sum + (Number(survey.fileBytes) || 0), 0);
+      const evidenceBytes = evidence.reduce((sum, item) => sum + (Number(item.fileSizeBytes) || 0), 0);
+      const bimBytes = models.reduce((sum, model) => sum + (Number(
+        model.sizeBytes ?? model.size_bytes ?? model.file_size_bytes ?? model.fileBytes
+      ) || 0), 0);
+
+      const items = [
+        { key: 'terrain', label: tr('Terrain surveys'), count: surveys.length, unit: tr('surveys'), size: formatBytes(terrainBytes) },
+        { key: 'evidence', label: tr('Field evidence files'), count: evidence.length, unit: tr('files'), size: formatBytes(evidenceBytes) },
+        { key: 'bim', label: tr('BIM models'), count: models.length, unit: tr('models'), size: bimBytes > 0 ? formatBytes(bimBytes) : (models.length > 0 ? tr('Not reported') : '0 B') },
+        { key: 'gis', label: tr('GIS datasets'), count: datasets.length, unit: tr('datasets'), size: tr('In project database') }
+      ];
+      setStorage({
+        state: 'ready',
+        items,
+        totalBytes: terrainBytes + evidenceBytes + bimBytes,
+        error: missing.length ? `${tr('Some storage details could not be read:')} ${missing.join(', ')}.` : ''
+      });
+    });
+  }, [token, auth, activeProject]);
+
+  useEffect(() => {
+    if (open && tab === 'engineering') loadStorage();
+  }, [open, tab, loadStorage]);
 
   // Account + two-factor status.
   useEffect(() => {
@@ -369,6 +596,96 @@ export default function SettingsModal({ open, onClose, token, activeProject, nav
     flash(tr('Commercial and tax rules saved on this device.'));
   };
 
+  const applyProfile = event => {
+    if (event) event.preventDefault();
+    persistProfile();
+    profileTouched.current = false;
+    flash(tr('Profile and display preferences saved on this device.'));
+  };
+
+  const updateNotification = patch => {
+    const next = { ...notifications, ...patch };
+    setNotifications(next);
+    updateWorkspaceSettings(next);
+    flash(tr('Notification preferences saved on this device.'));
+  };
+
+  const changeThreshold = value => {
+    setNotifications(current => ({ ...current, highRiskThreshold: value }));
+    const numeric = Number(value);
+    if (value !== '' && Number.isFinite(numeric) && numeric >= 0 && numeric <= 100) {
+      updateWorkspaceSettings({ highRiskThreshold: String(Math.round(numeric)) });
+    }
+  };
+
+  const commitThreshold = () => {
+    const numeric = Number(notifications.highRiskThreshold);
+    const clamped = notifications.highRiskThreshold !== '' && Number.isFinite(numeric)
+      ? Math.min(100, Math.max(0, Math.round(numeric)))
+      : 70;
+    const next = { ...notifications, highRiskThreshold: String(clamped) };
+    setNotifications(next);
+    updateWorkspaceSettings({ highRiskThreshold: next.highRiskThreshold });
+  };
+
+  const applyEngineering = event => {
+    if (event) event.preventDefault();
+    persistEngineering();
+    flash(tr('Engineering defaults saved on this device.'));
+  };
+
+  const runBackup = async () => {
+    if (!activeProject || !activeProject.id || backupBusy) return;
+    setBackupBusy(true);
+    setBackupNote('');
+    setError('');
+    const projectId = activeProject.id;
+    try {
+      const results = await Promise.allSettled(
+        BACKUP_ENDPOINTS.map(([, path]) => axios.get(`${API_URL}${path(projectId)}`, auth))
+      );
+      const sections = {};
+      const skipped = [];
+      results.forEach((result, index) => {
+        const key = BACKUP_ENDPOINTS[index][0];
+        if (result.status === 'fulfilled') sections[key] = result.value.data;
+        else skipped.push(key);
+      });
+      if (Object.keys(sections).length === 0) {
+        setError(tr('The backup could not be created. Check your connection and try again.'));
+        return;
+      }
+      const payload = {
+        app: 'SiteTrackerPro',
+        exportType: 'project-backup',
+        exportedAt: new Date().toISOString(),
+        exportedBy: getWorkspaceSettings().displayName || (me && me.email) || null,
+        projectId,
+        projectName: activeProject.name || null,
+        note: 'Project records and metadata. Stored files (BIM models, terrain rasters, evidence attachments) remain on the server.',
+        sections,
+        skippedSections: skipped
+      };
+      const json = JSON.stringify(payload, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const slug = String(activeProject.name || projectId).replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').slice(0, 40) || String(projectId);
+      link.href = url;
+      link.download = `sitetrackerpro-backup-${slug}-${todayStamp()}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const sizeKb = Math.max(1, Math.round(blob.size / 1024));
+      setBackupNote(`${tr('Backup exported:')} ${Object.keys(sections).length} ${tr('sections')}${skipped.length ? ` · ${skipped.length} ${tr('skipped')}` : ''} · ${sizeKb} KB`);
+    } catch (err) {
+      setError(tr('The backup could not be created. Check your connection and try again.'));
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
   const seatUsed = me && me.plan ? me.plan.seatsUsed : users.length;
   const seatMax = me && me.plan ? me.plan.maxSeats : null;
 
@@ -389,24 +706,235 @@ export default function SettingsModal({ open, onClose, token, activeProject, nav
 
         <div className="settings-layout">
           <nav className="settings-tabs" role="tablist" aria-label={tr('Settings sections')}>
-            {TABS.map(item => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === item.id}
-                className={`settings-tab${tab === item.id ? ' active' : ''}`}
-                onClick={() => { setTab(item.id); setNotice(''); setError(''); }}
-              >
-                <Icon name={item.icon} size={15} />
-                <span>{tr(item.label)}</span>
-              </button>
+            {TAB_GROUPS.map(group => (
+              <div className="settings-group" key={group.id} role="presentation">
+                <div className="settings-group-label">{tr(group.label)}</div>
+                {group.tabs.map(item => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === item.id}
+                    className={`settings-tab${tab === item.id ? ' active' : ''}`}
+                    onClick={() => { setTab(item.id); setNotice(''); setError(''); }}
+                  >
+                    <Icon name={item.icon} size={15} />
+                    <span>{tr(item.label)}</span>
+                  </button>
+                ))}
+              </div>
             ))}
           </nav>
 
           <div className="settings-pane" role="tabpanel">
             {error && <div className="settings-alert error" role="alert"><Icon name="alert" size={13} /> {error}</div>}
             {notice && <div className="settings-alert ok" role="status"><Icon name="checkCircle" size={13} /> {notice}</div>}
+
+            {tab === 'profile' && (
+              <form className="settings-section" onSubmit={applyProfile}>
+                <div className="settings-head">
+                  <h4>{tr('Profile & Display')}</h4>
+                  <p>{tr('Your display name, professional title, starting screen, coordinate readout and theme.')}</p>
+                </div>
+
+                <div className="settings-grid">
+                  <label className="settings-field" htmlFor="settings-display-name">
+                    <span>{tr('Display name')}</span>
+                    <input
+                      id="settings-display-name"
+                      className="input"
+                      type="text"
+                      maxLength={80}
+                      placeholder={tr('Your name')}
+                      value={profile.displayName}
+                      onChange={event => {
+                        profileTouched.current = true;
+                        setProfile(current => ({ ...current, displayName: event.target.value }));
+                      }}
+                    />
+                  </label>
+                  <label className="settings-field" htmlFor="settings-professional-title">
+                    <span>{tr('Professional title')}</span>
+                    <input
+                      id="settings-professional-title"
+                      className="input"
+                      type="text"
+                      maxLength={80}
+                      placeholder={tr('e.g. Site Engineer')}
+                      value={profile.professionalTitle}
+                      onChange={event => {
+                        profileTouched.current = true;
+                        setProfile(current => ({ ...current, professionalTitle: event.target.value }));
+                      }}
+                    />
+                  </label>
+                  <label className="settings-field" htmlFor="settings-default-landing">
+                    <span>{tr('Default landing page')}</span>
+                    <select
+                      id="settings-default-landing"
+                      className="input"
+                      value={profile.defaultLanding}
+                      onChange={event => {
+                        profileTouched.current = true;
+                        setProfile(current => ({ ...current, defaultLanding: event.target.value }));
+                      }}
+                    >
+                      <option value="dashboard">{tr('Overview')}</option>
+                      <option value="gis">{tr('Map & GIS')}</option>
+                    </select>
+                  </label>
+                  <label className="settings-field" htmlFor="settings-coordinate-format">
+                    <span>{tr('Coordinate readout format')}</span>
+                    <select
+                      id="settings-coordinate-format"
+                      className="input"
+                      value={profile.coordinateFormat}
+                      onChange={event => {
+                        profileTouched.current = true;
+                        setProfile(current => ({ ...current, coordinateFormat: event.target.value }));
+                      }}
+                    >
+                      <option value="utm">{tr('UTM 37N / 38N')}</option>
+                      <option value="latlng">{tr('Lat / Lng')}</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div className="settings-row">
+                  <div className="settings-row-copy">
+                    <strong>{tr('Theme')}</strong>
+                    <span>{tr('Dark uses Highland Basalt & Survey Teal. Light uses Addis Daylight & Blueprint Slate.')}</span>
+                  </div>
+                  <div className="settings-choice" role="group" aria-label={tr('Theme')}>
+                    <button
+                      type="button"
+                      className={`settings-choice-btn${theme === 'dark' ? ' active' : ''}`}
+                      onClick={() => setTheme('dark')}
+                      aria-pressed={theme === 'dark'}
+                    >
+                      <Icon name="moon" size={13} /> {tr('Dark')}
+                    </button>
+                    <button
+                      type="button"
+                      className={`settings-choice-btn${theme === 'light' ? ' active' : ''}`}
+                      onClick={() => setTheme('light')}
+                      aria-pressed={theme === 'light'}
+                    >
+                      <Icon name="sun" size={13} /> {tr('Light')}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="settings-actions">
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={!profileDirty}>
+                    <Icon name="save" size={12} /> {profileDirty ? tr('Save profile') : tr('Profile saved')}
+                  </button>
+                  {profileDirty && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => {
+                        profileTouched.current = false;
+                        const current = getWorkspaceSettings();
+                        setProfile({
+                          displayName: current.displayName || (me && me.full_name) || '',
+                          professionalTitle: current.professionalTitle || '',
+                          defaultLanding: current.defaultLanding,
+                          coordinateFormat: current.coordinateFormat
+                        });
+                      }}
+                    >
+                      {tr('Discard changes')}
+                    </button>
+                  )}
+                  <span className="settings-hint">
+                    {tr('Display name and title are stored for this browser workspace. Your sign-in account keeps its own name.')}
+                    {me && me.email ? ` · ${tr('Signed in as')} ${me.email}` : ''}
+                  </span>
+                </div>
+              </form>
+            )}
+
+            {tab === 'notifications' && (
+              <div className="settings-section">
+                <div className="settings-head">
+                  <h4>{tr('Notifications & Alerts')}</h4>
+                  <p>{tr('Choose which alerts matter in this workspace and when an invoice is treated as high risk.')}</p>
+                </div>
+
+                <div className="settings-row">
+                  <div className="settings-row-copy">
+                    <strong>{tr('High-risk invoice alerts')}</strong>
+                    <span>{tr('Flag invoices whose fraud score reaches the blocking threshold.')}</span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={notifications.notifyHighRisk}
+                    aria-label={tr('High-risk invoice alerts')}
+                    className="settings-toggle"
+                    onClick={() => updateNotification({ notifyHighRisk: !notifications.notifyHighRisk })}
+                  >
+                    <span />
+                  </button>
+                </div>
+
+                <div className="settings-row">
+                  <div className="settings-row-copy">
+                    <strong>{tr('Blocking threshold (fraud score)')}</strong>
+                    <span>{tr('Score from 0 to 100. Invoices at or above this score are high risk. Default is 70.')}</span>
+                  </div>
+                  <input
+                    id="settings-high-risk-threshold"
+                    className="input settings-input settings-input--sm"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                    aria-label={tr('Blocking threshold (fraud score)')}
+                    value={notifications.highRiskThreshold}
+                    onChange={event => changeThreshold(event.target.value)}
+                    onBlur={commitThreshold}
+                  />
+                </div>
+
+                <div className="settings-row">
+                  <div className="settings-row-copy">
+                    <strong>{tr('IPC approval updates')}</strong>
+                    <span>{tr('Alert when an interim payment certificate is submitted, approved or returned.')}</span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={notifications.notifyIpcApproval}
+                    aria-label={tr('IPC approval updates')}
+                    className="settings-toggle"
+                    onClick={() => updateNotification({ notifyIpcApproval: !notifications.notifyIpcApproval })}
+                  >
+                    <span />
+                  </button>
+                </div>
+
+                <div className="settings-row">
+                  <div className="settings-row-copy">
+                    <strong>{tr('Safety & field evidence uploads')}</strong>
+                    <span>{tr('Alert when safety records or field evidence files are uploaded.')}</span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={notifications.notifyFieldEvidence}
+                    aria-label={tr('Safety & field evidence uploads')}
+                    className="settings-toggle"
+                    onClick={() => updateNotification({ notifyFieldEvidence: !notifications.notifyFieldEvidence })}
+                  >
+                    <span />
+                  </button>
+                </div>
+
+                <p className="settings-hint">{tr('Notification preferences are saved on this device and apply to this workspace.')}</p>
+              </div>
+            )}
 
             {tab === 'workspace' && (
               <div className="settings-section">
@@ -794,9 +1322,14 @@ export default function SettingsModal({ open, onClose, token, activeProject, nav
                   </span>
                 </div>
 
-                <div className="settings-subhead">
-                  <strong>{tr('Role management')}</strong>
-                  <span>{tr('Viewer reads records, Analyst adds and edits project data, Admin also deletes records and manages access.')}</span>
+                <div className="settings-subhead settings-subhead--row">
+                  <div className="settings-subhead-copy">
+                    <strong>{tr('Role management')}</strong>
+                    <span>{tr('Viewer reads records, Analyst adds and edits project data, Admin also deletes records and manages access.')}</span>
+                  </div>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => go('team')}>
+                    <Icon name="team" size={12} /> {tr('Open team & access')}
+                  </button>
                 </div>
                 {teamError && <div className="settings-alert error" role="alert"><Icon name="alert" size={13} /> {teamError}</div>}
                 {teamLoading && <p className="settings-hint">{tr('Reading accounts…')}</p>}
@@ -884,16 +1417,141 @@ export default function SettingsModal({ open, onClose, token, activeProject, nav
                   </label>
                 </div>
                 {auditNote && <p className="settings-hint" role="status">{auditNote}</p>}
-                <div className="settings-actions">
+                <div className="settings-actions settings-actions--audit">
                   <button type="button" className="btn btn-primary btn-sm" onClick={exportAudit} disabled={auditBusy}>
                     <Icon name="download" size={12} /> {auditBusy ? tr('Preparing…') : tr('Download audit CSV')}
                   </button>
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => go('audit')}>
                     <Icon name="receipt" size={12} /> {tr('Open audit trail')}
                   </button>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => go('team')}>
-                    <Icon name="team" size={12} /> {tr('Open team & access')}
+                </div>
+              </div>
+            )}
+
+            {tab === 'engineering' && (
+              <div className="settings-section">
+                <div className="settings-head">
+                  <h4>{tr('Engineering Defaults & Storage')}</h4>
+                  <p>{tr('Default values for engineering checks, storage use for the active project and a full project data backup.')}</p>
+                </div>
+
+                <div className="settings-subhead">
+                  <strong>{tr('Engineering defaults')}</strong>
+                  <span>{tr('Starting values for new checks and Site AI quantity take-offs. You can still change them in each panel.')}</span>
+                </div>
+                <form className="settings-form" onSubmit={applyEngineering}>
+                  <div className="settings-grid">
+                    <label className="settings-field" htmlFor="settings-clash-clearance">
+                      <span>{tr('Default clash clearance (m)')}</span>
+                      <input
+                        id="settings-clash-clearance"
+                        className="input"
+                        type="number"
+                        min="0.1"
+                        max="500"
+                        step="0.1"
+                        value={engineering.defaultClashClearance}
+                        onChange={event => setEngineering(current => ({ ...current, defaultClashClearance: event.target.value }))}
+                      />
+                    </label>
+                    <label className="settings-field" htmlFor="settings-waste-factor">
+                      <span>{tr('Default material waste factor (%)')}</span>
+                      <input
+                        id="settings-waste-factor"
+                        className="input"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.1"
+                        value={engineering.wasteFactor}
+                        onChange={event => setEngineering(current => ({ ...current, wasteFactor: event.target.value }))}
+                      />
+                    </label>
+                  </div>
+                  <div className="settings-actions">
+                    <button type="submit" className="btn btn-primary btn-sm" disabled={!engineeringDirty}>
+                      <Icon name="save" size={12} /> {engineeringDirty ? tr('Save defaults') : tr('Defaults saved')}
+                    </button>
+                    {engineeringDirty && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                          const current = getWorkspaceSettings();
+                          setEngineering({
+                            defaultClashClearance: current.defaultClashClearance,
+                            wasteFactor: current.wasteFactor
+                          });
+                        }}
+                      >
+                        {tr('Discard changes')}
+                      </button>
+                    )}
+                    <span className="settings-hint">{tr('Saved on this device and used as the default in engineering panels.')}</span>
+                  </div>
+                </form>
+
+                <div className="settings-divider" />
+
+                <div className="settings-subhead settings-subhead--row">
+                  <div className="settings-subhead-copy">
+                    <strong>{tr('Storage usage')}</strong>
+                    <span>
+                      {activeProject && activeProject.id
+                        ? `${tr('Files and records stored for')} ${activeProject.name || activeProject.id}`
+                        : tr('Choose a project in the top bar to see storage usage.')}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={loadStorage}
+                    disabled={!activeProject || !activeProject.id || storage.state === 'loading'}
+                  >
+                    <Icon name="refresh" size={12} /> {storage.state === 'loading' ? tr('Reading…') : tr('Refresh')}
                   </button>
+                </div>
+                {storage.error && <div className="settings-alert error" role="alert"><Icon name="alert" size={13} /> {storage.error}</div>}
+                {storage.state === 'loading' && <p className="settings-hint">{tr('Reading storage usage…')}</p>}
+                {storage.state === 'ready' && (
+                  <>
+                    <div className="settings-storage">
+                      {storage.items.map(item => (
+                        <div className="settings-storage-item" key={item.key}>
+                          <span className="settings-storage-label">{item.label}</span>
+                          <strong>{item.count} {item.unit}</strong>
+                          <span className="settings-storage-size">{item.size}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="settings-hint">
+                      {tr('Tracked file storage:')} {formatBytes(storage.totalBytes)}. {tr('GIS vector datasets are stored in the project database; BIM model sizes show when the server reports them.')}
+                    </p>
+                  </>
+                )}
+                {storage.state === 'idle' && !(activeProject && activeProject.id) && (
+                  <div className="settings-empty">
+                    <Icon name="database" size={16} />
+                    <span>{tr('No active project selected. Pick a project in the top bar, then refresh.')}</span>
+                  </div>
+                )}
+
+                <div className="settings-divider" />
+
+                <div className="settings-subhead">
+                  <strong>{tr('Full project data backup')}</strong>
+                  <span>{tr('Download one JSON file with the active project records and metadata. Stored files (BIM models, terrain rasters, evidence attachments) stay on the server.')}</span>
+                </div>
+                <div className="settings-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={runBackup}
+                    disabled={!activeProject || !activeProject.id || backupBusy}
+                  >
+                    <Icon name="download" size={12} /> {backupBusy ? tr('Preparing backup…') : tr('Export project backup (JSON)')}
+                  </button>
+                  {backupNote && <span className="settings-hint" role="status">{backupNote}</span>}
                 </div>
               </div>
             )}

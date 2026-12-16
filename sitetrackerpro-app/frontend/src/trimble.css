@@ -1558,6 +1558,92 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
 .boq-edit-row > td { background: var(--surface-2); }
 .boq-edit-form { margin: 4px 0; }
 
+/* ------------------------------------------------- Settings: grouped tabs, toggles, storage */
+
+.settings-form { display: flex; flex-direction: column; gap: 12px; }
+.settings-group { display: flex; flex-direction: column; gap: 2px; }
+.settings-group + .settings-group { margin-top: 10px; }
+.settings-group-label {
+  padding: 4px 10px 5px;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.settings-toggle {
+  position: relative;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 22px;
+  padding: 0;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.settings-toggle > span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  background: var(--text-secondary);
+  border-radius: 50%;
+  transition: transform 140ms ease, background 140ms ease;
+}
+.settings-toggle[aria-checked='true'] { background: var(--accent-brand); border-color: var(--accent-brand); }
+.settings-toggle[aria-checked='true'] > span { transform: translateX(16px); background: #1b0b00; }
+.settings-toggle:focus-visible { outline: 2px solid var(--accent-gis); outline-offset: 2px; }
+.settings-storage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.settings-storage-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+.settings-storage-label { color: var(--text-secondary); font-size: 10px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+.settings-storage-item strong { color: var(--text-primary); font-size: 13px; }
+.settings-storage-size { color: var(--text-secondary); font-size: 10.5px; }
+.settings-subhead--row { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
+.settings-subhead-copy { display: flex; flex: 1 1 220px; flex-direction: column; gap: 2px; min-width: 0; }
+.settings-actions--audit { flex-wrap: nowrap; }
+.settings-actions--audit .btn { flex: 0 0 auto; white-space: nowrap; }
+
+/* Dark theme (Highland Basalt & Survey Teal) parity for the modal and its controls. */
+[data-theme="dark"] .settings-modal { color-scheme: dark; }
+[data-theme="dark"] .settings-modal .pop-head { background: var(--surface-raised); }
+[data-theme="dark"] .settings-tabs { background: var(--bg-canvas); }
+[data-theme="dark"] .settings-modal .input {
+  color: var(--text-primary);
+  background: var(--surface-card);
+  border-color: var(--border-subtle);
+}
+[data-theme="dark"] .settings-modal .input::placeholder { color: var(--text-secondary); }
+[data-theme="dark"] .settings-modal select.input option { color: var(--text-primary); background: var(--surface-card); }
+[data-theme="dark"] .settings-row,
+[data-theme="dark"] .settings-endpoint,
+[data-theme="dark"] .settings-storage-item { background: var(--surface-raised); border-color: var(--border-subtle); }
+[data-theme="dark"] .settings-table th { background: var(--surface-raised); }
+[data-theme="dark"] .settings-toggle { background: var(--bg-canvas); }
+[data-theme="dark"] .settings-alert.error { color: #FCA5A5; border-color: rgba(248, 113, 113, 0.4); background: rgba(248, 113, 113, 0.12); }
+[data-theme="dark"] .settings-pill.warn,
+[data-theme="dark"] .settings-status.warn { color: #FBBF24; border-color: rgba(251, 191, 36, 0.38); background: rgba(251, 191, 36, 0.10); }
+
+@media (max-width: 700px) {
+  .settings-tabs { align-items: stretch; gap: 10px; }
+  .settings-group { flex-direction: row; align-items: center; flex: 0 0 auto; gap: 4px; }
+  .settings-group + .settings-group { margin-top: 0; }
+  .settings-group-label { margin: 0 4px 0 2px; padding: 0; white-space: nowrap; }
+  .settings-storage { grid-template-columns: 1fr; }
+  .settings-actions--audit { flex-wrap: wrap; }
+}
+
 /* ---------------------------------------------------- Terrain & Survey layout */
 
 /* The floating Cut & fill card starts to the right of the left drawing toolbar so it never

@@ -26,7 +26,20 @@ const DEFAULTS = {
   vatPercent: '15',
   withholdingPercent: '2',
   retentionPercent: '5',
-  currency: 'ETB'
+  currency: 'ETB',
+  // Personal preferences (stored per device workspace).
+  displayName: '',
+  professionalTitle: '',
+  defaultLanding: 'dashboard',
+  coordinateFormat: 'utm',
+  // Notification preferences.
+  notifyHighRisk: true,
+  highRiskThreshold: '70',
+  notifyIpcApproval: true,
+  notifyFieldEvidence: true,
+  // Engineering defaults.
+  defaultClashClearance: '15',
+  wasteFactor: '5'
 };
 
 const CRS_CODES = CRS_CHOICES.map(choice => choice.value);
@@ -45,7 +58,17 @@ function readStored() {
       vatPercent: text(parsed.vatPercent) ?? DEFAULTS.vatPercent,
       withholdingPercent: text(parsed.withholdingPercent) ?? DEFAULTS.withholdingPercent,
       retentionPercent: text(parsed.retentionPercent) ?? DEFAULTS.retentionPercent,
-      currency: typeof parsed.currency === 'string' && parsed.currency ? parsed.currency : DEFAULTS.currency
+      currency: typeof parsed.currency === 'string' && parsed.currency ? parsed.currency : DEFAULTS.currency,
+      displayName: typeof parsed.displayName === 'string' ? parsed.displayName.slice(0, 80) : DEFAULTS.displayName,
+      professionalTitle: typeof parsed.professionalTitle === 'string' ? parsed.professionalTitle.slice(0, 80) : DEFAULTS.professionalTitle,
+      defaultLanding: parsed.defaultLanding === 'gis' ? 'gis' : 'dashboard',
+      coordinateFormat: parsed.coordinateFormat === 'latlng' ? 'latlng' : 'utm',
+      notifyHighRisk: parsed.notifyHighRisk !== false,
+      highRiskThreshold: text(parsed.highRiskThreshold) ?? DEFAULTS.highRiskThreshold,
+      notifyIpcApproval: parsed.notifyIpcApproval !== false,
+      notifyFieldEvidence: parsed.notifyFieldEvidence !== false,
+      defaultClashClearance: text(parsed.defaultClashClearance) ?? DEFAULTS.defaultClashClearance,
+      wasteFactor: text(parsed.wasteFactor) ?? DEFAULTS.wasteFactor
     };
   } catch (err) {
     return { ...DEFAULTS };

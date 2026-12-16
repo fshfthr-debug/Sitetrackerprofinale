@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import GisWorkspace from './gis/GisWorkspace';
 import AppShell, { Brand } from './shell/AppShell';
 import { clearPendingEdit, registerPendingEdit } from './shell/syncStatus';
+import { getWorkspaceSettings } from './shell/workspaceSettings';
 import Icon from './ui/Icon';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
@@ -50,7 +51,7 @@ const ratesMissing = (lines) => (lines || []).some(line => !line.priced);
 
 // ===================== MAIN APPLICATION COMPONENT =====================
 export default function SiteTrackerPro() {
-  const [currentScreen, setCurrentScreen] = useState('dashboard');
+  const [currentScreen, setCurrentScreen] = useState(() => (getWorkspaceSettings().defaultLanding === 'gis' ? 'gis' : 'dashboard'));
   // Field evidence is global rather than a screen: on site it is opened over whatever is shown.
   const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [token, setToken] = useState(localStorage.getItem('token'));

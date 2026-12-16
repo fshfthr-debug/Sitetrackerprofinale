@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { tr } from '../i18n/ui';
 import axios from 'axios';
 import Icon from '../ui/Icon';
+import { getWorkspaceSettings } from '../shell/workspaceSettings';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
 
@@ -22,7 +23,7 @@ export default function ClashPanel({
   const [mode, setMode] = useState('clearance');
   const [layerId, setLayerId] = useState('');
   const [obstacleId, setObstacleId] = useState('');
-  const [clearance, setClearance] = useState('15');
+  const [clearance, setClearance] = useState(() => getWorkspaceSettings().defaultClashClearance || '15');
   const [surveyId, setSurveyId] = useState('');
   const [threshold, setThreshold] = useState('15');
   const [busy, setBusy] = useState(false);

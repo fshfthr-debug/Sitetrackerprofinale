@@ -4,6 +4,7 @@
 // signed-in workspace. Engineering answers are transparent methods and preliminary
 // calculations, not design decisions. No question text leaves the browser.
 
+import { getWorkspaceSettings } from '../shell/workspaceSettings';
 import {
   bearingArea,
   concreteQuantities,
@@ -23,6 +24,12 @@ const num = (value) => {
 
 const money = (value) => `ETB ${num(value).toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
 const pct = (value, places = 1) => `${num(value).toFixed(places)}%`;
+
+// Workspace waste factor as a fraction; falls back to the 5% default when unset or invalid.
+function wasteFraction() {
+  const value = Number(getWorkspaceSettings().wasteFactor);
+  return Number.isFinite(value) && value >= 0 && value <= 100 ? value / 100 : 0.05;
+}
 
 const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -115,7 +122,7 @@ function concreteAnswer(term, context) {
     };
   }
 
-  const takeoff = concreteQuantities({ volume: calculatedVolume, grade });
+  const takeoff = concreteQuantities({ volume: calculatedVolume, grade, wastage: wasteFraction() });
   return {
     text: `Preliminary ${takeoff.grade} concrete take-off for ${takeoff.netVolume} m³${dims ? ` (${dims.length} × ${dims.width} × ${dims.depth} m)` : ''}, including ${takeoff.wastagePercent}% wastage:`,
     bullets: [
@@ -191,10 +198,10 @@ function masonryAnswer(term) {
   }
 
   const takeoff = isBrick
-    ? masonryUnits({ wallArea: area, unitLength: 0.19, unitHeight: 0.09, unitWidth: 0.09 })
-    : masonryUnits({ wallArea: area });
+    ? masonryUnits({ wallArea: area, unitLength: 0.19, unitHeight: 0.09, unitWidth: 0.09, wastage: wasteFraction() })
+    : masonryUnits({ wallArea: area, wastage: wasteFraction() });
   return {
-    text: `Preliminary ${isBrick ? 'brick' : 'block'} count for ${takeoff.wallArea} m² of wall, including 5% wastage:`,
+    text: `Preliminary ${isBrick ? 'brick' : 'block'} count for ${takeoff.wallArea} m² of wall, including ${takeoff.wastagePercent}% wastage:`,
     bullets: [
       `${takeoff.count} units (${takeoff.netCount} before wastage).`,
       `About ${takeoff.mortarM3} m³ of mortar for the joints, before bedding and wastage.`,

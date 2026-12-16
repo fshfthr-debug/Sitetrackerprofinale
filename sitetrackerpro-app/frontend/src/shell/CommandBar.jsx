@@ -6,7 +6,7 @@ import Icon from '../ui/Icon';
 import LogoIcon from '../icons/logo-icon';
 import { BASEMAP_CHOICES } from '../gis/basemaps';
 import { resetGisToolbarLayout } from '../gis/DockableToolbar';
-import { getWorkspaceSettings, sendGisCommand, updateWorkspaceSettings } from './workspaceSettings';
+import { getWorkspaceSettings, sendGisCommand, subscribeWorkspaceSettings, updateWorkspaceSettings } from './workspaceSettings';
 import { getSyncStatus, runGlobalSave, subscribeSyncStatus } from './syncStatus';
 import { tr } from '../i18n/ui';
 
@@ -175,10 +175,12 @@ export default function CommandBar({
   const [basemapOpen, setBasemapOpen] = useState(false);
   const [modulesOpen, setModulesOpen] = useState(false);
   const [basemap, setBasemap] = useState(() => getWorkspaceSettings().basemap);
+  const [preferences, setPreferences] = useState(() => getWorkspaceSettings());
   const [sync, setSync] = useState(() => getSyncStatus());
   const rootRef = useRef(null);
 
   useEffect(() => subscribeSyncStatus(setSync), []);
+  useEffect(() => subscribeWorkspaceSettings(setPreferences), []);
 
   const handleSave = async () => {
     if (sync.saving) return;
@@ -644,13 +646,13 @@ export default function CommandBar({
             aria-expanded={profileOpen}
             title={tr("Profile menu")}
           >
-            {initials(activeProject?.name || 'Operator')}
+            {initials(preferences.displayName || activeProject?.name || 'Operator')}
           </button>
           {profileOpen && (
             <div className="cmd-menu cmd-profile-menu" role="menu">
               <div className="cmd-profile-head">
-                <strong>{tr('Workspace operator')}</strong>
-                <small>{roleLabel} · {activeProject?.name || tr('Portfolio')}</small>
+                <strong>{preferences.displayName || tr('Workspace operator')}</strong>
+                <small>{[preferences.professionalTitle, roleLabel].filter(Boolean).join(' · ')} · {activeProject?.name || tr('Portfolio')}</small>
               </div>
               <button type="button" role="menuitem" className="cmd-menu-item" onClick={() => { setProfileOpen(false); navigate('account'); }}>
                 <Icon name="key" size={14} /><span>{tr("Account & security")}</span>
