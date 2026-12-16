@@ -1,7 +1,7 @@
 // Field survey: the control-point form, the calculation path, the import panel and
 // the register with its status history and material requirements.
 
-export default [
+const entries = [
   ['Field survey', 'የመስክ ሱርቬይ', 'Suurvee dirree'],
   ['Record the site control point and design levels, then derive excavation, fill and the material quantities that follow from the earthworks balance.', 'የቦታውን የቁጥጥር ነጥብና የንድፍ ደረጃዎችን ይመዝግቡ፣ ከዚያ ቁፋሮውን፣ ሙሌቱንና ከመሬት ሥራ ሚዛኑ የሚከተሉትን የቁሳቁስ መጠኖች ያውጡ።', "Qabxii to'annoo bakaa fi sadarkaa dizaayinii galmeessi, sana booda qotiisuu, guutuu fi baay'ina meeshaalee madaallii hojii lafaa irraa dhufu baasi."],
   ['None — set it in the top bar', 'የለም — ከላይ ባለው አሞሌ ያስቀምጡት', "Hin jiru — baarrii gubbaa irratti kaa'i"],
@@ -70,3 +70,5 @@ export default [
   ['Superseded', 'ተተክቷል', "Bakka bu'ame"],
   ['m³ cut', 'ሜ³ ቁፋሮ', 'm³ qotiisuu'],
 ];
+
+export default entries;

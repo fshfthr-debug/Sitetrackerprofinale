@@ -241,6 +241,7 @@ textarea:focus-visible {
 
 .cmdbar-tier--ribbon {
   background: var(--surface-2);
+  border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
 
@@ -611,12 +612,13 @@ textarea:focus-visible {
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  /* All five module photographs share one frame, so the row reads as a set. */
+  aspect-ratio: 16 / 10;
   padding: 0;
   overflow: hidden;
   border: 0;
   border-radius: var(--radius-sm);
-  background: var(--surface-3);
+  background: #0f172a;
   cursor: pointer;
 }
 
@@ -628,6 +630,17 @@ textarea:focus-visible {
   transition: transform 0.4s ease;
 }
 
+/* A soft dark foot on the photograph, so the amber icon block and any label painted over it
+   keep their contrast whatever the picture does at that spot. */
+.module-tile-media::after {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 62%;
+  content: '';
+  background: linear-gradient(to top, rgba(15, 23, 42, 0.7), transparent);
+  pointer-events: none;
+}
+
 .module-tile-media:hover img { transform: scale(1.035); }
 
 .module-tile-media:focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
@@ -636,6 +649,7 @@ textarea:focus-visible {
   position: absolute;
   left: 10px;
   bottom: 10px;
+  z-index: 1;
   display: grid;
   place-items: center;
   width: 32px;
@@ -697,7 +711,6 @@ textarea:focus-visible {
 
 @media (max-width: 430px) {
   .module-tiles { grid-template-columns: minmax(0, 1fr); }
-  .module-tile-media { aspect-ratio: 16 / 9; }
 }
 
 /* ------------------------------------------------------- Site AI chat bot --- */
@@ -804,15 +817,54 @@ textarea:focus-visible {
   line-height: 1.5;
 }
 
+/* The map workspace runs its own view bar along the bottom edge, so the greeting bubble
+   would sit on top of it. The launcher button stays. */
+body:has(.gis-studio) .ai-launcher-bubble { display: none; }
+
+/* On a desktop the GIS inspector is docked to the right edge, so the assistant steps left of
+   it instead of floating on top of the panel. */
+@media (min-width: 1024px) {
+  body:has(.gis-inspector:not(.collapsed)) .ai-launcher-wrap {
+    right: calc(var(--gis-inspector-w, 300px) + 20px);
+  }
+}
+
+/* The map runs a credit line along its bottom edge. On the map the assistant shares one row
+   with the evidence button, just above that line, so the credit text stays readable. */
+body:has(.gis-studio) .ai-launcher-wrap {
+  right: 162px;
+  bottom: 84px;
+}
+
+@media (min-width: 1024px) {
+  body:has(.gis-studio):has(.gis-inspector:not(.collapsed)) .ai-launcher-wrap {
+    right: calc(var(--gis-inspector-w, 300px) + 162px);
+  }
+}
+
 @media (max-width: 760px) {
   /* On a phone the launcher sits in the bottom corner rather than 78px up the page, where it
      used to land on the library search box and the right edge of whatever was scrolling past.
      The screens get matching bottom space so the last card is never left behind it. */
   .ai-launcher-wrap {
     right: 10px;
-    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    /* 112px clears the map view bar, the drawer triggers and the coordinate readout
+       that share the bottom of a phone screen. */
+    bottom: calc(112px + env(safe-area-inset-bottom, 0px));
   }
-  .page { padding-bottom: 92px; }
+  /* On the map the credit line grows taller on a narrow phone, so the assistant and the
+     evidence button sit side by side on one row well above it. */
+  body:has(.gis-studio) .ai-launcher-wrap {
+    right: calc(12px + 44px + 8px);
+    bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+  }
+  /* A GIS drawer opens as a bottom sheet on a phone: the assistant steps above it so it
+     never covers the sheet's buttons. */
+  body:has(.gis-rail:not(.collapsed)) .ai-launcher-wrap,
+  body:has(.gis-inspector:not(.collapsed)) .ai-launcher-wrap {
+    bottom: calc(72vh + 16px + env(safe-area-inset-bottom, 0px));
+  }
+  .page { padding-bottom: 104px; }
   .ai-launcher-bubble { display: none; }
   .drawer.drawer--chat {
     right: 8px;

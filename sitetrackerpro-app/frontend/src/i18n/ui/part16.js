@@ -1,5 +1,5 @@
 // Sign-in screen: the brand panel on the left and the form on the right.
-export default [
+const entries = [
   ['Infrastructure intelligence platform', 'የመሠረተ ልማት ዕውቀት መድረክ', "Waltajjii beekumsa bu'uura misoomaa"],
   ['Ground truth,', 'የመስክ እውነታ፣', 'Dhugaa dirree,'],
   ['meet', 'ከሥራ', 'walitti'],
@@ -26,3 +26,5 @@ export default [
   ['Sign in', 'ይግቡ', 'Seeni'],
   ['Access is logged. Survey observations and commercial records remain the authoritative source.', 'መዳረሻ ይመዘገባል። የሱርቬይ ምልከታዎችና የንግድ መዝገቦች ዋና ምንጭ ሆነው ይቆያሉ።', "Seensa galmeeffama. Mul'annoonni suurvee fi galmeewwan daldalaa madda mirkanaa'aa ta'ee hafa."]
 ];
+
+export default entries;

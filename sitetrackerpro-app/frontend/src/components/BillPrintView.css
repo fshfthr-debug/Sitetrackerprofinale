@@ -1,0 +1,282 @@
+/* The printed bill. On screen it is a sheet of paper on a dark backdrop; on paper only the sheet
+   itself is laid out, in landscape A4, with the column header repeated on every page. */
+
+.billp-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(2px);
+}
+
+.billp-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 18px;
+  background: #fff;
+  border-bottom: 1px solid #d7dce3;
+}
+
+.billp-toolbar-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.billp-toolbar-copy strong {
+  font-size: 14px;
+}
+
+.billp-toolbar-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.billp-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 22px 12px 40px;
+}
+
+.billp-sheet {
+  width: 277mm;
+  max-width: 100%;
+  min-height: 190mm;
+  margin: 0 auto;
+  padding: 12mm 12mm 14mm;
+  background: #fff;
+  color: #111;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 8.6pt;
+  line-height: 1.32;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+/* ---- letterhead ---- */
+
+.billp-letterhead {
+  display: grid;
+  grid-template-columns: 20mm 1fr auto;
+  gap: 4mm;
+  align-items: start;
+  padding-bottom: 3mm;
+  border-bottom: 2px solid #1f2937;
+}
+
+.billp-mark img {
+  width: 16mm;
+  height: auto;
+}
+
+.billp-office-name {
+  font-size: 13pt;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: #111827;
+}
+
+.billp-office div {
+  font-size: 8.4pt;
+  color: #374151;
+}
+
+.billp-fill {
+  margin-top: 1.4mm;
+  border-bottom: 1px solid #9ca3af;
+  min-width: 90mm;
+  padding-bottom: 0.6mm;
+}
+
+.billp-fill span {
+  font-weight: 600;
+}
+
+.billp-date {
+  text-align: right;
+  font-size: 8.4pt;
+  white-space: nowrap;
+}
+
+.billp-date span {
+  font-weight: 600;
+}
+
+/* ---- title ---- */
+
+.billp-title {
+  margin: 4mm 0 3mm;
+  padding: 1.4mm 0;
+  background: #d9d9d9;
+  border: 1px solid #808080;
+  text-align: center;
+  font-size: 12pt;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+/* ---- bill table ---- */
+
+.billp-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.billp-table th {
+  background: #d9d9d9;
+  border: 1px solid #808080;
+  padding: 1.1mm 1.4mm;
+  font-size: 8.2pt;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.billp-table td {
+  border-bottom: 1px solid #d1d5db;
+  padding: 1.1mm 1.4mm;
+  vertical-align: top;
+}
+
+.billp-col-item { width: 17mm; }
+.billp-col-unit { width: 13mm; }
+.billp-col-num { width: 26mm; text-align: right !important; }
+.billp-col-inc { width: 13mm; text-align: center !important; }
+
+.billp-center { text-align: center; }
+
+.billp-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.billp-banner td {
+  background: #bfbfbf;
+  border: 1px solid #808080;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+.billp-subtotal td {
+  border-top: 1px solid #808080;
+  border-bottom: none;
+  font-weight: 700;
+  padding-top: 1.4mm;
+}
+
+/* ---- summary ---- */
+
+.billp-summary {
+  width: 100%;
+  margin-top: 6mm;
+  border-collapse: collapse;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.billp-summary td {
+  padding: 1.1mm 1.4mm;
+}
+
+.billp-summary .billp-num {
+  width: 30mm;
+}
+
+.billp-sum-no {
+  width: 10mm;
+  font-weight: 600;
+}
+
+.billp-summary .billp-total td {
+  font-weight: 700;
+  border-top: 1px solid #9ca3af;
+}
+
+.billp-summary .billp-grand td {
+  background: #d9d9d9;
+  border: 1px solid #808080;
+  font-size: 10pt;
+  font-weight: 700;
+}
+
+.billp-note {
+  margin-top: 4mm;
+  font-size: 7.6pt;
+  font-style: italic;
+  color: #4b5563;
+}
+
+.billp-empty {
+  padding: 20mm 0;
+  text-align: center;
+  color: #6b7280;
+}
+
+/* ---- paper ---- */
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .billp-overlay,
+  .billp-overlay * {
+    visibility: visible !important;
+  }
+
+  .billp-overlay {
+    position: absolute !important;
+    inset: 0 !important;
+    display: block !important;
+    background: #fff !important;
+    backdrop-filter: none !important;
+  }
+
+  .billp-toolbar {
+    display: none !important;
+  }
+
+  .billp-scroll {
+    overflow: visible !important;
+    padding: 0 !important;
+    height: auto !important;
+  }
+
+  .billp-sheet {
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    font-size: 8.2pt;
+  }
+
+  .billp-table thead {
+    display: table-header-group;
+  }
+
+  .billp-table tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}

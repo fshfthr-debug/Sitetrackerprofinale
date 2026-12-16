@@ -2,7 +2,7 @@
 // plain English without going through tr(). Rows are [English, Amharic, Afaan Oromo];
 // the Tigrinya pairs are in ti.js.
 
-export default [
+const entries = [
   ['GeoTIFF · .tif / .tiff · EPSG:4326 or UTM 37N', 'GeoTIFF · .tif / .tiff · EPSG:4326 ወይ UTM 37N', 'GeoTIFF · .tif / .tiff · EPSG:4326 ykn UTM 37N'],
   ['Preview grid', 'የቅድመ እይታ ፍርግርግ', 'Gabatee dursee'],
   ['Full resolution', 'ሙሉ ጥራት', 'Qulqullina guutuu'],
@@ -63,3 +63,5 @@ export default [
   ['Open an exported IFC, GLB or glTF file to see the building itself — elements, storeys, properties, measurements, section cuts and quantities. The take-off chart remains available as a separate view of the imported components.', 'የተላከ IFC፣ GLB ወይ glTF ፋይል ከፍተው ህንጻውን ራሱ ይመልከቱ — ንጥረ ነገሮች፣ ፎቆች፣ ባህሪያት፣ መለኪያዎች፣ የክፍል ቁርጥና ብዛቶች። የtake-off ቻርት ለገቡት ክፍሎች የተለየ እይታ ሆኖ ይቀጥላል።', "Faayilii IFC, GLB ykn glTF ergame baniitii ijaarsa mataa isaa ilaali — elementoota, darbiiwwan, amaloota, safartuuwwan, murii kutaa fi baay'ina. Chaartiin take-off kutoota galan ijaarsa addaan akka ilaalamu jiraata."],
   ['Add to {category}', 'ወደ {category} ጨምር', '{category}itti dabali']
 ];
+
+export default entries;

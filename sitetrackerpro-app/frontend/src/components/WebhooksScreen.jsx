@@ -48,7 +48,7 @@ export default function WebhooksScreen({ token }) {
     if (!token) return;
     setLoading(true);
     try {
-      const response = await axios.get(`${API_URL}/api/webhooks`, auth);
+      const response = await axios.get(`${API_URL}/api/webhooks`, { headers: { Authorization: `Bearer ${token}` } });
       setEndpoints(response.data.endpoints || []);
       setEvents(response.data.events || []);
       setMaxEndpoints(response.data.maxEndpoints || 10);

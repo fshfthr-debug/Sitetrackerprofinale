@@ -5,6 +5,7 @@ import LanguageSwitcher from '../i18n/LanguageSwitcher';
 import Icon from '../ui/Icon';
 import LogoIcon from '../icons/logo-icon';
 import { BASEMAP_CHOICES } from '../gis/basemaps';
+import { resetGisToolbarLayout } from '../gis/DockableToolbar';
 import { getWorkspaceSettings, sendGisCommand, updateWorkspaceSettings } from './workspaceSettings';
 import { tr } from '../i18n/ui';
 
@@ -112,6 +113,7 @@ export default function CommandBar({
   onLogout,
   onOpenCommand,
   onOpenAI,
+  onOpenEvidence,
   onOpenGuide,
   onOpenTour,
   tourPercent = null,
@@ -302,7 +304,15 @@ export default function CommandBar({
         { divider: true },
         { label: tr('Toggle left panel'), icon: 'panel', run: () => goGis('panel:layers') },
         { label: tr('Toggle inspector'), icon: 'panel', run: () => goGis('panel:inspector') },
-        { label: tr('Fit project extent'), icon: 'maximize', hint: 'F', run: () => goGis('map:fit') }
+        { label: tr('Fit project extent'), icon: 'maximize', hint: 'F', run: () => goGis('map:fit') },
+        {
+          label: tr('Reset toolbar layout'),
+          icon: 'refresh',
+          run: () => {
+            resetGisToolbarLayout();
+            if (currentScreen !== 'gis') navigate('gis');
+          }
+        }
       ]
     },
     {
@@ -424,6 +434,29 @@ export default function CommandBar({
                   ))}
                 </React.Fragment>
               ))}
+              {/* Site AI and Field evidence live here on every window size. They used to float
+                  over the bottom-right corner, where they sat on page text. */}
+              <div className="cmd-menu-section">{tr('Tools')}</div>
+              <button
+                type="button"
+                className="cmd-menu-item"
+                role="menuitem"
+                onClick={() => { setModulesOpen(false); onOpenAI?.(); }}
+              >
+                <Icon name="sparkles" size={14} />
+                <span>{tr('Site AI')}</span>
+              </button>
+              {onOpenEvidence && (
+                <button
+                  type="button"
+                  className="cmd-menu-item"
+                  role="menuitem"
+                  onClick={() => { setModulesOpen(false); onOpenEvidence(); }}
+                >
+                  <Icon name="camera" size={14} />
+                  <span>{tr('Field evidence')}</span>
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -440,7 +473,7 @@ export default function CommandBar({
               title={tr("There are no projects yet. Create one to open the workspaces.")}
             >
               <Icon name="plus" size={11} />
-              <span className="cmd-project-empty-label">{tr('No projects yet — create one')}</span>
+              <span className="cmd-project-empty-label">{tr('New project')}</span>
             </button>
           ) : (
             <select
@@ -662,6 +695,29 @@ export default function CommandBar({
               <span>{action.label}</span>
             </button>
           ))}
+          {/* The two workspace-wide tools sit in the ribbon instead of floating over the page.
+              A survey screen shows the evidence button; every screen shows Site AI. */}
+          {onOpenEvidence && (
+            <button
+              type="button"
+              className="cmd-ribbon-btn cmd-ribbon-btn--evidence"
+              onClick={() => onOpenEvidence()}
+              title={tr('Field evidence')}
+            >
+              <Icon name="camera" size={14} />
+              <span>{tr('Field evidence')}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="cmd-ribbon-btn cmd-ribbon-btn--ai"
+            onClick={() => onOpenAI?.()}
+            title={tr('Site AI')}
+            aria-label={tr('Site AI')}
+          >
+            <Icon name="sparkles" size={14} />
+            <span>{tr('Site AI')}</span>
+          </button>
         </div>
       </div>
     </header>

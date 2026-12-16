@@ -19,6 +19,8 @@
 const { calculateEarthworksVolumes } = require('./earthworks');
 const market = require('./market-prices');
 const { NEFAS_SILK_SCHEDULE } = require('./demo-schedule');
+// The twin's own level naming and elevations, so the demo's floors are the floors it draws.
+const { planStoreyRows } = require('./twin-progress');
 
 const DEMO_PROJECT = Object.freeze({
   name: 'NEFAS SILK MIXED-USE G+6',
@@ -97,6 +99,20 @@ const ALIGNMENT = Object.freeze([
   { name: 'NSL-BM-02', modelEast: 60, modelNorth: 0, modelUp: 0 },
   { name: 'NSL-BM-03', modelEast: 0, modelNorth: 40, modelUp: 0 }
 ]);
+
+// The building the twin draws. Its frame is the alignment network's: origin at NSL-BM-01, +east
+// along BM-01 → BM-02, +north along BM-01 → BM-03, metres throughout. The footprint below is this
+// same outline carried into longitude and latitude by those three points, so the model and the
+// surveyed pad cannot drift apart.
+const BUILDING = Object.freeze({
+  widthM: 60,
+  depthM: 40,
+  totalStoreys: 7, // G + 6, as the project name says
+  typicalStoreyHeightM: 3.2,
+  wallThicknessM: 0.4,
+  fileName: 'nefas-silk-building.gltf',
+  fileType: 'model/gltf+json'
+});
 
 const TAKEOFF = Object.freeze([
   { component: 'Substructure — OPC 42.5R cement', materialType: 'Dangote OPC 42.5R Cement', quantity: 4500, unit: 'Quintal', rate: 1750 },
@@ -228,6 +244,9 @@ const CHILD_TABLES = Object.freeze([
 ]);
 
 const round2 = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+// Coordinates at a tenth of a millimetre: more precision than a survey observation, and it keeps
+// the footprint ring tidy to read.
+const round7 = value => Math.round(Number(value) * 1e7) / 1e7;
 
 async function wipeChildRecords(client, projectId) {
   for (const table of CHILD_TABLES) {
@@ -240,6 +259,196 @@ async function wipeChildRecords(client, projectId) {
 }
 
 /**
+ * The pad, in EPSG:4326, exactly as the survey sets the building out.
+ *
+ * Model metres are carried into latitude and longitude by the three verified benchmarks, so this
+ * is the rectangle the control network fixes — not a second, hand-typed footprint that can fall
+ * out of step with the coordinates next to it.
+ */
+function surveyedFootprint() {
+  const pairFor = (name) => ALIGNMENT.find((entry) => entry.name === name);
+  const pointFor = (name) => CONTROL_POINTS.find((entry) => entry.name === name);
+
+  const origin = pointFor('NSL-BM-01');
+  const eastPoint = pointFor('NSL-BM-02');
+  const northPoint = pointFor('NSL-BM-03');
+  const eastPair = pairFor('NSL-BM-02');
+  const northPair = pairFor('NSL-BM-03');
+
+  if (!origin || !eastPoint || !northPoint || !eastPair || !northPair) {
+    throw new Error('The alignment network no longer names NSL-BM-01/02/03, so the footprint has no frame.');
+  }
+
+  // One metre east and one metre north, in degrees, from the benchmarks themselves.
+  const perMetreEast = [
+    (eastPoint.longitude - origin.longitude) / eastPair.modelEast,
+    (eastPoint.latitude - origin.latitude) / eastPair.modelEast
+  ];
+  const perMetreNorth = [
+    (northPoint.longitude - origin.longitude) / northPair.modelNorth,
+    (northPoint.latitude - origin.latitude) / northPair.modelNorth
+  ];
+
+  const at = (eastM, northM) => [
+    round7(origin.longitude + eastM * perMetreEast[0] + northM * perMetreNorth[0]),
+    round7(origin.latitude + eastM * perMetreEast[1] + northM * perMetreNorth[1])
+  ];
+
+  const ring = [
+    [0, 0],
+    [BUILDING.widthM, 0],
+    [BUILDING.widthM, BUILDING.depthM],
+    [0, BUILDING.depthM],
+    [0, 0]
+  ].map(([eastM, northM]) => at(eastM, northM));
+
+  return { type: 'Polygon', coordinates: [ring] };
+}
+
+/** One box as glTF triangles: [x, y, z] corners wound per face, each face carrying its normal. */
+function boxTriangles(east0, east1, north0, north1, bottom, top) {
+  // glTF is Y-up and the model's own axes run east and north, so z is -north.
+  const corner = (east, north, height) => [east, height, -north];
+  const e0n0b = corner(east0, north0, bottom);
+  const e1n0b = corner(east1, north0, bottom);
+  const e1n1b = corner(east1, north1, bottom);
+  const e0n1b = corner(east0, north1, bottom);
+  const e0n0t = corner(east0, north0, top);
+  const e1n0t = corner(east1, north0, top);
+  const e1n1t = corner(east1, north1, top);
+  const e0n1t = corner(east0, north1, top);
+
+  const faces = [
+    [[e0n0b, e1n0b, e1n0t, e0n0t], [0, 0, -1]],
+    [[e1n1b, e0n1b, e0n1t, e1n1t], [0, 0, 1]],
+    [[e0n1b, e0n0b, e0n0t, e0n1t], [-1, 0, 0]],
+    [[e1n0b, e1n1b, e1n1t, e1n0t], [1, 0, 0]],
+    [[e0n0t, e1n0t, e1n1t, e0n1t], [0, 1, 0]],
+    [[e0n1b, e1n1b, e1n0b, e0n0b], [0, -1, 0]]
+  ];
+
+  const triangles = [];
+  for (const [quad, normal] of faces) {
+    triangles.push([quad[0], quad[1], quad[2], normal], [quad[0], quad[2], quad[3], normal]);
+  }
+  return triangles;
+}
+
+/**
+ * The demo building as a glTF the twin, the 3D viewer and the map layer can all draw.
+ *
+ * Four walls, a ground slab and a roof: enough to read as the building the programme describes,
+ * small enough to keep a rehearsal fast, and generated from BUILDING so the height is the storey
+ * count times the storey height instead of a number typed a second time.
+ */
+function demoBuildingGltf() {
+  const thickness = BUILDING.wallThicknessM;
+  const slab = Math.min(thickness, 0.5);
+  const width = BUILDING.widthM;
+  const depth = BUILDING.depthM;
+  const storeyHeight = BUILDING.typicalStoreyHeightM;
+
+  // One mesh per storey, not one mesh for the tower: the twin colours what it is given per
+  // level, so a single block could only ever be tinted as the ground floor.
+  const levels = planStoreyRows({ totalStoreys: BUILDING.totalStoreys, heightM: storeyHeight });
+  const parts = levels.map((level) => {
+    const base = level.elevationM;
+    const top = round7(base + storeyHeight);
+    const triangles = [
+      ...boxTriangles(0, width, 0, thickness, base, top), // south wall
+      ...boxTriangles(0, width, depth - thickness, depth, base, top), // north wall
+      ...boxTriangles(0, thickness, thickness, depth - thickness, base, top), // west wall
+      ...boxTriangles(width - thickness, width, thickness, depth - thickness, base, top), // east wall
+      ...boxTriangles(0, width, 0, depth, base, round7(base + slab)) // this floor's slab
+    ];
+    if (level.index === levels.length - 1) {
+      triangles.push(...boxTriangles(0, width, 0, depth, round7(top - slab), top)); // roof
+    }
+    const positions = [];
+    const normals = [];
+    for (const [a, b, c, normal] of triangles) {
+      positions.push(...a, ...b, ...c);
+      for (let vertex = 0; vertex < 3; vertex += 1) normals.push(...normal);
+    }
+    return { name: level.name, positions, normals };
+  });
+
+  const binaryParts = [];
+  const bufferViews = [];
+  const accessors = [];
+  const meshes = [];
+  let offset = 0;
+
+  for (const part of parts) {
+    const positionBytes = Buffer.from(new Float32Array(part.positions).buffer);
+    const normalBytes = Buffer.from(new Float32Array(part.normals).buffer);
+    binaryParts.push(positionBytes, normalBytes);
+
+    const xs = part.positions.filter((_, index) => index % 3 === 0);
+    const ys = part.positions.filter((_, index) => index % 3 === 1);
+    const zs = part.positions.filter((_, index) => index % 3 === 2);
+
+    bufferViews.push({ buffer: 0, byteOffset: offset, byteLength: positionBytes.length, target: 34962 });
+    offset += positionBytes.length;
+    bufferViews.push({ buffer: 0, byteOffset: offset, byteLength: normalBytes.length, target: 34962 });
+    offset += normalBytes.length;
+
+    accessors.push({
+      bufferView: bufferViews.length - 2,
+      componentType: 5126,
+      count: part.positions.length / 3,
+      type: 'VEC3',
+      min: [Math.min(...xs), Math.min(...ys), Math.min(...zs)],
+      max: [Math.max(...xs), Math.max(...ys), Math.max(...zs)]
+    });
+    accessors.push({
+      bufferView: bufferViews.length - 1,
+      componentType: 5126,
+      count: part.normals.length / 3,
+      type: 'VEC3'
+    });
+
+    meshes.push({
+      name: part.name,
+      primitives: [{
+        attributes: { POSITION: accessors.length - 2, NORMAL: accessors.length - 1 },
+        material: 0
+      }]
+    });
+  }
+
+  const binary = Buffer.concat(binaryParts);
+  // One node per level under one building node: the scene reads as G, G+1 … like the twin does.
+  const levelNodes = parts.map((part, index) => ({ mesh: index, name: part.name }));
+  const buildingNode = { name: DEMO_PROJECT.name, children: levelNodes.map((_, index) => index) };
+
+  const gltf = {
+    asset: { version: '2.0', generator: 'SiteTrackerPro demo project' },
+    scene: 0,
+    scenes: [{ nodes: [levelNodes.length] }],
+    nodes: [...levelNodes, buildingNode],
+    meshes,
+    materials: [{
+      name: 'Concrete',
+      doubleSided: true,
+      pbrMetallicRoughness: {
+        baseColorFactor: [0.82, 0.78, 0.7, 1],
+        metallicFactor: 0,
+        roughnessFactor: 0.8
+      }
+    }],
+    buffers: [{
+      byteLength: binary.length,
+      uri: 'data:application/octet-stream;base64,' + binary.toString('base64')
+    }],
+    bufferViews,
+    accessors
+  };
+
+  return Buffer.from(JSON.stringify(gltf), 'utf8');
+}
+
+/**
  * Writes the whole reference project inside one transaction.
  *
  * @param {object} options
@@ -248,13 +457,15 @@ async function wipeChildRecords(client, projectId) {
  * @param {object} [options.actor]      snapshot fields for the audit trail
  * @param {object} [options.audit]      the audit module (backend/audit.js); optional
  */
-async function seedNefasSilkDemo({ pool, userId, actor = {}, audit = null }) {
+async function seedNefasSilkDemo({ pool, userId, actor = {}, audit = null, storage = null }) {
   if (!Number.isInteger(Number(userId)) || Number(userId) <= 0) {
     throw new TypeError('A valid user id is required to own the demo project.');
   }
 
   const ownerId = Number(userId);
   const client = await pool.connect();
+  // The pad the survey sets out, used for the project row and the twin both.
+  const footprint = surveyedFootprint();
 
   try {
     await client.query('BEGIN');
@@ -271,17 +482,41 @@ async function seedNefasSilkDemo({ pool, userId, actor = {}, audit = null }) {
       await wipeChildRecords(client, projectId);
       project = (await client.query(
         `UPDATE projects
-            SET description = $1, budget = $2, location = $3, timeline = $4, updated_at = CURRENT_TIMESTAMP
-          WHERE id = $5 AND user_id = $6
+            SET description = $1, budget = $2, location = $3, timeline = $4,
+                footprint_geojson = $5, total_storeys = $6, typical_storey_height_m = $7,
+                updated_at = CURRENT_TIMESTAMP
+          WHERE id = $8 AND user_id = $9
           RETURNING *`,
-        [DEMO_PROJECT.description, DEMO_PROJECT.budget, DEMO_PROJECT.location, DEMO_PROJECT.timeline, projectId, ownerId]
+        [
+          DEMO_PROJECT.description,
+          DEMO_PROJECT.budget,
+          DEMO_PROJECT.location,
+          DEMO_PROJECT.timeline,
+          footprint,
+          BUILDING.totalStoreys,
+          BUILDING.typicalStoreyHeightM,
+          projectId,
+          ownerId
+        ]
       )).rows[0];
     } else {
       project = (await client.query(
-        `INSERT INTO projects (user_id, name, description, budget, location, timeline)
-         VALUES ($1, $2, $3, $4, $5, $6)
+        `INSERT INTO projects
+           (user_id, name, description, budget, location, timeline,
+            footprint_geojson, total_storeys, typical_storey_height_m)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          RETURNING *`,
-        [ownerId, DEMO_PROJECT.name, DEMO_PROJECT.description, DEMO_PROJECT.budget, DEMO_PROJECT.location, DEMO_PROJECT.timeline]
+        [
+          ownerId,
+          DEMO_PROJECT.name,
+          DEMO_PROJECT.description,
+          DEMO_PROJECT.budget,
+          DEMO_PROJECT.location,
+          DEMO_PROJECT.timeline,
+          footprint,
+          BUILDING.totalStoreys,
+          BUILDING.typicalStoreyHeightM
+        ]
       )).rows[0];
     }
 
@@ -446,6 +681,52 @@ async function seedNefasSilkDemo({ pool, userId, actor = {}, audit = null }) {
         actor.name || actor.email || null
       ]
     )).rows[0];
+
+    // ---- Stage 3 (continued): the levels and the model the twin draws -----
+    // One level per storey the programme lists, named and levelled by the same helper the twin
+    // uses, so the stage never has to invent storeys. Status follows the recorded progress:
+    // substructure 18% means the ground floor is the one in hand, not a finished building.
+    const storeyPlan = planStoreyRows({
+      totalStoreys: BUILDING.totalStoreys,
+      heightM: BUILDING.typicalStoreyHeightM
+    });
+    const storeys = [];
+    for (const plan of storeyPlan) {
+      const inProgress = plan.index === 0;
+      const saved = await client.query(
+        `INSERT INTO project_storeys
+           (project_id, storey_index, storey_name, elevation_m, completion_pct, status)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (project_id, storey_index) DO UPDATE
+            SET storey_name = EXCLUDED.storey_name, elevation_m = EXCLUDED.elevation_m,
+                completion_pct = EXCLUDED.completion_pct, status = EXCLUDED.status,
+                updated_at = CURRENT_TIMESTAMP
+         RETURNING *`,
+        [
+          project.id,
+          plan.index,
+          plan.name,
+          plan.elevationM,
+          inProgress ? PHYSICAL_PROGRESS : 0,
+          inProgress ? 'in_progress' : 'not_started'
+        ]
+      );
+      storeys.push(saved.rows[0]);
+    }
+
+    // The linked building. The key is fixed rather than random so a rehearsal overwrites the
+    // same object instead of leaving a model behind on every run.
+    let buildingModel = null;
+    if (storage && typeof storage.writeBuffer === 'function') {
+      const modelKey = `projects/${project.id}/models/demo-${BUILDING.fileName}`;
+      await storage.writeBuffer(demoBuildingGltf(), modelKey, { contentType: BUILDING.fileType });
+      buildingModel = (await client.query(
+        `INSERT INTO bim_models (project_id, file_name, file_path, file_type)
+         VALUES ($1, $2, $3, $4)
+         RETURNING *`,
+        [project.id, BUILDING.fileName, modelKey, BUILDING.fileType]
+      )).rows[0];
+    }
 
     // ---- Stage 4: take-off, rates, budget, progress -----------------------
     for (const item of TAKEOFF) {
@@ -662,6 +943,9 @@ async function seedNefasSilkDemo({ pool, userId, actor = {}, audit = null }) {
       workspace,
       dataset,
       georeferencing,
+      footprint,
+      storeys: storeys.length,
+      model: buildingModel,
       alignmentPairs: ALIGNMENT.length,
       bom,
       budgetForecast: forecast,
@@ -818,9 +1102,12 @@ async function tourStatus({ db, projectId }) {
 
 module.exports = {
   DEMO_PROJECT,
+  BUILDING,
   CONTROL_POINTS,
   SITE_POLYGON,
   KOBO_QUOTES,
+  surveyedFootprint,
+  demoBuildingGltf,
   seedNefasSilkDemo,
   tourStatus
 };

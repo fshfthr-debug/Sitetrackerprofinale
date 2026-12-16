@@ -1,6 +1,6 @@
 // Quantity survey: material totals, the rate build-up and the saved bill of materials.
 
-export default [
+const entries = [
   ['Totals are built from the imported take-off, grouped by material and unit. Set a rate once, then generate the bill of materials used for procurement and payment.', 'ድምሮቹ ከገባው ተከፋፍሎ መውሰድ የተገነቡ ሲሆን በቁሳቁስና በአሃድ የተመደቡ ናቸው። ዋጋውን አንድ ጊዜ ያስገቡ፣ ከዚያ ለግዢና ለክፍያ የሚያገለግለውን የቁሳቁስ ዝርዝር ያውጡ።', "Ida'anni galmee baay'inaa galame irraa ijaaraman, meeshaa fi unkaan walitti qabaman. Gatii yeroo tokko galchi, sana booda galmee meeshaalee bittaa fi kaffaltiif oolu baasi."],
   ['Rated total', 'በዋጋ የተገመተ ድምር', "Ida'ama gatii qabu"],
   ['{priced} of {lines} lines priced', 'ከ{lines} መስመሮች {priced} በዋጋ ተገምተዋል', 'Sararoota {lines} keessaa {priced} gatii qabu'],
@@ -26,3 +26,5 @@ export default [
   ['BOM generated and saved.', 'BOM ተዘጋጅቶ ተቀምጧል።', "BOM ijaaramee olkaa'ame."],
   ['Rates saved — {priced} of {lines} lines now priced.', 'ዋጋዎች ተቀምጠዋል — ከ{lines} መስመሮች {priced} አሁን በዋጋ ተገምተዋል።', "Gatiin olkaa'ame — sararoota {lines} keessaa {priced} amma gatii qabu."],
 ];
+
+export default entries;

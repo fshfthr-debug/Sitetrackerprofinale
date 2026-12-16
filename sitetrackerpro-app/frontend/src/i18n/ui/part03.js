@@ -1,4 +1,4 @@
-export default [
+const entries = [
   ['Contextual actions', 'አግባብ ያላቸው ተግባራት', 'Gochaawwan haalaan'],
   ['Contours 10 m', 'ኮንቱር 10 ሜ', 'Kontuurii 10 m'],
   ['Control', 'ቁጥጥር', 'To\'annoo'],
@@ -88,3 +88,5 @@ export default [
   ['Earthworks balance', 'የመሬት ሥራ ሚዛን', 'Madaallii hojii lafaa'],
   ['Earthworks calculated', 'የመሬት ሥራ ተሰልቷል', 'Hojii lafaa herregame'],
 ]
+
+export default entries;

@@ -1,6 +1,6 @@
 // Panel headings across every screen: the h1 page titles, the panel h3s and the
 // viewer h4s. Keyed by the English text, like every other part.
-export default [
+const entries = [
   ['Save your recovery codes', 'የመልሶ ማግኛ ኮዶችዎን ያስቀምጡ', "Koodiiwwan deebisuu kee olkaa'i"],
   ['Set up two-factor', 'ሁለት-ደረጃ ማረጋገጫ ያዘጋጁ', 'Mirkaneessa sadarkaa lamaa qindeessi'],
   ['Reset your password', 'የይለፍ ቃልዎን ያስተካክሉ', 'Jecha darbii kee haaromsi'],
@@ -69,3 +69,5 @@ export default [
   ['Nothing matched', 'ምንም አልተገኘም', 'Homtuu hin argamne'],
   ['Loading the BIM viewer', 'የBIM መመልከቻ በመጫን ላይ', "Ilaaltuun BIM fe'amaa jira"]
 ];
+
+export default entries;

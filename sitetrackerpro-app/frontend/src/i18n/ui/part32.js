@@ -3,7 +3,7 @@
 // Rows are [English, Amharic, Afaan Oromoo]. Anything left out falls back to English, so a
 // missing line never shows a blank label. Construction words are the ones used on an Ethiopian
 // site rather than a literal dictionary translation.
-export default [
+const entries = [
   ['Schedule & WBS', 'የሥራ መርሐ ግብር እና WBS', 'Sagantaa hojii fi WBS'],
   ['Delivery · programme', 'አፈጻጸም · መርሐ ግብር', 'Raawwii · sagantaa'],
   ['Programme schedule', 'የሥራ መርሐ ግብር', 'Sagantaa hojii'],
@@ -42,3 +42,5 @@ export default [
   ['No project is active. Choose one from the project list in the top bar.', 'ንቁ የሆነ ፕሮጀክት የለም። ከላይኛው አሞሌ ካለው ዝርዝር አንዱን ይምረጡ።', 'Pirojektii hojiirra jiru hin jiru. Tarree bantii olii irraa tokko filadhu.'],
   ['Export the plan in Microsoft Project as XML, then import it here.', 'እቅዱን በMicrosoft Project እንደ XML ያውጡ፣ ከዚያ እዚህ ያስገቡ።', 'Karoora Microsoft Project keessatti XML godhii baasi, sana booda asitti galchi.']
 ];
+
+export default entries;

@@ -849,6 +849,9 @@ code, kbd, samp {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
+  /* When the overview is scrolled or jumped to, the first row of KPI cards stops below the
+     fixed command bar instead of under it. */
+  scroll-margin-top: calc(var(--cmdhead-h, 88px) + 24px);
 }
 
 .kpi {

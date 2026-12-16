@@ -1,5 +1,5 @@
 // Overview and Projects screens.
-export default [
+const entries = [
   ['One operating picture across field evidence, spatial records and commercial control.', 'የመስክ ማስረጃ፣ የቦታ መዝገቦችና የንግድ ቁጥጥር በአንድ የሥራ ምስል።', 'Ragaa dirree, galmee bakkaa fi to\'annoo daldalaa suuraa hojii tokkotti.'],
   ['Open map', 'ካርታ ክፈት', 'Kaartaa bani'],
   ['New project', 'አዲስ ፕሮጀክት', 'Pirojektii haaraa'],
@@ -88,3 +88,5 @@ export default [
   ['Not set', 'አልተዘጋጀም', 'Hin qindaa\'in'],
   ['Open project record', 'የፕሮጀክቱን መዝገብ ክፈት', 'Galmee pirojektii bani'],
 ];
+
+export default entries;

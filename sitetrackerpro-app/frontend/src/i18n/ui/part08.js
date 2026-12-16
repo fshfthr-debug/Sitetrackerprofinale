@@ -1,6 +1,6 @@
 // The Feature Guide pop-up: its own chrome, then the title, kicker and summary of
 // every guide. The steps and tips are in part09 and part10.
-export default [
+const entries = [
   ['Feature guide', 'የባህሪ መመሪያ', 'Qajeelfama amalaa'],
   ['of', 'ከ', 'keessaa'],
   ['Why this screen', 'ለምን ይህ ገጽ', 'Fuulli kun maaliif'],
@@ -76,3 +76,5 @@ export default [
 
   ['Account security', 'የመለያ ደህንነት', 'Nageenya herregaa']
 ];
+
+export default entries;

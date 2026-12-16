@@ -1,5 +1,5 @@
 // English source text, Amharic, Afaan Oromo.
-export default [
+const entries = [
   ['3D viewer mode', 'የ3ዲ መመልከቻ ሁነታ', 'Haala ilaaltuu 3D'],
   ['A model belongs to one project and inherits its location context.', 'ሞዴል የአንድ ፕሮጀክት ነው፤ የቦታ ዐውዱንም ከዚያ ይወርሳል።', 'Moodeelli pirojektii tokkoo ti; haala bakka isaa isa irraa fudhata.'],
   ['A payment risk flag on this project sends you to Risk & fraud with the evidence trail.', 'የክፍያ ስጋት ምልክት በዚህ ፕሮጀክት ላይ ከርከስ ጋር ወደ ስጋት እና ማጭበርበር ይወስድዎታል።', 'Mallattoon balaa kaffaltii pirojektii kana irratti ragaa waliin gara Balaa fi gowwoomsaa si geessa.'],
@@ -71,3 +71,5 @@ export default [
   ['Attach the site', 'ቦታውን አያዝ', 'Saayitii hidhi'],
   ['Attribute table', 'የባህሪ ሰንጠረዥ', 'Gabatee amalaa'],
 ]
+
+export default entries;

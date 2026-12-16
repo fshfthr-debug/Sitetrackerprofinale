@@ -14,6 +14,7 @@ import { DEFAULT_CENTER, SITE_ATTRIBUTION, addPlaceLabels, basemapStyle } from '
 import { DEFAULT_BASEMAP, maptilerStyleUrl } from './basemaps';
 import { loadMapConfig } from './mapConfig';
 import { ToolDock, ContextToolbar } from './ToolDock';
+import DockableToolbar from './DockableToolbar';
 import StatusBar from './StatusBar';
 import CutFillPanel from './CutFillPanel';
 import ClashPanel from './ClashPanel';
@@ -30,9 +31,23 @@ import {
   coverageByRegion, regionLabel, searchEthiopia
 } from './ethiopia';
 import { tr } from '../i18n/ui';
+import { DWG_NOTICE, isDwgFile } from '../bim/cadStructure';
 import BaselineTerrainButton from '../terrain/BaselineTerrainButton';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
+
+// Docked drawers drag between these widths and remember the last size per browser.
+const PANEL_MIN_W = 240;
+const PANEL_MAX_W = 520;
+const clampPanelWidth = (value) => Math.min(PANEL_MAX_W, Math.max(PANEL_MIN_W, Math.round(Number(value) || 0)));
+const storedPanelWidth = (key, fallback) => {
+  try {
+    const saved = Number(localStorage.getItem(key));
+    return Number.isFinite(saved) && saved >= PANEL_MIN_W ? clampPanelWidth(saved) : fallback;
+  } catch (err) {
+    return fallback;
+  }
+};
 
 // ---------------------------------------------------------------------------
 // Ethiopia national layer. The ADM1 geometry is bundled with the app (64 KB,
@@ -258,6 +273,13 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
   // pop out on demand from their handles instead of covering the canvas all the time.
   const [leftOpen, setLeftOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
+  // Widths of the two docked drawers. The studio publishes them as CSS variables, so the
+  // tool dock, the search row, the contextual bar and MapLibre's own controls all move
+  // with the drawers as they open, close or are dragged.
+  const [railWidth, setRailWidth] = useState(() => storedPanelWidth('gis.railWidth', 280));
+  const [inspectorWidth, setInspectorWidth] = useState(() => storedPanelWidth('gis.inspectorWidth', 300));
+  const [hudMenuOpen, setHudMenuOpen] = useState(false);
+  const [resizingPanel, setResizingPanel] = useState('');
   const [measureMode, setMeasureMode] = useState('distance');
   const [drawMode, setDrawMode] = useState('polygon');
   const [units, setUnits] = useState('metric');
@@ -298,6 +320,9 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
 
   const mapContainer = useRef(null);
   const mapRef = useRef(null);
+  // The canvas the dockable toolbars are clamped to: everything between the header and the
+  // telemetry bar, and between the two drawers.
+  const stageRef = useRef(null);
   const regionMarkersRef = useRef([]);
   const ethiopiaPanelRef = useRef(null);
   const placePopupRef = useRef(null);
@@ -339,7 +364,8 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
     if (typeof window !== 'undefined') window.__gisMap = map;
 
     map.on('error', event => console.warn('Map error:', event && event.error ? event.error.message : event));
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+    // Zoom and bearing live in the dockable navigation toolbar, so MapLibre's own control
+    // is not added: two sets of zoom buttons would sit on top of each other.
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
     map.addControl(new maplibregl.AttributionControl({ customAttribution: SITE_ATTRIBUTION }), 'bottom-right');
 
@@ -2001,7 +2027,12 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
     const east = Math.max(...boxes.map(box => box[2]));
     const north = Math.max(...boxes.map(box => box[3]));
     map.fitBounds([[west, south], [east, north]], {
-      padding: { top: 90, left: leftOpen ? 340 : 90, right: inspectorOpen ? 380 : 90, bottom: 70 },
+      padding: {
+        top: 90,
+        left: leftOpen ? railWidth + 90 : 90,
+        right: inspectorOpen ? inspectorWidth + 100 : 90,
+        bottom: 70
+      },
       duration: 900
     });
   };
@@ -2101,9 +2132,63 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
     if (state.basemap) setBasemapId(state.basemap);
   }), []);
 
+  // Drag the inner edge of a drawer. Pointer events keep it working for mouse, pen and touch.
+  const startPanelResize = (side, event) => {
+    if (event.button != null && event.button !== 0) return;
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = side === 'left' ? railWidth : inspectorWidth;
+    const setWidth = side === 'left' ? setRailWidth : setInspectorWidth;
+    setResizingPanel(side);
+    document.body.classList.add('gis-resizing');
+    const onMove = (moveEvent) => {
+      const delta = moveEvent.clientX - startX;
+      setWidth(clampPanelWidth(side === 'left' ? startWidth + delta : startWidth - delta));
+    };
+    const onUp = () => {
+      setResizingPanel('');
+      document.body.classList.remove('gis-resizing');
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
+  // The same handle answers the arrow keys, so a keyboard can size the drawers too.
+  const nudgePanelWidth = (side, event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const step = event.shiftKey ? 48 : 16;
+    const delta = event.key === 'ArrowRight' ? step : -step;
+    if (side === 'left') setRailWidth(width => clampPanelWidth(width + delta));
+    else setInspectorWidth(width => clampPanelWidth(width - delta));
+  };
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('gis.railWidth', String(railWidth));
+      localStorage.setItem('gis.inspectorWidth', String(inspectorWidth));
+    } catch (err) {
+      // Private mode: the drawer size is simply not remembered.
+    }
+    // The assistant and the evidence buttons live outside the studio, so the drawer widths
+    // are published on the document as well; they step clear of an open inspector.
+    const root = document.documentElement;
+    root.style.setProperty('--gis-rail-w', `${railWidth}px`);
+    root.style.setProperty('--gis-inspector-w', `${inspectorWidth}px`);
+  }, [railWidth, inspectorWidth]);
+
   return (
-    <div className="gis-studio" data-tool={activeTool} data-theme={theme}>
-      <div className="gis-stage">
+    <div
+      className="gis-studio"
+      data-tool={activeTool}
+      data-theme={theme}
+      style={{ '--rail-w': `${railWidth}px`, '--inspector-w': `${inspectorWidth}px` }}
+    >
+      <div className="gis-stage" ref={stageRef}>
         {(error || notice || busy || (basemapError && basemapId === 'local')) && (
           <div className="gis-toasts">
             {error && (
@@ -2675,6 +2760,15 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                     onChange={event => setImportFile(event.target.files && event.target.files[0] ? event.target.files[0] : null)}
                     style={{ fontSize: '12px', marginBottom: '6px', maxWidth: '100%' }}
                   />
+                  {isDwgFile(importFile) && (
+                    <p
+                      id="gis-dwg-note"
+                      role="status"
+                      style={{ fontSize: '11px', margin: '0 0 8px', padding: '6px 8px', borderRadius: '5px', color: 'var(--warning-ink, #7a4b00)', background: 'var(--warning-soft, #fdf3d8)', border: '1px solid #eadfb8' }}
+                    >
+                      {tr(DWG_NOTICE)}
+                    </p>
+                  )}
                   <input
                     id="gis-import-name"
                     value={importName}
@@ -2994,9 +3088,16 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                 )}
               </div>
               <div className="map-badge secondary"><Icon name="layers" size={11} /> <strong>{layers.length}</strong> {tr('layers')}</div>
-              <div className="map-badge"><Icon name="compass" size={11} /> <strong>{workingCrs}</strong></div>
+              <div className="map-badge crs"><Icon name="compass" size={11} /> <strong>{workingCrs}</strong></div>
             </div>
 
+            <DockableToolbar
+              id="actions"
+              label={tr('Map view controls')}
+              icon="maximize"
+              defaultDock="bottom"
+              boundsRef={stageRef}
+            >
             <div className="map-hud" role="toolbar" aria-label={tr('Map view controls')}>
               <button type="button" className="map-hud-btn" onClick={fitProject} title={tr("Fit project extent (F)")}>
                 <Icon name="maximize" size={13} /><span>{tr("Fit")}</span>
@@ -3004,13 +3105,76 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               <button type="button" className="map-hud-btn" onClick={saveView} disabled={savingView} title={tr("Save the current map view")}>
                 <Icon name="check" size={13} /><span>{savingView ? tr('Saving…') : tr('Save view')}</span>
               </button>
-              <button type="button" className="map-hud-btn" onClick={openPrintLayout} title={tr("Print layout (P)")}>
+              <button type="button" className="map-hud-btn map-hud-secondary" onClick={openPrintLayout} title={tr("Print layout (P)")}>
                 <Icon name="file" size={13} /><span>{tr('Print')}</span>
               </button>
               <button type="button" className={`map-hud-btn${ethiopiaOpen ? ' active' : ''}`} onClick={() => setEthiopiaOpen(value => !value)} title={tr("Ethiopia coverage")}>
                 <Icon name="globe" size={13} /><span>{tr("Ethiopia")}</span>
               </button>
+              {/* A phone has no room for every view action, so Print and the coordinate system
+                  move into this overflow menu instead of crowding the bar. */}
+              <div className="map-hud-more">
+                <button
+                  type="button"
+                  className={`map-hud-btn map-hud-more-btn${hudMenuOpen ? ' active' : ''}`}
+                  onClick={() => setHudMenuOpen(value => !value)}
+                  aria-haspopup="menu"
+                  aria-expanded={hudMenuOpen}
+                  title={tr('More map actions')}
+                  aria-label={tr('More map actions')}
+                >
+                  <span aria-hidden="true">•••</span>
+                </button>
+                {hudMenuOpen && (
+                  <div className="map-hud-more-menu" role="menu">
+                    <button type="button" role="menuitem" onClick={() => { setHudMenuOpen(false); openPrintLayout(); }}>
+                      <Icon name="file" size={13} /><span>{tr('Print layout')}</span>
+                    </button>
+                    <div className="map-hud-more-note">
+                      <Icon name="compass" size={13} />
+                      <span>{tr('Coordinate system')}</span>
+                      <strong>{workingCrs}</strong>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
+            </DockableToolbar>
+
+            <DockableToolbar
+              id="nav"
+              label={tr('Navigation and zoom')}
+              icon="compass"
+              defaultDock="right"
+              boundsRef={stageRef}
+            >
+              <div className="dt-nav">
+                <button type="button" onClick={() => mapRef.current?.zoomIn()} title={tr('Zoom in')} aria-label={tr('Zoom in')}>
+                  <Icon name="plus" size={15} />
+                </button>
+                <button type="button" onClick={() => mapRef.current?.zoomOut()} title={tr('Zoom out')} aria-label={tr('Zoom out')}>
+                  <Icon name="minus" size={15} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { const map = mapRef.current; if (map) map.easeTo({ bearing: 0, pitch: 0, duration: 400 }); }}
+                  title={tr('Reset bearing and pitch')}
+                  aria-label={tr('Reset bearing and pitch')}
+                >
+                  <Icon name="compass" size={15} />
+                </button>
+              </div>
+            </DockableToolbar>
+
+            <DockableToolbar
+              id="tools"
+              label={tr('Drawing and editing tools')}
+              icon="cursor"
+              defaultDock="left"
+              boundsRef={stageRef}
+            >
+              <ToolDock activeTool={activeTool} onTool={applyTool} />
+            </DockableToolbar>
 
             <div
               ref={mapContainer}
@@ -3129,6 +3293,21 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
           )}
         </div>
 
+        {leftOpen && (
+          <div
+            className={`gis-resizer gis-resizer--left${resizingPanel === 'left' ? ' is-dragging' : ''}`}
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={tr('Resize the layer drawer')}
+            aria-valuemin={PANEL_MIN_W}
+            aria-valuemax={PANEL_MAX_W}
+            aria-valuenow={railWidth}
+            tabIndex={0}
+            onPointerDown={event => startPanelResize('left', event)}
+            onKeyDown={event => nudgePanelWidth('left', event)}
+          />
+        )}
+
         <aside className={`gis-inspector gis-glass${inspectorOpen ? '' : ' collapsed'}`}>
           <button type="button" className="rail-toggle right" onClick={() => setInspectorOpen(value => !value)} aria-label={tr('Toggle inspector')}>
             <Icon name={inspectorOpen ? 'chevronRight' : 'chevronLeft'} size={12} />
@@ -3177,6 +3356,21 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
             onClear={() => setClashResult(null)}
           />
         </aside>
+
+        {inspectorOpen && (
+          <div
+            className={`gis-resizer gis-resizer--right${resizingPanel === 'right' ? ' is-dragging' : ''}`}
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={tr('Resize the inspector drawer')}
+            aria-valuemin={PANEL_MIN_W}
+            aria-valuemax={PANEL_MAX_W}
+            aria-valuenow={inspectorWidth}
+            tabIndex={0}
+            onPointerDown={event => startPanelResize('right', event)}
+            onKeyDown={event => nudgePanelWidth('right', event)}
+          />
+        )}
       </div>
 
       <StatusBar
@@ -3191,7 +3385,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
         basemapNote={basemapNote}
       />
 
-      <ToolDock activeTool={activeTool} onTool={applyTool} />
+
       <ContextToolbar
         activeTool={activeTool}
         options={{ measureMode, drawMode, snap, units }}

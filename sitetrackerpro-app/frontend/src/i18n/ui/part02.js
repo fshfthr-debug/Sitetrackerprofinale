@@ -1,4 +1,4 @@
-export default [
+const entries = [
   ['Authenticator code', 'የማረጋገጫ ኮድ', 'Koodii mirkaneessaa'],
   ['BASE', 'BASE', 'BASE'],
   ['BIM / IFC import', 'BIM / IFC ማስገቢያ', 'Seensa BIM / IFC'],
@@ -90,3 +90,5 @@ export default [
   ['Confirm new password', 'አዲሱን የይለፍ ቃል አረጋግጥ', 'Jecha darbii haaraa mirkaneessi'],
   ['Confirmation matches', 'ማረጋገጫው ተመሳስሏል', 'Mirkaneessiin walsima'],
 ]
+
+export default entries;

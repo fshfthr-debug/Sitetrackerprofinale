@@ -1,5 +1,5 @@
 // Team & access and Account screens.
-export default [
+const entries = [
   ['One role per account. Viewers read every record, analysts add and edit project data, admins also delete records and assign roles. The API refuses anything the role does not allow, whatever the screen offers.', 'የአንድ መለያ አንድ ሚና። ተመልካቾች ሁሉንም መዝገብ ያነባሉ፣ ተንታኞች የፕሮጀክት ውሂብ ይጨምራሉና ያርትዋሉ፣ አስተዳዳሪዎች ደግሞ መዝገቦችን ይሰርዛሉ እና ሚናዎችን ይመድባሉ። ገጹ ምንም ቢያቀርብም ሚናው የማይፈቅደውን ሁሉ API ውድቅ ያደርጋል።', "Herregni tokko gahee tokko. Ilaaltotaan galmee hunda dubbisu, xiinxaltoonni daataa pirojektii dabalu fi gulaalu, bulchoonni galmee haquu fi gahee ramaduu dabalatan. Fuulli maaliiyyuu dhiyeessuu baates, API'n wanti gaheen hin hayyamne hunda dida."],
   ['Add member', 'አባል ጨምር', 'Miseensa dabali'],
   ['No accounts yet.', 'እስካሁን መለያዎች የሉም።', 'Amma herregni hin jiru.'],
@@ -10,6 +10,7 @@ export default [
   ['Admin', 'አስተዳዳሪ', 'Bulchaa'],
   ['Also deletes records and manages team access.', 'መዝገቦችንም ይሰርዛል፣ የቡድን መዳረሻንም ያስተዳድራል።', 'Galmees haqa, hayyama garees bulcha.'],
   ['Role', 'ሚና', 'Gahee'],
+  ['Payment Assurance', 'የክፍያ ማረጋገጫ', 'Mirkaneessa kaffaltii'],
   ['What can I help you with?', 'በምን ልርዳዎት?', "Maal si gargaaruu danda'a?"],
   ['Your own role cannot be changed here.', 'የራስዎን ሚና እዚህ መቀየር አይቻልም።', "Gaheen kee asitti jijjiiramuu hin danda'u."],
   ['Account', 'መለያ', 'Herrega'],
@@ -37,3 +38,5 @@ export default [
   ['How this change applies.', 'ይህ ለውጥ እንዴት እንደሚተገበር።', 'Jijjiiramni kun akkamitti hojiirra oola.'],
   ['You stay signed in here. Other devices already signed in keep their session until it expires (7 days).', 'እዚህ እንደገቡ ይቆያሉ። አስቀድመው የገቡ ሌሎች መሣሪያዎች ክፍለ-ጊዜያቸው እስኪያልቅ (7 ቀናት) ድረስ ይቆያሉ።', 'Asitti seenaa kee itti fufa. Meeshaaleen biroo duraan seenan yeroo isaanii xumuramutti (guyyaa 7) seenaa tursu.']
 ];
+
+export default entries;

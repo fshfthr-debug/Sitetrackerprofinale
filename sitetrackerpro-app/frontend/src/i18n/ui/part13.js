@@ -1,5 +1,5 @@
 // Panel labels and empty states found on the map and model screens.
-export default [
+const entries = [
   ['Map', 'ካርታ', 'Kaartaa'],
   ['OSM explorer', 'OSM አሳሽ', "OSM Sakatta'aa"],
   ['Georeferencing', 'ጂኦ-ማጣቀሻ', 'Georeferensii'],
@@ -19,3 +19,5 @@ export default [
   ["No processed DEM for this project. Upload one in the 3D viewer's terrain card.", 'ለዚህ ፕሮጀክት የተዘጋጀ DEM የለም። በ3ዲ መመልከቻው የመሬት ገጽታ ካርድ ላይ ይስቀሉ።', "Pirojektii kanaaf DEM qophaa'e hin jiru. Kaardii lafaa ilaalaa 3D keessatti olkaa'i."],
   ['No survey control points yet. Import them in the Survey GIS tab.', 'እስካሁን የሱርቬይ መቆጣጠሪያ ነጥቦች የሉም። በሱርቬይ GIS ትር ውስጥ ያስገቡ።', "Amma qabxiiwwan to'annoo suurvee hin jiran. Tabii Suurvee GIS keessatti galchi."]
 ];
+
+export default entries;

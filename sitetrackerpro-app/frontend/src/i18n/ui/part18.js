@@ -1,5 +1,5 @@
 // Top bar, menu bar, contextual ribbon, command palette and AI drawer labels.
-export default [
+const entries = [
   ['File', 'ፋይል', 'Faayilii'],
   ['Layers', 'ንብርብሮች', 'Hangiiwwan'],
   ['Analysis', 'ትንተና', 'Xiinxala'],
@@ -79,3 +79,5 @@ export default [
   ['Grounded in workspace records, with hosted AI for open questions. Progress notes stay out of hosted requests. Verify before acting or certifying work.', 'በሥራ ቦታ መዝገቦች ላይ የተመሠረተ፣ ለክፍት ጥያቄዎች hosted AI። የሂደት ማስታወሻዎች ከhosted ጥያቄዎች ውጪ ይቆያሉ። ከመሥራት ወይም ከማረጋገጥ በፊት ያረጋግጡ።', 'Galmee hojii irratti hundaa\'e, gaaffii banaaf hosted AI. Yaadannoo adeemsaa gaaffii hosted keessaa hafa. Hojii raawwachuu yookaan mirkaneessuu dura mirkaneessi.'],
   ['Site AI', 'Site AI', 'Site AI'],
 ];
+
+export default entries;

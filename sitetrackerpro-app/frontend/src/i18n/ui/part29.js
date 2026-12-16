@@ -2,7 +2,7 @@
 // record stores as codes, the CSV notices, and the password and two-factor messages.
 // Rows are [English, Amharic, Afaan Oromo]. Tigrinya pairs for the same phrases are in ti.js.
 
-export default [
+const entries = [
   ['Workspace / accountability', 'የስራ ቦታ / ተጠያቂነት', 'Iddo hojii / itti gaafatamummaa'],
   ['Every sign-in, upload, deletion and role change, newest first. The record is append-only: nothing in the app can edit or remove an entry, and a deleted account leaves its history behind.', 'እያንዳንዱ መግቢያ፣ ጭነት፣ ስረዛና የሚና ለውጥ፣ አዲሱ መጀመሪያ። መዝገቡ የሚጨመር ብቻ ነው፦ በመተግበሪያው ውስጥ ማንም ግቤትን ማርትዕ ወይም ማስወገድ አይችልም፤ የጠፋ አካውንትም ታሪኩን ትቶ ይሄዳል።', "Seensa, fe'umsa, haquufi jijjiirama gahee hunda, ijji haaraan dura. Galmeen dabaluu qofa: appii keessatti namni tokko galmee gulaaluu ykn balleessuu hin danda'u; herregni haqamees seenaa isaa gadi dhiisee deema."],
   ['Preparing…', 'በማዘጋጀት ላይ…', "Qophaa'aa jira…"],
@@ -69,3 +69,5 @@ export default [
   ['Two-factor is on for this account.', 'የሁለት-ደረጃ ማረጋገጫ ለዚህ አካውንት በርቷል።', 'Karaan lamaan herrega kanaaf banameera.'],
   ['That code was not accepted. Wait for the next one.', 'ያ ኮድ አልተቀበለም። የሚቀጥለውን ይጠብቁ።', 'Koodiin sun hin fudhatamne. Kan itti aanu eegi.']
 ];
+
+export default entries;

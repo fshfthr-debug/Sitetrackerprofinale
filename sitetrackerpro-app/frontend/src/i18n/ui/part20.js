@@ -2,7 +2,7 @@
 // georeferencing fit, the OSM explorer, clash checks, the print layout and the
 // telemetry bar. One row per phrase, English first.
 
-export default [
+const entries = [
   ['Add at least one alignment pair to give the sample footprint an extent.', 'ለናሙናው ዱካ መጠን ለመስጠት ቢያንስ አንድ የግንኙነት ጥንድ ይጨምሩ።', "Fakkii fakkeenyaaf bal'ina kennuuf yoo xiqqaate cimdi tokko dabali."],
   ['Add pair', 'ጥንድ ጨምር', 'Cimdi dabali'],
   ['Anchor', 'መልሕቅ ነጥብ', "Qabxii bu'uuraa"],
@@ -136,3 +136,5 @@ export default [
   ['regions covered', 'ክልሎች ተሸፍነዋል', 'godinoota hammataman'],
   ['Undo', 'ቀልብስ', 'Deebisi'],
 ];
+
+export default entries;

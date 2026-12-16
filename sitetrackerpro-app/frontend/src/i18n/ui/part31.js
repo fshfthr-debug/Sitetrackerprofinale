@@ -2,7 +2,7 @@
 // the BIM viewer toolbar and property panel, and the GIS select placeholders.
 // Rows are [English, Amharic, Afaan Oromo]; Tigrinya pairs are in ti.js.
 
-export default [
+const entries = [
   ['Open projects', 'ፕሮጀክቶችን ክፈት', 'Pirojektiiwwan bani'],
   ['Work email', 'የስራ ኢሜይል', 'Imeelii hojii'],
   ['New password', 'አዲስ የይለፍ ቃል', 'Jecha darbii haaraa'],
@@ -94,3 +94,5 @@ export default [
   ['Photos', 'ፎቶዎች', 'Suuraawwan'],
   ['Documents', 'ሰነዶች', 'Galmeewwan']
 ];
+
+export default entries;

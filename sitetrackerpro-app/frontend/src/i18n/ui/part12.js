@@ -1,5 +1,5 @@
 // Feature Guide tips ("Watch out for").
-export default [
+const entries = [
   ['A project with no budget cannot show cost performance; set the budget before reading the commercial figures.', 'በጀት የሌለው ፕሮጀክት የወጪ አፈጻጸም ማሳየት አይችልም፤ የንግድ ቁጥሮችን ከማንበብዎ በፊት በጀቱን ያስቀምጡ።', "Pirojektiin baajata hin qabne hojii baasii agarsiisuu hin danda'u; lakkoofsota daldalaa dubbisuu dura baajata saagi."],
   ['A project with no site location cannot be placed on the national map. Add the location to anchor it.', 'የቦታ አቀማመጥ የሌለው ፕሮጀክት በብሔራዊ ካርታ ላይ ሊቀመጥ አይችልም። ለማስቀመጥ ቦታውን ይጨምሩ።', "Pirojektiin iddoo saayitii hin qabne kaartaa biyyaalessaa irratti kaa'amuu hin danda'u. Kaa'uuf iddoo dabali."],
   ['Cmd/Ctrl + K opens the command palette from any screen.', 'Cmd/Ctrl + K ከየትኛውም ገጽ የትዕዛዝ ፓሌቱን ይከፍታል።', "Cmd/Ctrl + K fuula kamiyyuu irraa paalettii ajajaa bana."],
@@ -32,3 +32,5 @@ export default [
   ['You stay signed in on this device; other devices keep their session until it expires.', 'በዚህ መሣሪያ ላይ እንደገቡ ይቆያሉ፤ ሌሎች መሣሪያዎች ክፍለ-ጊዜያቸው እስኪያልቅ ይቆያሉ።', "Meeshaa kana irratti seenaa kee itti fufa; meeshaaleen biroo yeroo isaanii xumuramutti seenaa tursu."],
   ['Locked out? Use “Forgot your password?” on the sign-in screen for a one-use reset link.', 'ተዘግተዋል? በመግቢያው ገጽ ላይ “የይለፍ ቃልዎን ረሱ?” የሚለውን ተጠቅመው ለአንድ ጊዜ ብቻ የሚሠራ የማስተካከያ አገናኝ ያግኙ።', "Cufamteettaa? Fuula seenaa irratti “Jecha darbii kee dagattee?” fayyadamiitii geessituu haaromsaa yeroo tokko qofa hojjetu argadhu."]
 ];
+
+export default entries;

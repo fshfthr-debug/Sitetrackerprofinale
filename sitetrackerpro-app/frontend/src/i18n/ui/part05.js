@@ -1,4 +1,4 @@
-export default [
+const entries = [
   ['Terrain (GeoTIFF)', 'የመሬት ገጽታ (GeoTIFF)', 'Bocaa lafaa (GeoTIFF)'],
   ['Upload a .tif / .tiff DEM in EPSG:4326 or EPSG:32637, or clip the Addis Ababa baseline.', 'በEPSG:4326 ወይም በEPSG:32637 የተዘጋጀ .tif / .tiff DEM ይስቀሉ፣ ወይም የአዲስ አበባን መሠረታዊ ገጽታ ይቁረጡ።', 'DEM .tif / .tiff EPSG:4326 yookaan EPSG:32637 keessatti olkaa\'i, yookaan bu\'uura Finfinnee muuri.'],
   ['Upload a .tif / .tiff DEM in EPSG:4326 or EPSG:32637, or clip the Addis Ababa baseline. A ready DEM unlocks cut & fill, slope hazards and the twin surface at once.', 'በEPSG:4326 ወይም በEPSG:32637 የተዘጋጀ .tif / .tiff DEM ይስቀሉ፣ ወይም የአዲስ አበባን መሠረታዊ ገጽታ ይቁረጡ። ዝግጁ DEM ቁፋሮና ሙሌትን፣ የተዳፋት አደጋንና የትዊን ገጽታን በአንድ ጊዜ ይከፍታል።', 'DEM .tif / .tiff EPSG:4326 yookaan EPSG:32637 keessatti olkaa\'i, yookaan bu\'uura Finfinnee muuri. DEM qophaa\'e qotiisuu fi guutuu, balaa daggalaa fi bocaa twinii yeroo tokkotti bana.'],
@@ -25,3 +25,5 @@ export default [
   ['Vertical datum (optional)', 'ቀጥታ ዳተም (አማራጭ)', 'Daatamii vertikaalaa (filannoo)'],
   ['e.g. MSL', 'ለምሳሌ MSL', 'fkn. MSL']
 ];
+
+export default entries;

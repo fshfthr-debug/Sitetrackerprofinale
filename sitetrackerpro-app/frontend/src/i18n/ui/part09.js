@@ -1,5 +1,5 @@
 // Feature Guide steps, first group: overview, projects, project record, create.
-export default [
+const entries = [
   ['Read the four headline figures', 'አራቱን ዋና ቁጥሮች ያንብቡ', 'Lakkoofsota mata-duree afur dubbisi'],
   ['Active projects, portfolio value in ETB, open risk flags and the share of projects that have reported progress.', 'ንቁ ፕሮጀክቶች፣ የፖርትፎሊዮ ዋጋ በብር፣ ክፍት የስጋት ምልክቶችና እድገት ያሳወቁ ፕሮጀክቶች ድርሻ።', "Pirojektiiwwan socho'aa, gatii kuusaa ETB keessatti, mallattoowwan balaa banaa fi qooda pirojektiiwwan adeemsa gabaasan."],
   ['Work the attention list', 'የትኩረት ዝርዝሩን ይሥሩ', 'Tarree xiyyeeffannoo hojjedhu'],
@@ -33,3 +33,5 @@ export default [
   ['Create, then add records', 'ይፍጠሩ፣ ከዚያ መዝገቦችን ይጨምሩ', "Uumi, sana booda galmeewwan dabali"],
   ['After creation the project becomes active; add survey control points, GIS layers, quantities and progress next.', 'ከተፈጠረ በኋላ ፕሮጀክቱ ንቁ ይሆናል፤ ቀጥሎ የሱርቬይ መቆጣጠሪያ ነጥቦችን፣ የGIS ንብርብሮችን፣ ብዛቶችንና እድገትን ይጨምሩ።', "Erga uumamee booda pirojektiin socho'a; itti aansee qabxiiwwan to'annoo suurvee, saffisa GIS, baay'ina fi adeemsa dabali."]
 ];
+
+export default entries;

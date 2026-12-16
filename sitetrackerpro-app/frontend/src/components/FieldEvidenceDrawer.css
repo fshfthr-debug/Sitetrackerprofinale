@@ -260,15 +260,29 @@
   cursor: pointer;
 }
 
+@media (min-width: 1024px) {
+  /* The GIS inspector is docked to the right edge, so this button steps left of it. */
+  body:has(.gis-inspector:not(.collapsed)) .evidence-launcher {
+    right: calc(var(--gis-inspector-w, 300px) + 16px);
+  }
+}
+
 @media (max-width: 640px) {
   /* On a phone the label is hidden, so the icon alone has to be a full 44px target. */
   .evidence-launcher {
     right: 12px;
-    bottom: 76px;
+    /* Above the Site AI button, the view bar and the attribution line. */
+    bottom: 168px;
     justify-content: center;
     min-width: 44px;
     min-height: 44px;
     padding: 10px 12px;
   }
   .evidence-launcher span { display: none; }
+  /* A drawer opens as a bottom sheet on a phone; the floating buttons step above it
+     instead of sitting on the sheet's own controls. */
+  body:has(.gis-rail:not(.collapsed)) .evidence-launcher,
+  body:has(.gis-inspector:not(.collapsed)) .evidence-launcher {
+    display: none;
+  }
 }

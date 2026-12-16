@@ -1,7 +1,7 @@
 // Progress & budget screen: the trend panel, the history table, the entry form,
 // the fraud-alert panel and the budget forecast.
 
-export default [
+const entries = [
   ['Recorded {date}', 'የተመዘገበ {date}', 'Galmeeffame {date}'],
   ['{n} recorded entry, oldest first.', '{n} የተመዘገበ መዝገብ፣ የቆየው መጀመሪያ።', 'Galmeessa {n} galmeeffame, moofaan dura.'],
   ['{n} recorded entries, oldest first.', '{n} የተመዘገቡ መዝገቦች፣ የቆዩት መጀመሪያ።', 'Galmeewwan {n} galmeeffaman, moofaan dura.'],
@@ -32,3 +32,5 @@ export default [
   ['This project has no budget set, so there is nothing to split.', 'ይህ ፕሮጀክት በጀት አልተዘጋጀለትም፣ ስለዚህ የሚከፋፈል ነገር የለም።', "Pirojektii kanaaf baajatni hin qophaa'in, kanaaf qoodamu hin jiru."],
   ['Budget forecast generated.', 'የበጀት ትንበያ ተፈጥሯል።', 'Tilmaamni baajataa uumame.'],
 ];
+
+export default entries;

@@ -555,7 +555,8 @@ export default function AppShell({
   activeProject,
   onSelectProject,
   onLogout,
-  onDemoSeeded
+  onDemoSeeded,
+  onOpenEvidence
 }) {
   const [commandOpen, setCommandOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
@@ -672,6 +673,7 @@ export default function AppShell({
         onLogout={onLogout}
         onOpenCommand={() => setCommandOpen(true)}
         onOpenAI={() => setAiOpen(true)}
+        onOpenEvidence={onOpenEvidence}
         onOpenGuide={() => setGuideTrigger(value => value + 1)}
         onOpenTour={() => setTourOpen(true)}
         tourPercent={tourPercent}
@@ -709,7 +711,9 @@ export default function AppShell({
         </button>
       </nav>
 
-      {!aiOpen && (
+      {/* The floating assistant stays on the map workspace only, where it has room beside the
+          map. On every other screen it is a ribbon button and a menu item, never over text. */}
+      {!aiOpen && currentScreen === 'gis' && (
         <div className="ai-launcher-wrap">
           <div className="ai-launcher-bubble" role="status">{tr('What can I help you with?')}</div>
           <button

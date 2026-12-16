@@ -1,5 +1,5 @@
 // Empty states, helper lines, no-project cards and control tooltips.
-export default [
+const entries = [
   ['No active projects yet', 'እስካሁን ንቁ ፕሮጀክቶች የሉም', "Pirojektiiwwan socho'aan amma hin jiran"],
   ['Your portfolio is empty', 'ፖርትፎሊዮዎ ባዶ ነው', 'Kuusaan kee duwwaa dha'],
   ['No components yet', 'እስካሁን ክፍሎች የሉም', 'Elementoonni amma hin jiran'],
@@ -83,3 +83,5 @@ export default [
   ['Your access level', 'የእርስዎ የመዳረሻ ደረጃ', 'Sadarkaa hayyama kee'],
   ['Profile menu', 'የመገለጫ ምናሌ', 'Menuu profaayilii']
 ];
+
+export default entries;

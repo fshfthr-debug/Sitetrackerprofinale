@@ -18,6 +18,7 @@
 // ============================================================================
 
 import * as THREE from 'three';
+import { loadSiteImagery } from './siteImagery';
 
 const SKY_TOP = '#5f9fca';
 const SKY_MID = '#b4d5e8';
@@ -199,11 +200,73 @@ export function addStageEnvironment(scene, { renderer, tileSize = 60 } = {}) {
   };
   setTileSize(tileSize);
 
+  // Real satellite imagery of the site, laid over the generated land. It is optional: without a
+  // position, or when the tiles cannot be fetched, the generated land is what the model stands
+  // on, exactly as before. The patch fades into that land at its edge, so there is no seam.
+  let imageryLayer = null;
+  let imageryKey = '';
+
+  const clearImagery = () => {
+    if (!imageryLayer) return;
+    scene.remove(imageryLayer.mesh);
+    imageryLayer.mesh.geometry.dispose();
+    if (imageryLayer.mesh.material.map) imageryLayer.mesh.material.map.dispose();
+    imageryLayer.mesh.material.dispose();
+    imageryLayer = null;
+  };
+
+  const showSiteImagery = ({ lat, lng, spanM, basemapId } = {}) => {
+    const latitude = Number(lat);
+    const longitude = Number(lng);
+    const span = Number(spanM);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !Number.isFinite(span) || span <= 0) {
+      return Promise.resolve(null);
+    }
+    // Same site at the same scale: the patch already on the ground is the right one.
+    const key = `${latitude.toFixed(7)}|${longitude.toFixed(7)}|${Math.round(span)}`;
+    if (key === imageryKey && imageryLayer) return Promise.resolve(imageryLayer);
+    imageryKey = key;
+
+    return loadSiteImagery({ lat: latitude, lng: longitude, spanM: span, basemapId })
+      .then((imagery) => {
+        if (!imagery) return null;
+        // A newer site or scale was asked for while these tiles were downloading.
+        if (key !== imageryKey) {
+          imagery.texture.dispose();
+          return null;
+        }
+        clearImagery();
+        const patchGeometry = new THREE.PlaneGeometry(1, 1, 1, 1);
+        const patchMaterial = new THREE.MeshStandardMaterial({
+          map: imagery.texture,
+          transparent: true,
+          roughness: 0.95,
+          metalness: 0,
+          depthWrite: false
+        });
+        const mesh = new THREE.Mesh(patchGeometry, patchMaterial);
+        mesh.name = 'stage-ground-imagery';
+        mesh.rotation.x = -Math.PI / 2;
+        // The mosaic lands on whole tiles, so its middle is offset from the site by a part of a
+        // tile; imagery.offsetM is that offset in metres, north positive.
+        mesh.position.set(imagery.offsetM[0], -0.01, -imagery.offsetM[1]);
+        mesh.scale.set(imagery.extentM, imagery.extentM, 1);
+        mesh.renderOrder = 1;
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+        imageryLayer = { mesh, imagery };
+        return imageryLayer;
+      })
+      .catch(() => null);
+  };
+
   return {
     sky,
     land,
     setTileSize,
+    showSiteImagery,
     dispose() {
+      clearImagery();
       scene.remove(sky);
       scene.remove(land);
       geometry.dispose();

@@ -1,0 +1,256 @@
+/* ---------------------------------------------------------------------------
+   Dockable toolbars
+
+   Three tool groups (drawing tools, navigation, bottom map actions) share one
+   wrapper. Each one drags by its grip, snaps to a canvas edge, rolls up to a
+   single icon, and remembers its place in localStorage. The dark-teal glass
+   matches the rest of the map workspace.
+   --------------------------------------------------------------------------- */
+
+.dockable-toolbar {
+  /* Every colour the toolbar paints comes from one of these tokens, so the light GIS theme
+     re-points them once and each part (grip, pill, snap preview) stays crisp. */
+  --dt-bg: rgb(var(--navy-rgb) / 0.82);
+  --dt-border: rgba(255, 255, 255, 0.12);
+  --dt-ink: var(--chrome-ink-2);
+  --dt-ink-strong: #ffffff;
+  --dt-hover: rgba(255, 255, 255, 0.1);
+  --dt-grip: var(--chrome-ink-3);
+  --dt-pill-bg: rgb(var(--accent-rgb) / 0.16);
+  --dt-pill-border: rgb(var(--accent-rgb) / 0.45);
+  --dt-pill-ink: var(--cerulean-100);
+  --dt-snap: var(--copper);
+  --dt-snap-fill: rgb(var(--accent-rgb) / 0.1);
+  --dt-shadow: 0 14px 32px rgba(0, 0, 0, 0.4);
+
+  position: absolute;
+  z-index: 29;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--dt-border);
+  background: var(--dt-bg);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+  box-shadow: var(--dt-shadow);
+  color: var(--dt-ink);
+  transition: box-shadow 140ms linear, opacity 140ms linear;
+}
+
+.dockable-toolbar.is-dragging {
+  z-index: 45;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.55);
+  opacity: 0.96;
+}
+
+/* Docked edges. Left and right run as a column, top and bottom as a row. */
+.dockable-toolbar[data-dock='left'] {
+  left: calc(var(--rail-w, 0px) + 12px);
+  top: 50%;
+  transform: translateY(-50%);
+  flex-direction: column;
+}
+.gis-studio:has(.gis-rail.collapsed) .dockable-toolbar[data-dock='left'] { left: 12px; }
+
+.dockable-toolbar[data-dock='right'] {
+  right: calc(var(--inspector-w, 0px) + 12px);
+  top: 50%;
+  transform: translateY(-50%);
+  flex-direction: column;
+}
+.gis-studio:has(.gis-inspector.collapsed) .dockable-toolbar[data-dock='right'] { right: 12px; }
+
+.dockable-toolbar[data-dock='top'] {
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  flex-direction: row;
+}
+
+.dockable-toolbar[data-dock='bottom'] {
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  flex-direction: row;
+}
+
+.dockable-toolbar[data-dock='floating'] { flex-direction: column; }
+
+/* The grip: six dots, the only part that starts a drag. */
+.dt-grip {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dt-grip);
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: -1px;
+  cursor: grab;
+  /* A tablet drag must move the toolbar and nothing else: no map pan, no text selection. */
+  touch-action: none;
+  -ms-touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.dockable-toolbar[data-dock='top'] .dt-grip,
+.dockable-toolbar[data-dock='bottom'] .dt-grip { width: 24px; height: 14px; }
+.dt-grip:hover { background: var(--dt-hover); color: var(--dt-ink-strong); }
+.dt-grip:active { cursor: grabbing; }
+.dt-grip:focus-visible { outline: 2px solid rgb(var(--accent-rgb) / 0.7); outline-offset: 1px; }
+
+/* Roll-up chevron. */
+.dt-chevron {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dt-grip);
+  cursor: pointer;
+}
+.dt-chevron svg { transform: rotate(180deg); transition: transform 140ms var(--ease, ease); }
+.dockable-toolbar.is-collapsed .dt-chevron svg { transform: none; }
+.dt-chevron:hover { background: var(--dt-hover); color: var(--dt-ink-strong); }
+
+/* Rolled up: one icon, still draggable and still dockable. */
+.dockable-toolbar.is-collapsed { padding: 3px 4px; }
+.dt-pill {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--dt-pill-border);
+  border-radius: 6px;
+  background: var(--dt-pill-bg);
+  color: var(--dt-pill-ink);
+  cursor: pointer;
+}
+.dt-pill:hover { border-color: var(--dt-snap); }
+
+.dt-body { display: flex; align-items: center; gap: 2px; }
+.dockable-toolbar[data-dock='left'] .dt-body,
+.dockable-toolbar[data-dock='right'] .dt-body,
+.dockable-toolbar[data-dock='floating'] .dt-body { flex-direction: column; }
+
+/* The wrapped groups keep their own look but lose their own positioning. */
+.dockable-toolbar .tool-dock {
+  position: static !important;
+  left: auto !important;
+  top: auto !important;
+  width: auto !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.dockable-toolbar .map-hud {
+  position: static !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  top: auto !important;
+  transform: none !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Navigation group: zoom in, zoom out, reset bearing. */
+.dt-nav { display: flex; flex-direction: column; gap: 2px; }
+.dockable-toolbar[data-dock='top'] .dt-nav,
+.dockable-toolbar[data-dock='bottom'] .dt-nav { flex-direction: row; }
+.dt-nav button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dt-ink);
+  cursor: pointer;
+}
+.dt-nav button:hover { background: var(--dt-hover); color: var(--dt-ink-strong); }
+.dt-nav button:focus-visible { outline: 2px solid rgb(var(--accent-rgb) / 0.7); outline-offset: 1px; }
+
+/* The dashed preview that shows where a release will dock the toolbar. */
+/* The preview is portalled to the body, so it carries its own tokens; they match the
+   toolbar's dark defaults and the light theme block below re-points them. */
+.dt-snap-preview {
+  --dt-snap: var(--copper);
+  --dt-snap-fill: rgb(var(--accent-rgb) / 0.12);
+  pointer-events: none;
+  border: 2px dashed var(--dt-snap);
+  border-radius: 8px;
+  background: var(--dt-snap-fill);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+/* Light GIS theme: the same glass, on a pale ground, with every token re-pointed once. */
+html[data-gis-theme='light'] .dockable-toolbar {
+  --dt-bg: var(--surface);
+  --dt-border: var(--line-strong);
+  --dt-ink: var(--ink-2);
+  --dt-ink-strong: var(--ink);
+  --dt-hover: var(--surface-3);
+  --dt-grip: var(--ink-3);
+  --dt-pill-bg: var(--copper-soft);
+  --dt-pill-border: var(--copper);
+  --dt-pill-ink: var(--copper-strong);
+  --dt-snap: var(--copper-strong);
+  --dt-snap-fill: var(--copper-soft);
+  --dt-shadow: 0 12px 28px rgba(10, 42, 64, 0.16);
+}
+html[data-gis-theme='light'] .dt-snap-preview {
+  --dt-snap: var(--copper-strong);
+  --dt-snap-fill: var(--copper-soft);
+  box-shadow: 0 0 0 1px rgba(10, 42, 64, 0.18);
+}
+
+/* Below 1024px the toolbars stay where the layout puts them: no grip, no drag. */
+/* Field tablets keep the grip: a 768–1023px screen has room to drag a toolbar by touch. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .dockable-toolbar[data-dock='left'] { left: 8px; top: 50%; transform: translateY(-50%); }
+  .dockable-toolbar[data-dock='right'] { right: 8px; top: 50%; transform: translateY(-50%); }
+  .dockable-toolbar[data-dock='top'] { top: 8px; left: 50%; transform: translateX(-50%); }
+  .dockable-toolbar[data-dock='bottom'] { bottom: 10px; left: 50%; transform: translateX(-50%); }
+}
+
+/* Phones: no grip, no drag; the toolbars take fixed, non-overlapping places. */
+@media (max-width: 767px) {
+  .dt-grip,
+  .dt-chevron { display: none; }
+  .dockable-toolbar { padding: 3px; }
+
+  .dockable-toolbar[data-dock='left'] { left: 8px; top: 50px; transform: none; }
+  .dockable-toolbar[data-dock='right'] { right: 8px; top: 50px; transform: none; }
+  .dockable-toolbar[data-dock='top'] { top: 8px; left: 8px; transform: none; }
+  .dockable-toolbar[data-dock='bottom'] { bottom: 96px; left: 8px; transform: none; }
+  .dockable-toolbar[data-dock='floating'] { left: 8px; top: 50px; transform: none; }
+}
+
+@media (max-width: 640px) {
+  .dockable-toolbar[data-dock='bottom'] { bottom: 96px; left: 8px; right: auto; max-width: calc(100% - 16px); }
+  .dockable-toolbar[data-dock='right'] { top: 96px; }
+}

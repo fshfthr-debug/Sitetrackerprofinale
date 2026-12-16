@@ -1,7 +1,7 @@
 // BIM import: the take-off upload, the Excel paste panel, the import report and
 // the material totals that the quantity survey and digital twin read.
 
-export default [
+const entries = [
   ['Bring a quantity take-off from Revit, ArchiCAD, Navisworks or any IFC tool into the evidence chain. Imported components feed the quantity survey, BOM and digital twin.', 'ከRevit፣ ArchiCAD፣ Navisworks ወይም ከየትኛውም የIFC መሣሪያ የብዛት ተከፋፍሎ መውሰድን ወደ ማስረጃ ሰንሰለቱ ያምጡ። የገቡ ክፍሎች የብዛት ጥናቱን፣ BOMንና ዲጂታል መንትዩን ይመግባሉ።', "Revit, ArchiCAD, Navisworks yookaan meeshaa IFC kamiyyuu irraa baay'ina galmoofame gara sakatta'aa ragaa keessatti fidi. Elementoonni galan qorannoo baay'inaa, BOM fi twin dijiitaala ni fayyadu."],
   ['Imported take-off rows', 'የገቡ የተከፋፍሎ መውሰድ ረድፎች', 'Tarreen baay\'inaa galan'],
   ['Material lines', 'የቁሳቁስ መስመሮች', 'Sararoota meeshaa'],
@@ -32,3 +32,5 @@ export default [
   ['Delete every component in this project? The quantity survey, BOM and 3D viewer will be empty again.', 'በዚህ ፕሮጀክት ውስጥ ያሉትን ሁሉንም ክፍሎች ይሰርዙ? የብዛት ጥናቱ፣ BOMና የ3D መመልከቻው እንደገና ባዶ ይሆናሉ።', "Elementii hunda pirojektii kana keessaa haqi? Qorannoon baay'inaa, BOM fi ilaaltuun 3D ammas duuwwaatu."],
   ['{n} rows currently feed the digital twin.', '{n} ረድፎች በአሁኑ ጊዜ ዲጂታል መንትዩን ይመግባሉ።', "Tarreen {n} amma twin dijiitaalaaf nyaata ta'u."],
 ];
+
+export default entries;

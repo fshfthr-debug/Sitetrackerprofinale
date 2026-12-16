@@ -1,5 +1,5 @@
 // Project record screen.
-export default [
+const entries = [
   ['Open the portfolio and choose a site to see its take-off, BOM, progress, risk and earthworks.', 'ፖርትፎሊዮውን ከፍተው ቦታ ይምረጡ፤ የብዛት ዝርዝሩን፣ BOM፣ ሂደቱን፣ ስጋቱንና የመሬት ሥራውን ይመልከቱ።', 'Portfolio bani iddoo filadhu; take-off, BOM, adeemsa, balaa fi hojii lafaa ilaali.'],
   ['Project record', 'የፕሮጀክት መዝገብ', 'Galmee pirojektii'],
   ['The single record for field evidence, quantities, spend and payment risk on this site.', 'የመስክ ማስረጃ፣ ብዛት፣ ወጪና የክፍያ ስጋት ሁሉ የሚመዘገብበት አንድ መዝገብ።', 'Galmee tokko: ragaa dirree, baay\'ina, baasii fi balaa kaffaltii iddoo kanaaf.'],
@@ -52,3 +52,5 @@ export default [
   ['Import required', 'ማስገባት ያስፈልጋል', 'Galchuun barbaachisa'],
   ['Surplus to export', 'ለመላክ ትርፍ', 'Baasuuf dabalata'],
 ];
+
+export default entries;

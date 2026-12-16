@@ -1,4 +1,4 @@
-export default [
+const entries = [
   ['Edit project', 'ፕሮጀክት አስተካክል', 'Pirojektii sirreessi'],
   ['Editing', 'በማስተካከል ላይ', 'Sirreessaa jira'],
   ['Either clear the flag with evidence or hold the payment until the record is corrected.', 'በማስረጃ ምልክቱን ያጽዱ ወይም መዝገቡ እስኪስተካከል ድረስ ክፍያውን ያቁሙ።', 'Ragaan mallattoo haqi yookaan galmeessi hanga sirraa\'uutti kaffaltii dhaabi.'],
@@ -65,3 +65,5 @@ export default [
   ['Foundation depth (m)', 'የመሠረት ጥልቀት (ሜ)', 'Gadi fageenya bu\'uuraa (m)'],
   ['Foundation · Structural · Masonry · MEP · Finishes · Roofing · Safety', 'መሠረት · አወቃቀር · ግንበኝነት · መካኒካል/ኤሌክትሪክ · ማጠናቀቂያ · ጣሪያ · ደህንነት', 'Bu\'uura · Caasaa · Ijaarsa dhagaa · MEP · Xumura · Bantii · Nageenya'],
 ]
+
+export default entries;

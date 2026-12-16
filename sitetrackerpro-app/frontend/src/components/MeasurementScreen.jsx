@@ -3,6 +3,7 @@ import axios from 'axios';
 import Icon from '../ui/Icon';
 import { tr } from '../i18n/ui';
 import { BOQ_CSV_HEADERS, buildCsv, downloadCsv, parseBoqCsv } from '../csv';
+import BillPrintView from './BillPrintView';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
 
@@ -83,6 +84,10 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
   const [importProblems, setImportProblems] = useState([]);
   const [importing, setImporting] = useState(false);
   const csvInput = useRef(null);
+
+  // The office bill, printed from the lines already in the project. It reads the BOQ, never
+  // changes it, so it is safe to open at any time.
+  const [printOpen, setPrintOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!projectId || !token) {
@@ -345,6 +350,17 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
             <label>{tr('Project')}</label>
             <strong>{activeProject?.name || tr('None — set it in the top bar')}</strong>
           </div>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => setPrintOpen(true)}
+            disabled={!projectId || items.length === 0}
+            title={items.length === 0
+              ? tr('Add or import the priced BOQ first, then print it.')
+              : tr('Print the bill in the office layout, or save it as a PDF.')}
+          >
+            <Icon name="print" size={12} /> {tr('Print bill')}
+          </button>
           <button type="button" className="btn btn-sm" onClick={load} disabled={!projectId || loading}>
             <Icon name="refresh" size={12} /> {loading ? tr('Reading…') : tr('Refresh')}
           </button>
@@ -805,6 +821,14 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
           )}
         </div>
       </section>
+
+      <BillPrintView
+        open={printOpen}
+        onClose={() => setPrintOpen(false)}
+        project={activeProject}
+        boq={boq}
+        items={items}
+      />
     </div>
   );
 }

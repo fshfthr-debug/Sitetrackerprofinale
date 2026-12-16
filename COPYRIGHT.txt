@@ -1,0 +1,55 @@
+SiteTrackerPro
+Copyright (C) 2026 Fitsum Kiros Abera
+
+All rights reserved.
+
+This software is proprietary. It is not open source. No part of this software
+may be copied, changed, distributed, published, sold, sublicensed or used to
+build another product without the written permission of the copyright owner.
+
+Permission to use the software is given only under a signed licence or pilot
+agreement with the copyright owner. Using the software does not give the user
+any ownership of it.
+
+The name "SiteTrackerPro", the logo and the screen designs are owned by the
+copyright owner. They are not covered by this notice; they are protected by
+trade mark and design rights.
+
+--------------------------------------------------------------------------
+WHAT THIS NOTICE COVERS
+--------------------------------------------------------------------------
+The source code written for this project, in these folders:
+
+  sitetrackerpro-app/backend/     the server and its API
+  sitetrackerpro-app/frontend/    the web application
+  sitetrackerpro-app/database/    the database structure and migrations
+  sitetrackerpro-app/scripts/     build and import scripts
+
+and the documentation written for the project.
+
+--------------------------------------------------------------------------
+WHAT THIS NOTICE DOES NOT COVER
+--------------------------------------------------------------------------
+Third-party components keep their own licences. They are not owned by the
+copyright owner and are not part of this claim. They include:
+
+  - GNU LibreDWG (GPL-3.0), used only as a separate program, dwg2dxf,
+    to convert DWG drawings. See THIRD-PARTY-NOTICES-LIBREDWG.md.
+  - React, Express, PostgreSQL client, and the other packages listed in the
+    package.json files of the backend and the frontend.
+  - Map images and map data from OpenStreetMap contributors, Esri and
+    MapTiler. These belong to their providers and are credited on the map.
+  - Fonts and icons from their own providers, as listed in the project.
+
+Do not deposit those files as your own work when you register the copyright.
+
+--------------------------------------------------------------------------
+VERSIONS
+--------------------------------------------------------------------------
+The version of this software and its date are recorded in the git history of
+the project and in the file package.json. Every release keeps its own commit
+date, which is the proof of when that version existed.
+
+First version written: 2026
+Owner contact: timonageospatial@gmail.com
+Owner address: [your address], Ethiopia

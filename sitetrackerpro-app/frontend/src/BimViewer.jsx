@@ -15,7 +15,7 @@ import {
   disposeAssemblies,
   disposeCadBuilding
 } from './bim/structuralAssemblies';
-import { cadStructureLabel, readCadStructure } from './bim/cadStructure';
+import { DWG_NOTICE, cadStructureLabel, isDwgFile, readCadStructure } from './bim/cadStructure';
 import {
   disposeGroundMarker,
   formatLatLng,
@@ -1192,7 +1192,8 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
     if (!engine) return;
     setBusy(true);
     setError('');
-    setWarning('');
+    // Say it the moment a DWG is picked, not after a failed upload.
+    setWarning(isDwgFile(file) ? DWG_NOTICE : '');
     setStatus('Reading the drawing…');
     try {
       const read = await readCadStructure(file, { token });

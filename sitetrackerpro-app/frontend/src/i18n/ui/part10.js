@@ -1,5 +1,5 @@
 // Feature Guide steps, second group: map, digital twin, field survey, quantities.
-export default [
+const entries = [
   ['Choose a project and workspace', 'ፕሮጀክትና የሥራ ቦታ ይምረጡ', 'Pirojektii fi iddoo hojii filadhu'],
   ['Workspace layers belong to a project. Create one workspace per project, then add datasets, survey points or terrain.', 'የሥራ ቦታ ንብርብሮች የአንድ ፕሮጀክት ናቸው። ለእያንዳንዱ ፕሮጀክት አንድ የሥራ ቦታ ፍጠሩ፣ ከዚያ ዳታሴቶችን፣ የሱርቬይ ነጥቦችን ወይም የመሬት ገጽታን ይጨምሩ።', "Saffisni iddoo hojii pirojektii tokkoof kan ta'a. Pirojektii tokkoof iddoo hojii tokko uumi, sana booda daatasetoota, qabxiiwwan suurvee yookaan bocaa lafaa dabali."],
   ['Open Ethiopia coverage', 'የኢትዮጵያ ሽፋን ይክፈቱ', 'Haguuggii Itoophiyaa bani'],
@@ -34,3 +34,5 @@ export default [
   ['BIM and CAD take-offs give the expected quantity; the survey gives the measured quantity. Investigate gaps before certification.', 'BIM እና CAD ተከፋፍለው መውሰድ የሚጠበቀውን ብዛት ይሰጣሉ፤ ሱርቬዩ የተለካውን ይሰጣል። ከማረጋገጫ በፊት ልዩነቶቹን ይመርምሩ።', "BIM fi CAD baay'ina eegamu kenna; suurveen baay'ina safarame kenna. Mirkaneessuu dura gapii qoradhu."],
   ['Download CSV for the commercial team or the payment certificate.', 'ለንግድ ቡድኑ ወይም ለክፍያ ማረጋገጫው CSV ያውርዱ።', "Garee daldalaaf yookaan mirkaneessa kaffaltiif CSV buufadhu."]
 ];
+
+export default entries;

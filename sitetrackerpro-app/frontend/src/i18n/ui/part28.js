@@ -2,7 +2,7 @@
 // temporary password, and the messages the screen reports after a change.
 // Rows are [English, Amharic, Afaan Oromo]. Tigrinya pairs for the same phrases are in ti.js.
 
-export default [
+const entries = [
   ['{name} is now {role}.', '{name} አሁን {role} ነው።', '{name} amma {role} dha.'],
   ['{name} is now a member, as {role}.', '{name} አሁን አባል ሆኗል፣ እንደ {role}።', "{name} amma miseensa ta'e, {role} ta'ee."],
   ['Could not change that role. Please try again.', 'ያንን ሚና መቀየር አልተቻለም። እባክዎ እንደገና ይሞክሩ።', "Gahee sana jijjiiruu hin dandeenye. Maaloo irra deebi'ii yaali."],
@@ -29,3 +29,5 @@ export default [
   ['Email: ', 'ኢሜይል: ', 'Imeelii: '],
   ['Temporary password: ', 'ጊዜያዊ የይለፍ ቃል: ', 'Jecha darbii yeroo: ']
 ];
+
+export default entries;

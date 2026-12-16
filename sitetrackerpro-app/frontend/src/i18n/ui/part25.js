@@ -1,6 +1,6 @@
 // Materials library, the live market feed and the machinery & fleet log.
 
-export default [
+const entries = [
   ['Ethiopian machinery & fleet', 'የኢትዮጵያ ማሽነሪና ተሽከርካሪዎች', 'Mashiinii fi konkolaataa Itoophiyaa'],
   ['Benchmark hourly and daily rental rates with standard fuel burn, by category. Rates are reference figures for pricing and for checking a hire invoice.', 'በሰዓትና በቀን የሚከራዩ መመዘኛ ዋጋዎች ከመደበኛ የነዳጅ ፍጆታ ጋር፣ በምድብ። ዋጋዎቹ ለዋጋ ማስያዝና የኪራይ ደረሰኝን ለማረጋገጥ የሚያገለግሉ መመዘኛዎች ናቸው።', 'Gatii kiraa sa\'aatii fi guyyaa, boba\'aa idilee waliin, ramaanaan. Gatiin kun lakkoofsa wabii gatii murteessuufi nagahee kiraa mirkaneessuuf oola.'],
   ['Machine', 'ማሽን', 'Mashinii'],
@@ -68,3 +68,5 @@ export default [
   ['Concreting', 'የኮንክሪት ስራ', 'Hojii simintoo'],
   ['Lifting & Power', 'ማንሳትና ሃይል', 'Ol kaasuu fi humna'],
 ];
+
+export default entries;

@@ -1,7 +1,7 @@
 // Map & GIS, second pass: layer label controls, import and analysis status lines,
 // the georeferencing guidance paragraphs and the Ethiopia coverage notes.
 
-export default [
+const entries = [
   ['No project is open. Choose one in the top bar to load its workspaces, layers and survey points here.', 'ክፍት ፕሮጀክት የለም። የሥራ ቦታዎቹን፣ ንብርብሮቹንና የሱርቬይ ነጥቦቹን እዚህ ለመጫን ከላይ ባለው አሞሌ አንዱን ይምረጡ።', "Pirojektiin banaa hin jiru. Iddoo hojii, hangii fi qabxiiwwan suurvee asitti fe'uuf baarrii gubbaa keessaa tokko filadhu."],
   ['Choose a project first.', 'መጀመሪያ ፕሮጀክት ይምረጡ።', 'Duraan pirojektii filadhu.'],
   ['Choose the layer to check.', 'የሚፈተሸውን ንብርብር ይምረጡ።', "Hangii sakatta'amu filadhu."],
@@ -83,3 +83,5 @@ export default [
   ['Geometry is computed in the chosen projected CRS, then saved as a dataset in EPSG:4326 and added to the map. Geographic coordinates are never used for lengths or areas.', 'ጂኦሜትሪው በተመረጠው ፕሮጀክትድ CRS ይሰላል፣ ከዚያ በEPSG:4326 ዳታሴት ሆኖ ይቀመጣልና በካርታው ላይ ይጨመራል። ጂኦግራፊያዊ ቅንጅቶች ለርዝመት ወይም ለአካባቢ ፈጽሞ አይጠቀሙም።', "Ji'oomiitriin CRS pirojektiidii filatame keessatti shallagama, sana booda daatasetii EPSG:4326 ta'ee olkaa'amee kaartaa irratti dabalama. Qindaa'inni juugiraafikaa dheerinaaf yookaan bal'inaaf gonkumaa hin oolu."],
   ['Layers, survey points, terrain and the 3D model all belong to a project. Choose one from the project list in the top bar and this workspace opens with it.', 'ንብርብሮች፣ የሱርቬይ ነጥቦች፣ የመሬት ገጽታና የ3ዲ ሞዴል ሁሉም የአንድ ፕሮጀክት ናቸው። ከላይ ባለው የፕሮጀክት ዝርዝር አንዱን ይምረጡ፤ ይህ የሥራ ቦታም ከእሱ ጋር ይከፈታል።', "Hangiiwwan, qabxiiwwan suurvee, bocni lafaa fi moodeelli 3D hundi pirojektii tokkoof kan ta'an. Tarree pirojektii baarrii gubbaa irraa tokko filadhu; iddoon hojii kunis isaanii waliin bana."],
 ];
+
+export default entries;

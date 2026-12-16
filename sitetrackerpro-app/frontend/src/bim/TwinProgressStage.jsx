@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
 import { tr } from '../i18n/ui';
+import { useDevice, DEVICE_PHONE } from '../device';
 import { addStageEnvironment } from './stageEnvironment';
 import { GROUND_IMAGERY_ATTRIBUTION } from './siteImagery';
 import {
@@ -25,7 +26,7 @@ import {
   takeoffCsv,
   TRADE_STAGES
 } from './structuralAssemblies';
-import { cadStructureLabel, readCadStructure } from './cadStructure';
+import { DWG_NOTICE, cadStructureLabel, isDwgFile, readCadStructure } from './cadStructure';
 import {
   assignMeshesToStoreys,
   cumulativeEtb,
@@ -79,12 +80,16 @@ const styles = {
     color: tone === 'model' ? '#145a8c' : '#8a5a08'
   }),
   body: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: 0, minHeight: 520 },
+  // A phone has no room for the model and the inspector side by side: the model takes the
+  // full width and the inspector follows underneath it.
+  bodyStacked: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 0 },
   stageWrap: { position: 'relative', minHeight: 520, background: 'var(--surface-2)' },
   canvasHost: { position: 'absolute', inset: 0 },
-  overlay: { position: 'absolute', left: 10, top: 10, display: 'flex', gap: 6, flexWrap: 'wrap' },
-  chip: { fontSize: 9.5, background: 'rgba(10,42,64,0.86)', color: '#fff', padding: '5px 9px', borderRadius: 6 },
+  overlay: { position: 'absolute', left: 10, top: 10, right: 10, display: 'flex', gap: 6, flexWrap: 'wrap' },
+  chip: { fontSize: 9.5, background: 'rgba(10,42,64,0.86)', color: '#fff', padding: '5px 9px', borderRadius: 6, maxWidth: '100%' },
   chipButton: { fontSize: 9, fontFamily: 'inherit', background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,0.5)', borderRadius: 4, padding: '1px 5px', marginLeft: 6, cursor: 'pointer' },
   inspector: { borderLeft: '1px solid var(--line)', padding: 14, overflow: 'auto', maxHeight: 620 },
+  inspectorStacked: { borderLeft: 0, borderTop: '1px solid var(--line)', padding: 14, overflow: 'visible', maxHeight: 'none' },
   card: { border: '1px solid var(--line)', borderRadius: 10, padding: 12, marginBottom: 10, background: 'var(--surface)' },
   label: { fontSize: 9, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--ink-3)', margin: '0 0 6px' },
   big: { margin: 0, fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em' },
@@ -166,7 +171,14 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
   const [cadStoreys, setCadStoreys] = useState(3);
   const [cadBusy, setCadBusy] = useState(false);
   const [cadError, setCadError] = useState('');
+  const [cadNotice, setCadNotice] = useState('');
   const quantitiesRef = useRef([]);
+  // A phone stacks the 4D stage and its inspector; every wider screen keeps them side by side.
+  const device = useDevice();
+  const stacked = device === DEVICE_PHONE;
+  const bodyStyle = stacked ? styles.bodyStacked : styles.body;
+  const stageStyle = stacked ? { ...styles.stageWrap, minHeight: 300 } : styles.stageWrap;
+  const inspectorStyle = stacked ? styles.inspectorStacked : styles.inspector;
 
   const authHeaders = useMemo(() => (token ? { Authorization: `Bearer ${token}` } : {}), [token]);
 
@@ -341,10 +353,13 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
   // Reads a CAD floor plan as structure and rebuilds the stage from its layers.
   const openCadPlan = (file) => {
     if (!file) return;
+    // Say it the moment a DWG is picked, not after a failed upload. It sits on its own
+    // line so a data error elsewhere on the screen cannot hide it.
+    setCadNotice(isDwgFile(file) ? DWG_NOTICE : '');
     setCadBusy(true);
     setCadError('');
     readCadStructure(file, { token })
-      .then((read) => setCadPlan(read))
+      .then((read) => { setCadPlan(read); setCadNotice(''); })
       .catch((err) => setCadError(err.message))
       .finally(() => setCadBusy(false));
   };
@@ -799,11 +814,19 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
         </button>
       </div>
 
+      {cadNotice && (
+        <div
+          role="status"
+          style={{ margin: '0 16px 10px', padding: '8px 10px', borderRadius: 6, fontSize: 12, color: '#7a4b00', background: '#fdf3d8', border: '1px solid #eadfb8' }}
+        >
+          {tr(cadNotice)}
+        </div>
+      )}
       {(error || cadError) && <div style={styles.error}>{error || cadError}</div>}
       {loading && <p style={{ ...styles.hint, padding: '0 16px' }}>{tr('Reading the levels and quantities…')}</p>}
 
-      <div style={styles.body}>
-        <div style={styles.stageWrap}>
+      <div style={bodyStyle}>
+        <div style={stageStyle}>
           <div ref={hostRef} style={styles.canvasHost} />
           <div style={styles.overlay}>
             <span style={styles.chip}>
@@ -859,7 +882,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
           </div>
         </div>
 
-        <aside style={styles.inspector}>
+        <aside style={inspectorStyle}>
           {!detail && (
             <div style={styles.card}>
               <p style={styles.label}>{tr('Inspect')}</p>

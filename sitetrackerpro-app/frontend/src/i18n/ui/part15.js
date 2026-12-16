@@ -1,5 +1,5 @@
 // Materials screen: category names, table heads, the add-material form and the market panel.
-export default [
+const entries = [
   ['Foundation', 'መሠረት', "Bu'uura"],
   ['Structural', 'አወቃቀር', 'Caasaa'],
   ['Masonry', 'ግንበኝነት', 'Ijaarsa dhagaa'],
@@ -51,3 +51,5 @@ export default [
   ['Verified Supplier', 'የተረጋገጠ አቅራቢ', "Dhiyeessaa mirkanaa'e"],
   ['Conmart Index', 'የConmart መረጃ ጠቋሚ', 'Indikseerii Conmart']
 ];
+
+export default entries;

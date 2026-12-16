@@ -1,5 +1,5 @@
 // Feature Guide steps, third group: progress, risk, materials, BIM, team, account.
-export default [
+const entries = [
   ['Record progress', 'እድገት ይመዝግቡ', 'Adeemsa galmeessi'],
   ['Enter the percentage complete and the budget spent as at a stated date.', 'የተጠናቀቀውን መቶኛና በተጠቀሰው ቀን የወጣውን በጀት ያስገቡ።', "Persentiin xumurame fi baajata guyyaa ibsame irratti bahe galchi."],
   ['Read the gap', 'ልዩነቱን ያንብቡ', 'Gapii dubbisi'],
@@ -41,3 +41,5 @@ export default [
   ['Confirm and save', 'አረጋግጠው ያስቀምጡ', "Mirkaneessiitii olkaa'i"],
   ['The three local checks turn green before the request is sent; the server can still refuse.', 'ሦስቱ የአካባቢ ፍተሻዎች ጥያቄው ከመላኩ በፊት አረንጓዴ ይሆናሉ፤ ሰርቨሩ ግን አሁንም ሊከልክል ይችላል።', "Qorannoon naannoo sadan gaaffiin ergamuu dura magariisa ta'u; sarvariin garuu ammas diduu danda'a."]
 ];
+
+export default entries;

@@ -81,6 +81,7 @@ export default function SiteTrackerPro() {
     if (token) {
       fetchProjects();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads only when this key changes; the loader is rebuilt every render.
   }, [token]);
 
   // A token that has expired must send the user back to sign-in. Without this the
@@ -142,6 +143,7 @@ export default function SiteTrackerPro() {
       projects={projects}
       activeProject={activeProject}
       onSelectProject={setSelectedProject}
+      onOpenEvidence={activeProject ? () => setEvidenceOpen(true) : undefined}
       onLogout={() => { localStorage.removeItem('token'); setToken(null); }}
       onDemoSeeded={(project) => {
         // The reference project arrives after the page loaded, so adopt it straight away: make it
@@ -202,20 +204,23 @@ export default function SiteTrackerPro() {
       {currentScreen === 'audit' && <AuditScreen token={token} />}
       {currentScreen === 'account' && <AccountScreen token={token} />}
 
+      {/* The floating evidence button stays on the map workspace, where the map fills the
+          screen. Every other screen opens the same drawer from the ribbon and the modules menu,
+          so the button never covers a card or a paragraph. */}
+      {activeProject && currentScreen === 'gis' && (
+        <button type="button" className="evidence-launcher" onClick={() => setEvidenceOpen(true)}>
+          <Icon name="camera" size={15} />
+          <span>Field evidence</span>
+        </button>
+      )}
       {activeProject && (
-        <>
-          <button type="button" className="evidence-launcher" onClick={() => setEvidenceOpen(true)}>
-            <Icon name="camera" size={15} />
-            <span>Field evidence</span>
-          </button>
-          <FieldEvidenceDrawer
-            token={token}
-            projectId={activeProject.id}
-            projectName={activeProject.name}
-            open={evidenceOpen}
-            onClose={() => setEvidenceOpen(false)}
-          />
-        </>
+        <FieldEvidenceDrawer
+          token={token}
+          projectId={activeProject.id}
+          projectName={activeProject.name}
+          open={evidenceOpen}
+          onClose={() => setEvidenceOpen(false)}
+        />
       )}
     </AppShell>
   );
@@ -1795,6 +1800,7 @@ function TwoFactorPanel({ token }) {
     }
   };
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads only when this key changes; the loader is rebuilt every render.
   useEffect(() => { load(); }, [token]);
 
   const start = async () => {
@@ -2135,7 +2141,7 @@ const OVERVIEW_MODULES = [
     copy: 'Quantities, takeoffs and budget control tied back to the modelled scope.'
   },
   {
-    screen: 'fraud', icon: 'tile-assurance', photo: moduleAssurancePhoto, title: 'Payment assurance',
+    screen: 'fraud', icon: 'tile-assurance', photo: moduleAssurancePhoto, title: 'Payment Assurance',
     copy: 'Risk scoring that compares progress, spend and evidence before certification.'
   }
 ];
@@ -2596,6 +2602,7 @@ function BimImportScreen({ token, projects, activeProject, setCurrentScreen }) {
 
   useEffect(() => {
     loadComponents(projectId);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads only when this key changes; the loader is rebuilt every render.
   }, [projectId]);
 
   const handleUpload = async (e) => {
@@ -3043,6 +3050,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
   useEffect(() => {
     setError(''); setNotice('');
     load(projectId);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads only when this key changes; the loader is rebuilt every render.
   }, [projectId]);
 
   const saveProgress = async (e) => {
@@ -4084,6 +4092,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
 
   useEffect(() => {
     loadModel(projectId);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads only when this key changes; the loader is rebuilt every render.
   }, [projectId]);
 
   const refreshTerrainSurveys = async (id = projectId) => {
@@ -4107,6 +4116,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
     setDerivative(null);
     setTerrainError('');
     refreshTerrainSurveys(projectId);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads only when this key changes; the loader is rebuilt every render.
   }, [projectId]);
 
   // Loads the <=512 px preview grid for the selected survey. The GeoTIFF itself is never
@@ -4151,6 +4161,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
     })();
 
     return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads only when this key changes; the loader is rebuilt every render.
   }, [projectId, terrainSurveyId]);
 
   const uploadTerrain = async (file) => {
@@ -4513,6 +4524,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
       if (renderer.domElement.parentNode === mount) mount.removeChild(renderer.domElement);
       renderer.dispose();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads only when this key changes; the loader is rebuilt every render.
   }, [modelData, terrainKey, twinView, projectId]);
 
   useEffect(() => {
@@ -5091,6 +5103,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
     setError('');
     setNotice('');
     loadSurvey(projectId);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads only when this key changes; the loader is rebuilt every render.
   }, [projectId]);
 
   const handleGenerate = async () => {
@@ -6963,6 +6976,7 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
 
     load();
     return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads only when this key changes; the loader is rebuilt every render.
   }, [projectId]);
 
   if (!project) {

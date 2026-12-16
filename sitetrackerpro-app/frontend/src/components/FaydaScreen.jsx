@@ -64,7 +64,7 @@ export default function FaydaScreen({ token, activeProject, setCurrentScreen }) 
     if (!token || !projectId) { setSignoffs([]); return; }
     setLoading(true);
     try {
-      const response = await axios.get(`${API_URL}/api/fayda/${projectId}`, auth);
+      const response = await axios.get(`${API_URL}/api/fayda/${projectId}`, { headers: { Authorization: `Bearer ${token}` } });
       setSignoffs(response.data.signoffs || []);
       setProviderConnected(Boolean(response.data.providerConnected));
       setError('');

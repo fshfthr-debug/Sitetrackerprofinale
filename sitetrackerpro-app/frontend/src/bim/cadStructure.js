@@ -13,6 +13,16 @@ const API_URL = process.env.REACT_APP_API_URL || '';
 /** The endpoint that reads a drawing as structure without storing it. */
 export const CAD_STRUCTURE_PATH = '/api/cad/structure';
 
+/**
+ * Shown as soon as a .dwg is picked, before anything is sent.
+ * The browser cannot read DWG. Only the server's converter can, and not every
+ * server has it, so DXF is always the safe choice.
+ */
+export const DWG_NOTICE = 'DWG needs the converter on the server. Save the drawing as DXF if this file does not open.';
+
+/** True when the chosen file is a DWG, in any letter case. */
+export const isDwgFile = (file) => /\.dwg$/i.test(String((file && file.name) || ''));
+
 const ringOf = (geometry) => {
   if (!geometry) return [];
   if (geometry.type === 'Polygon') return (geometry.coordinates && geometry.coordinates[0]) || [];

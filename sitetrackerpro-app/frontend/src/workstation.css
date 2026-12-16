@@ -6,10 +6,11 @@
    ========================================================================== */
 
 :root {
-  /* Three-tier desktop header: 36px title + menu bar, 40px workspace ribbon, 26px status bar. */
-  --cmdtier-title-h: 36px;
-  --cmdtier-ribbon-h: 40px;
-  --cmdhead-h: 76px;   /* 36 + 40 */
+  /* Three-tier desktop header: a taller menu bar, a taller workspace tab ribbon, 26px status bar.
+     The extra height on both bands keeps the menu names clear of the tab strip below them. */
+  --cmdtier-title-h: 40px;
+  --cmdtier-ribbon-h: 48px;
+  --cmdhead-h: calc(var(--cmdtier-title-h) + var(--cmdtier-ribbon-h));
   --dock-w: 38px;
   --rail-w: 250px;
   --inspector-w: 280px;
@@ -24,8 +25,12 @@
 
 .app-shell--command { min-height: 100vh; background: var(--canvas); }
 .app-shell--command .app-main { max-width: none; margin: 0; padding: 0; padding-top: var(--cmdhead-h); }
+/* The page clears the fixed command bar by its full height plus a real gap, so the first KPI
+   card on the overview is never left under the header. The bottom padding keeps the last card
+   clear of the Site AI launcher that floats in the lower right corner. */
 .app-shell--command .app-main:not(.app-main--gis) {
-  max-width: 1580px; margin: 0 auto; padding: calc(var(--cmdhead-h) + 24px) 32px 64px;
+  max-width: 1580px; margin: 0 auto;
+  padding: calc(var(--cmdhead-h) + 32px) 32px 96px;
 }
 .app-shell--command .app-main--gis { height: 100vh; padding-top: var(--cmdhead-h); overflow: hidden; }
 .app-shell--command .mobile-bottom { display: none; }
@@ -46,12 +51,14 @@
 
 .cmdbar-tier { display: flex; align-items: center; min-width: 0; }
 .cmdbar-tier--title {
-  height: var(--cmdtier-title-h); gap: 8px; padding: 0 8px;
+  height: var(--cmdtier-title-h); gap: 10px; padding: 0 10px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 .cmdbar-tier--ribbon {
-  height: var(--cmdtier-ribbon-h); gap: 10px; padding: 0 8px;
-  background: var(--chrome-2); border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  height: var(--cmdtier-ribbon-h); gap: 14px; padding: 6px 10px;
+  background: var(--chrome-2);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 .cmd-ribbon-actions {
   margin-left: auto; display: flex; align-items: center; gap: 2px;
@@ -129,7 +136,7 @@
   /* Tab names are whole words; they must never be sliced to "3D B", so a tab keeps its width and
      the strip scrolls. The group shrinks first, the contextual actions scroll after that. */
   white-space: nowrap; overflow-x: auto; scrollbar-width: none;
-  flex: 1 1 auto; min-width: 0;
+  flex: 1 1 auto; min-width: 0; scroll-behavior: smooth; overscroll-behavior-x: contain;
 }
 
 /* A fade on the edge that has more tabs, so a partly hidden strip never reads as the end. */
@@ -223,6 +230,21 @@
   .cmd-project select { max-width: 118px; }
   .cmd-icon kbd { display: none; }
 }
+/* Between 1181px and 1440px a workspace with many tools (Map & GIS) ran out of ribbon: the
+   last mode tab was sliced by the scroll arrow. The tabs and the workspace actions each give
+   up a little side padding, so all six mode names stay whole and no label is hidden. */
+@media (min-width: 1181px) and (max-width: 1440px) {
+  .cmd-tab { padding: 0 7px; }
+  .cmd-ribbon-btn { padding: 0 6px; }
+  /* Site AI and Field evidence keep their icon alone here: their labels would push the sixth
+     mode tab off the strip at 1366px. The tooltip and the modules menu carry the names. */
+  .cmd-ribbon-btn--evidence span,
+  .cmd-ribbon-btn--ai span { display: none; }
+}
+/* The map workspace already has these two as buttons beside the map, and its ribbon is the
+   busiest one. Dropping the duplicates keeps all six mode tabs whole at 1366px. */
+.cmdbar[data-screen="gis"] .cmd-ribbon-btn--evidence,
+.cmdbar[data-screen="gis"] .cmd-ribbon-btn--ai { display: none; }
 @media (max-width: 760px) {
   .cmd-project { display: none; }
 }
@@ -238,6 +260,8 @@
   font-family: var(--font-sans); font-size: var(--text-nav); cursor: pointer; white-space: nowrap;
   min-width: 0; overflow: hidden;
 }
+/* The empty picker now reads "+ New project", a short label that never needs cutting; the
+   ellipsis stays only as a guard on very narrow windows. */
 .cmd-project-empty-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cmd-project-empty:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 
@@ -986,4 +1010,139 @@ html[data-gis-theme='light'] .gis-studio {
    deliberate rather than as text running off the edge. */
 @media (max-width: 640px) {
   .search-field input::placeholder { text-overflow: ellipsis; }
+}
+
+/* ---------------------------------------------------------------------------
+   Map & GIS docking
+
+   Above 1024px the canvas is full-bleed and the two drawers are edge-anchored:
+   the layer drawer flush to the left edge, the inspector flush to the right, both
+   running from the command bar down to the telemetry bar. Their inner edge is a
+   drag handle (240–520px). Every floating control is offset from --rail-w and
+   --inspector-w, so the drawing tools, the view bar and MapLibre's own controls
+   move with the drawers instead of being left underneath them.
+   --------------------------------------------------------------------------- */
+
+/* The view bar's overflow menu is a phone affordance; it stays out of the way on a desk. */
+.map-hud-more { display: none; position: relative; }
+.map-hud-more-menu {
+  position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 42;
+  display: flex; flex-direction: column; gap: 2px; min-width: 196px; padding: 6px;
+  border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgb(var(--navy-rgb) / 0.96); box-shadow: 0 16px 34px rgba(0, 0, 0, 0.46);
+}
+.map-hud-more-menu button {
+  display: flex; align-items: center; gap: 7px; width: 100%; padding: 7px 8px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--chrome-ink);
+  font-family: var(--font-sans); font-size: var(--text-nav); text-align: left; cursor: pointer;
+}
+.map-hud-more-menu button:hover { background: rgba(255, 255, 255, 0.1); }
+.map-hud-more-note {
+  display: flex; align-items: center; gap: 7px; padding: 7px 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1); color: var(--chrome-ink-3);
+  font-size: var(--text-data);
+}
+.map-hud-more-note strong { margin-left: auto; color: var(--cerulean-100); font-family: var(--font-mono); }
+
+@media (min-width: 1024px) {
+  /* Full-bleed: the studio spans the window edge to edge, with no centred container. */
+  .gis-studio { width: 100%; max-width: none; margin: 0; }
+  .gis-studio .gis-stage { width: 100%; }
+
+  .gis-rail.gis-glass {
+    left: 0; top: 0; bottom: 0; width: var(--rail-w); z-index: 24;
+    border-radius: 0; border-top: 0; border-left: 0; border-bottom: 0;
+    padding: 12px 12px 14px 14px;
+    box-shadow: 14px 0 34px rgba(0, 0, 0, 0.34);
+  }
+  .gis-rail.gis-glass.collapsed { transform: translateX(-100%); }
+
+  .gis-inspector.gis-glass {
+    right: 0; top: 0; bottom: 0; width: var(--inspector-w); z-index: 25;
+    border-radius: 0; border-top: 0; border-right: 0; border-bottom: 0;
+    padding: 14px;
+    box-shadow: -14px 0 34px rgba(0, 0, 0, 0.34);
+  }
+  .gis-inspector.gis-glass.collapsed { transform: translateX(100%); }
+
+  /* 6px hit area around a 4px highlight on the inner edge of each drawer. */
+  .gis-resizer {
+    position: absolute; top: 0; bottom: 0; width: 6px; z-index: 30;
+    cursor: col-resize; touch-action: none; background: transparent;
+    transition: background 120ms linear;
+  }
+  .gis-resizer--left { left: calc(var(--rail-w) - 3px); }
+  .gis-resizer--right { right: calc(var(--inspector-w) - 3px); }
+  .gis-resizer::after {
+    content: ''; position: absolute; top: 0; bottom: 0; left: 1px; right: 1px;
+    border-radius: 3px; background: transparent; transition: background 120ms linear;
+  }
+  .gis-resizer:hover::after,
+  .gis-resizer:focus-visible::after,
+  .gis-resizer.is-dragging::after { background: rgb(var(--accent-rgb) / 0.6); }
+  .gis-resizer:focus-visible { outline: none; }
+  body.gis-resizing { cursor: col-resize; user-select: none; }
+  body.gis-resizing .gis-rail.gis-glass,
+  body.gis-resizing .gis-inspector.gis-glass { transition: none; }
+
+  /* Drawing tools follow the layer drawer. */
+  .tool-dock { left: calc(var(--rail-w) + 12px); transition: left 200ms var(--ease); }
+  .gis-studio:has(.gis-rail.collapsed) .tool-dock { left: 12px; }
+
+  /* Search row and contextual bar follow both drawers. */
+  .gis-studio .map-top { left: calc(var(--rail-w) + var(--dock-w) + 24px); right: calc(var(--inspector-w) + 68px); }
+  .gis-studio:has(.gis-rail.collapsed) .map-top { left: calc(var(--dock-w) + 24px); }
+  .gis-studio:has(.gis-inspector.collapsed) .map-top { right: 68px; }
+  .gis-studio .map-subbar { left: calc(var(--rail-w) + var(--dock-w) + 20px); right: calc(var(--inspector-w) + 24px); }
+  .gis-studio:has(.gis-rail.collapsed) .map-subbar { left: calc(var(--dock-w) + 20px); }
+  .gis-studio:has(.gis-inspector.collapsed) .map-subbar { right: 12px; }
+  .gis-stage:has(.gis-inspector:not(.collapsed)) .maplibregl-ctrl-top-right { right: calc(var(--inspector-w) + 16px); }
+
+  /* View bar anchored to the bottom edge, just above the telemetry bar, and centred in the
+     canvas that the drawers leave free rather than in the whole window. */
+  .map-hud { left: 50%; right: auto; bottom: 10px; transform: translateX(-50%); }
+  .gis-studio:has(.gis-inspector:not(.collapsed)) .map-hud {
+    transform: translateX(calc(-50% - var(--inspector-w) / 2));
+  }
+  .gis-studio:has(.gis-rail:not(.collapsed)):has(.gis-inspector:not(.collapsed)) .map-hud {
+    transform: translateX(calc(-50% - (var(--inspector-w) - var(--rail-w)) / 2));
+  }
+  /* Above the assistant button, the evidence button and the scale bar, which share the
+     bottom corners. */
+  .drawer-tab.left { left: 12px; bottom: 124px; }
+  .drawer-tab.right { right: 12px; bottom: 124px; }
+}
+
+/* Phone widths: the drawers become bottom sheets and the bottom bar keeps one row. */
+@media (max-width: 640px) {
+  .gis-resizer { display: none; }
+
+  .gis-rail.gis-glass,
+  .gis-inspector.gis-glass {
+    left: 0; right: 0; top: auto; bottom: 0; width: auto; z-index: 34;
+    height: min(72vh, 520px);
+    border-radius: 16px 16px 0 0;
+    border-left: 0; border-right: 0; border-bottom: 0;
+    padding: 16px 14px calc(var(--status-h) + 14px);
+    box-shadow: 0 -18px 44px rgba(0, 0, 0, 0.46);
+  }
+  .gis-rail.gis-glass.collapsed,
+  .gis-inspector.gis-glass.collapsed { transform: translateY(calc(100% + 32px)); }
+
+  /* One stack up the left side: triggers, then the view bar, then the attribution and the
+     telemetry bar. The assistant button keeps the right corner, so nothing overlaps it. */
+  .drawer-tab.left { left: 8px; right: auto; bottom: 140px; }
+  .drawer-tab.right { left: 97px; right: auto; bottom: 140px; }
+
+  .map-hud { left: 8px; right: auto; bottom: 96px; transform: none; max-width: calc(100% - 16px); }
+  .map-hud-secondary { display: none; }
+  .map-hud-more { display: block; }
+  .gis-studio .map-badge.crs { display: none; }
+}
+
+/* Tablet widths keep the floating panels but never let the view bar run under them. */
+@media (min-width: 641px) and (max-width: 1023px) {
+  .map-hud { bottom: 10px; }
+  .drawer-tab.left { bottom: 46px; }
+  .drawer-tab.right { bottom: 46px; }
 }
