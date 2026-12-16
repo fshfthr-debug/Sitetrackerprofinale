@@ -1814,6 +1814,12 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
 
 /* Phones: the 3D toolbar scrolls on one line and both drawers become bottom sheets. */
 @media (max-width: 620px) {
+  /* The page wrapper keeps an identity transform after its enter animation, which would
+     make fixed children position against the long page instead of the phone viewport. */
+  .page:has(.bim-viewer),
+  .page:has(.twin-progress-panel) {
+    transform: none !important;
+  }
   .bim-viewer .bim-stage {
     height: 360px !important;
     min-height: 360px !important;
