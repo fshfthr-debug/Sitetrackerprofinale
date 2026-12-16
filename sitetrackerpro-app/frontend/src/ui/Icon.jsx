@@ -54,6 +54,7 @@ import { ReactComponent as Mountain } from '../icons/mountain.svg';
 import { ReactComponent as Panel } from '../icons/panel.svg';
 import { ReactComponent as Pan } from '../icons/pan.svg';
 import { ReactComponent as Pen } from '../icons/pen.svg';
+import { ReactComponent as Pencil } from '../icons/pencil.svg';
 import { ReactComponent as Plus } from '../icons/plus.svg';
 import { ReactComponent as Print } from '../icons/print.svg';
 import { ReactComponent as Refresh } from '../icons/refresh.svg';
@@ -80,6 +81,7 @@ import { ReactComponent as TileBim } from '../icons/tile-bim.svg';
 import { ReactComponent as TileCost } from '../icons/tile-cost.svg';
 import { ReactComponent as TileMap } from '../icons/tile-map.svg';
 import { ReactComponent as TileTerrain } from '../icons/tile-terrain.svg';
+import { ReactComponent as Trash } from '../icons/trash.svg';
 import { ReactComponent as User } from '../icons/user.svg';
 import { ReactComponent as Wifi } from '../icons/wifi.svg';
 import { ReactComponent as X } from '../icons/x.svg';
@@ -136,6 +138,7 @@ const ICONS = {
   panel: Panel,
   pan: Pan,
   pen: Pen,
+  pencil: Pencil,
   plus: Plus,
   print: Print,
   refresh: Refresh,
@@ -162,6 +165,7 @@ const ICONS = {
   'tile-cost': TileCost,
   'tile-map': TileMap,
   'tile-terrain': TileTerrain,
+  trash: Trash,
   user: User,
   wifi: Wifi,
   x: X

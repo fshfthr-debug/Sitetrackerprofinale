@@ -4,6 +4,7 @@ import axios from 'axios';
 import Icon from '../ui/Icon';
 import { tr } from '../i18n/ui';
 import { BOQ_CSV_HEADERS, buildCsv, downloadCsv, parseBoqCsv } from '../csv';
+import { clearPendingEdit, registerPendingEdit } from '../shell/syncStatus';
 import BillPrintView from './BillPrintView';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
@@ -91,6 +92,15 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
   // changes it, so it is safe to open at any time.
   const [printOpen, setPrintOpen] = useState(false);
 
+  // Inline edit and delete of the contract BOQ lines. The server refuses both once a line is
+  // on a payment certificate, and delete also refuses a line with measurements, so its message
+  // is shown as-is instead of being guessed at.
+  const [editingId, setEditingId] = useState(null);
+  const [editLine, setEditLine] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+
   const load = useCallback(async () => {
     if (!projectId || !token) {
       setBoq(null);
@@ -107,10 +117,12 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
       setBoq(boqResponse.data);
       setRegister(registerResponse.data);
       setError('');
+      return boqResponse.data;
     } catch (err) {
       setBoq(null);
       setRegister(null);
       setError(err.response?.data?.error || tr('The measurement register could not be read. Try again in a moment.'));
+      return null;
     } finally {
       setLoading(false);
     }
@@ -260,6 +272,144 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
       setError(err.response?.data?.error || tr('The file could not be imported.'));
     } finally {
       setImporting(false);
+    }
+  };
+
+  const startEdit = (item) => {
+    setConfirmDeleteId(null);
+    setEditingId(String(item.id));
+    setEditLine({
+      itemNo: item.itemNo || '',
+      section: item.section || '',
+      description: item.description || '',
+      unit: item.unit || '',
+      contractQty: item.contractQty === null || item.contractQty === undefined ? '' : String(item.contractQty),
+      rate: item.rate === null || item.rate === undefined ? '' : String(item.rate)
+    });
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditLine(null);
+  };
+
+  useEffect(() => {
+    setEditingId(null);
+    setEditLine(null);
+    setConfirmDeleteId(null);
+  }, [projectId]);
+
+  const editingItem = editingId
+    ? items.find(item => String(item.id) === String(editingId)) || null
+    : null;
+
+  const editDirty = useMemo(() => {
+    if (!editingItem || !editLine) return false;
+    const text = value => (value === null || value === undefined ? '' : String(value));
+    return text(editLine.itemNo) !== text(editingItem.itemNo)
+      || text(editLine.section) !== text(editingItem.section || '')
+      || text(editLine.description) !== text(editingItem.description)
+      || text(editLine.unit) !== text(editingItem.unit)
+      || Number(editLine.contractQty) !== Number(editingItem.contractQty)
+      || Number(editLine.rate) !== Number(editingItem.rate);
+  }, [editLine, editingItem]);
+
+  const saveEditRef = useRef(null);
+
+  const handleSaveEdit = async (event) => {
+    if (event && event.preventDefault) event.preventDefault();
+    if (!projectId || !editingItem || savingEdit) return false;
+    if (!editLine
+      || !String(editLine.itemNo).trim()
+      || !String(editLine.description).trim()
+      || !String(editLine.unit).trim()) {
+      setError(tr('Enter the item number, description and unit before saving the line.'));
+      return false;
+    }
+    if (!Number.isFinite(Number(editLine.contractQty)) || Number(editLine.contractQty) < 0
+      || !Number.isFinite(Number(editLine.rate)) || Number(editLine.rate) < 0) {
+      setError(tr('Contract quantity and rate must be numbers of zero or more.'));
+      return false;
+    }
+    setSavingEdit(true);
+    setError('');
+    setNotice('');
+    try {
+      const response = await axios.patch(
+        `${API_URL}/api/projects/${projectId}/boq/items/${editingItem.id}`,
+        {
+          itemNo: editLine.itemNo,
+          section: editLine.section ? editLine.section : null,
+          description: editLine.description,
+          unit: editLine.unit,
+          contractQty: Number(editLine.contractQty),
+          rate: Number(editLine.rate)
+        },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setEditingId(null);
+      setEditLine(null);
+      const fresh = await load();
+      setNotice(
+        `${tr('Contract line')} ${response.data.itemNo} ${tr('updated')} · ` +
+        `${tr('contract sum')} ${amount(fresh?.contractSum ?? 0)} ETB`
+      );
+      return true;
+    } catch (err) {
+      setError(err.response?.data?.error || tr('The contract line could not be saved.'));
+      return false;
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  // An unsaved inline edit shows the global Save button and Ctrl+S / Cmd+S saves it.
+  saveEditRef.current = handleSaveEdit;
+  useEffect(() => {
+    if (!editingId || !projectId) return undefined;
+    const key = `boq-line:${projectId}:${editingId}`;
+    if (!editDirty) {
+      clearPendingEdit(key);
+      return undefined;
+    }
+    registerPendingEdit(key, {
+      label: 'BOQ line',
+      save: async () => {
+        const ok = await saveEditRef.current();
+        if (!ok) throw new Error('Could not save BOQ line.');
+      }
+    });
+    return () => clearPendingEdit(key);
+  }, [editingId, projectId, editDirty]);
+
+  const handleDeleteLine = async (item) => {
+    if (!projectId || deletingId) return;
+    setDeletingId(String(item.id));
+    setError('');
+    setNotice('');
+    try {
+      await axios.delete(
+        `${API_URL}/api/projects/${projectId}/boq/items/${item.id}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setConfirmDeleteId(null);
+      if (String(editingId) === String(item.id)) {
+        setEditingId(null);
+        setEditLine(null);
+      }
+      if (String(form.boqItemId) === String(item.id)) {
+        setForm(current => ({ ...current, boqItemId: '' }));
+      }
+      const fresh = await load();
+      setNotice(
+        `${tr('Contract line')} ${item.itemNo} ${tr('deleted')} · ` +
+        `${tr('contract sum')} ${amount(fresh?.contractSum ?? 0)} ETB`
+      );
+    } catch (err) {
+      setError(err.response?.data?.error || tr('The contract line could not be deleted.'));
+      setConfirmDeleteId(null);
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -708,26 +858,164 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
                     <th className="num">{tr('Certified')}</th>
                     <th className="num">{tr('Measured, not certified')}</th>
                     <th className="num">{tr('Left')}</th>
+                    <th className="num">{tr('Actions')}</th>
                   </tr>
                 </thead>
                 <tbody ref={boqRowsRef}>
                   {items.map(item => {
                     const measured = unclaimedByItem.get(String(item.id)) || 0;
                     const left = Number(item.contractQty) - Number(item.certifiedQty) - measured;
+                    const certified = Number(item.certifiedQty || 0) > 0;
+                    const isEditing = String(editingId) === String(item.id);
+                    const isDeleting = String(confirmDeleteId) === String(item.id);
+                    const busyDelete = String(deletingId) === String(item.id);
                     return (
-                      <tr key={item.id}>
-                        <td className="strong">{item.itemNo}</td>
-                        <td>
-                          {item.description}
-                          {item.section && <div className="helper">{item.section}</div>}
-                        </td>
-                        <td className="num">{quantity(item.contractQty)} {item.unit}</td>
-                        <td className="num">{quantity(item.certifiedQty)}</td>
-                        <td className="num">{quantity(measured)}</td>
-                        <td className="num" style={{ color: left < 0 ? 'var(--danger)' : undefined }}>
-                          {quantity(left)}
-                        </td>
-                      </tr>
+                      <React.Fragment key={item.id}>
+                        <tr>
+                          <td className="strong">{item.itemNo}</td>
+                          <td>
+                            {item.description}
+                            {item.section && <div className="helper">{item.section}</div>}
+                          </td>
+                          <td className="num">{quantity(item.contractQty)} {item.unit}</td>
+                          <td className="num">{quantity(item.certifiedQty)}</td>
+                          <td className="num">{quantity(measured)}</td>
+                          <td className="num" style={{ color: left < 0 ? 'var(--danger)' : undefined }}>
+                            {quantity(left)}
+                          </td>
+                          <td className="num">
+                            {certified ? (
+                              <span
+                                className="muted"
+                                title={tr('This line is on a payment certificate, so it can no longer be changed.')}
+                              >
+                                {tr('On a certificate')}
+                              </span>
+                            ) : isDeleting ? (
+                              <span className="boq-row-actions">
+                                <span className="boq-confirm-note">{tr('Delete line')} {item.itemNo}?</span>
+                                <button
+                                  type="button"
+                                  className="btn btn-sm boq-delete-confirm"
+                                  onClick={() => handleDeleteLine(item)}
+                                  disabled={busyDelete}
+                                >
+                                  {busyDelete ? tr('Deleting…') : tr('Delete')}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-sm"
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  disabled={busyDelete}
+                                >
+                                  {tr('Cancel')}
+                                </button>
+                              </span>
+                            ) : (
+                              <span className="boq-row-actions">
+                                <button
+                                  type="button"
+                                  className="icon-btn boq-icon-btn"
+                                  onClick={() => startEdit(item)}
+                                  title={tr('Edit line')}
+                                  aria-label={`${tr('Edit line')} ${item.itemNo}`}
+                                  disabled={isEditing}
+                                >
+                                  <Icon name="pencil" size={13} />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="icon-btn boq-icon-btn boq-icon-danger"
+                                  onClick={() => {
+                                    setEditingId(null);
+                                    setEditLine(null);
+                                    setConfirmDeleteId(String(item.id));
+                                  }}
+                                  title={tr('Delete line')}
+                                  aria-label={`${tr('Delete line')} ${item.itemNo}`}
+                                >
+                                  <Icon name="trash" size={13} />
+                                </button>
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                        {isEditing && editLine && (
+                          <tr className="boq-edit-row">
+                            <td colSpan={7}>
+                              <form className="form-grid three boq-edit-form" onSubmit={handleSaveEdit}>
+                                <div className="field">
+                                  <label>{tr('Item number')}</label>
+                                  <input
+                                    className="input"
+                                    value={editLine.itemNo}
+                                    onChange={event => setEditLine(current => ({ ...current, itemNo: event.target.value }))}
+                                    required
+                                  />
+                                </div>
+                                <div className="field">
+                                  <label>{tr('Section')}</label>
+                                  <input
+                                    className="input"
+                                    value={editLine.section}
+                                    onChange={event => setEditLine(current => ({ ...current, section: event.target.value }))}
+                                  />
+                                </div>
+                                <div className="field">
+                                  <label>{tr('Unit')}</label>
+                                  <input
+                                    className="input"
+                                    value={editLine.unit}
+                                    onChange={event => setEditLine(current => ({ ...current, unit: event.target.value }))}
+                                    required
+                                  />
+                                </div>
+                                <div className="field full">
+                                  <label>{tr('Description')}</label>
+                                  <input
+                                    className="input"
+                                    value={editLine.description}
+                                    onChange={event => setEditLine(current => ({ ...current, description: event.target.value }))}
+                                    required
+                                  />
+                                </div>
+                                <div className="field">
+                                  <label>{tr('Contract quantity')}</label>
+                                  <input
+                                    className="input"
+                                    type="number"
+                                    min="0"
+                                    step="0.001"
+                                    value={editLine.contractQty}
+                                    onChange={event => setEditLine(current => ({ ...current, contractQty: event.target.value }))}
+                                    required
+                                  />
+                                </div>
+                                <div className="field">
+                                  <label>{tr('Rate (ETB per unit)')}</label>
+                                  <input
+                                    className="input"
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={editLine.rate}
+                                    onChange={event => setEditLine(current => ({ ...current, rate: event.target.value }))}
+                                    required
+                                  />
+                                </div>
+                                <div className="field full toolbar-row" style={{ justifyContent: 'flex-end' }}>
+                                  <button type="button" className="btn btn-sm" onClick={cancelEdit} disabled={savingEdit}>
+                                    {tr('Cancel')}
+                                  </button>
+                                  <button type="submit" className="btn btn-primary btn-sm" disabled={savingEdit || !editDirty}>
+                                    <Icon name="save" size={12} /> {savingEdit ? tr('Saving…') : tr('Save line')}
+                                  </button>
+                                </div>
+                              </form>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
                     );
                   })}
                 </tbody>

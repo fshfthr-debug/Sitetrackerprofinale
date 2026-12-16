@@ -91,7 +91,8 @@ const HEADING_ALIASES = {
   'Measurement Register': 'Measurement register',
   'Programme Schedule': 'Programme schedule',
   'MoR Tax Audit': 'MoR tax audit',
-  'API Webhooks': 'API webhooks'
+  'API Webhooks': 'API webhooks',
+  'Project Guide': 'Project guide'
 };
 
 // Language changes re-render the shell (it subscribes through useTranslation), and every

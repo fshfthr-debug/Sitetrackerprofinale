@@ -111,7 +111,12 @@ const styles = {
     color: on ? 'var(--ink)' : 'var(--ink-3)',
     cursor: 'default'
   }),
-  error: { margin: 12, padding: 10, borderRadius: 8, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 11 }
+  error: { margin: 12, padding: 10, borderRadius: 8, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 11 },
+  input: { width: '100%', boxSizing: 'border-box', padding: '5px 6px', fontSize: 11, color: 'var(--ink)', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 6 },
+  editorRow: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 74px auto', gap: 6, alignItems: 'center', marginBottom: 6 },
+  editorField: { display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 8, fontSize: 10, color: 'var(--ink-3)' },
+  textarea: { width: '100%', boxSizing: 'border-box', minHeight: 92, resize: 'vertical', padding: '6px 7px', fontSize: 10.5, fontFamily: 'var(--font-mono)', lineHeight: 1.5, color: 'var(--ink)', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 6 },
+  notice: { margin: '0 0 8px', fontSize: 10.5, color: 'var(--signal-strong, var(--copper-strong))', lineHeight: 1.5 }
 };
 
 function materialFor(kind) {
@@ -172,6 +177,18 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
   const [cadBusy, setCadBusy] = useState(false);
   const [cadError, setCadError] = useState('');
   const [cadNotice, setCadNotice] = useState('');
+  // Admin-only storey and footprint editor for the twin drawer.
+  const [role, setRole] = useState('');
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editStoreys, setEditStoreys] = useState([]);
+  const [savingStoreyIndex, setSavingStoreyIndex] = useState(null);
+  const [footprintText, setFootprintText] = useState('');
+  const [footprintStoreys, setFootprintStoreys] = useState('');
+  const [footprintHeight, setFootprintHeight] = useState('');
+  const [savingFootprint, setSavingFootprint] = useState(false);
+  const [editNotice, setEditNotice] = useState('');
+  const [editError, setEditError] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
   const quantitiesRef = useRef([]);
   // A phone stacks the 4D stage and its inspector; every wider screen keeps them side by side.
   const device = useDevice();
@@ -181,6 +198,17 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
   const inspectorStyle = stacked ? styles.inspectorStacked : styles.inspector;
 
   const authHeaders = useMemo(() => (token ? { Authorization: `Bearer ${token}` } : {}), [token]);
+  const isAdmin = role === 'admin';
+
+  useEffect(() => {
+    if (!token) { setRole(''); return undefined; }
+    let cancelled = false;
+    fetch(`${API_URL}/auth/me`, { headers: authHeaders })
+      .then((response) => (response.ok ? response.json() : {}))
+      .then((payload) => { if (!cancelled) setRole(payload && payload.role ? String(payload.role) : ''); })
+      .catch(() => { if (!cancelled) setRole(''); });
+    return () => { cancelled = true; };
+  }, [token, authHeaders]);
 
   const summaryLevels = useMemo(() => storeyLevels(summary?.storeys || [], {
     totalStoreys: summary?.project?.totalStoreys,
@@ -381,6 +409,147 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     navigator.clipboard.writeText(text).then(() => setCopied(true)).catch(() => setCopied(false));
   };
 
+  // ------------------------------------------------------- storey editor -----
+  // Admin-only: storey names and elevations go through PATCH /storeys/:index and the building
+  // outline, storey count and storey height through PUT /footprint. Each save refreshes the
+  // twin summary so the stage is rebuilt from what the server stored.
+  const footprintTextFrom = (geojson) => {
+    const geometry = geojson && geojson.type === 'Feature' ? geojson.geometry : geojson;
+    const ring = geometry && geometry.type === 'Polygon' ? geometry.coordinates && geometry.coordinates[0] : null;
+    if (!Array.isArray(ring)) return '';
+    const closed = ring.length > 1
+      && ring[0][0] === ring[ring.length - 1][0]
+      && ring[0][1] === ring[ring.length - 1][1];
+    return (closed ? ring.slice(0, -1) : ring)
+      .filter((point) => Array.isArray(point) && point.length >= 2)
+      .map(([lon, lat]) => `${Number(lon)}, ${Number(lat)}`)
+      .join('\n');
+  };
+
+  const parseFootprintText = (text) => {
+    const lines = String(text || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const ring = [];
+    lines.forEach((line, index) => {
+      const parts = line.split(/[\s,;]+/).filter(Boolean);
+      const lon = Number(parts[0]);
+      const lat = Number(parts[1]);
+      if (parts.length < 2 || !Number.isFinite(lon) || !Number.isFinite(lat)
+        || lon < -180 || lon > 180 || lat < -90 || lat > 90) {
+        throw new Error(`${tr('Line')} ${index + 1}: ${tr('enter longitude and latitude in EPSG:4326.')}`);
+      }
+      ring.push([lon, lat]);
+    });
+    if (ring.length < 3) throw new Error(tr('Enter at least three corner points.'));
+    const first = ring[0];
+    const last = ring[ring.length - 1];
+    if (first[0] !== last[0] || first[1] !== last[1]) ring.push([first[0], first[1]]);
+    return { type: 'Polygon', coordinates: [ring] };
+  };
+
+  const toggleStoreyEditor = () => {
+    if (editorOpen) { setEditorOpen(false); return; }
+    setEditStoreys(summaryLevels.map((level) => ({
+      index: level.index,
+      name: level.name || '',
+      elevationM: String(level.elevationM ?? '')
+    })));
+    setFootprintText(footprintTextFrom(summary?.project?.footprintGeojson));
+    setFootprintStoreys(String(summary?.project?.totalStoreys ?? summaryLevels.length ?? 1));
+    setFootprintHeight(String(summary?.project?.typicalStoreyHeightM ?? 3.2));
+    setEditNotice('');
+    setEditError('');
+    setEditorOpen(true);
+  };
+
+  // Keep the rows in step with the summary after a save reloads it.
+  useEffect(() => {
+    if (!editorOpen) return;
+    setEditStoreys(summaryLevels.map((level) => ({
+      index: level.index,
+      name: level.name || '',
+      elevationM: String(level.elevationM ?? '')
+    })));
+  }, [editorOpen, summaryLevels]);
+
+  const updateEditStorey = (index, field, value) => {
+    setEditStoreys((list) => list.map((storey) => (storey.index === index ? { ...storey, [field]: value } : storey)));
+  };
+
+  const saveStorey = async (storey) => {
+    if (!projectId || !isAdmin || savingStoreyIndex !== null) return;
+    const name = String(storey.name || '').trim();
+    const elevationM = Number(storey.elevationM);
+    setEditError('');
+    setEditNotice('');
+    if (!name) { setEditError(tr('Enter a name for each storey.')); return; }
+    if (storey.elevationM === '' || !Number.isFinite(elevationM)) {
+      setEditError(tr('Enter an elevation in metres for each storey.'));
+      return;
+    }
+    setSavingStoreyIndex(storey.index);
+    try {
+      const response = await fetch(`${API_URL}/api/projects/${projectId}/storeys/${storey.index}`, {
+        method: 'PATCH',
+        headers: { ...authHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, elevationM })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || `${tr('The storey could not be saved')} (HTTP ${response.status}).`);
+      const savedName = payload.name ?? name;
+      const savedElevation = Number(payload.elevationM ?? elevationM);
+      setEditStoreys((list) => list.map((item) => (
+        item.index === storey.index
+          ? { ...item, name: savedName, elevationM: String(savedElevation) }
+          : item
+      )));
+      setEditNotice(`${tr('Storey')} ${savedName} ${tr('saved at')} ${savedElevation.toFixed(2)} m.`);
+      setReloadTick((value) => value + 1);
+    } catch (err) {
+      setEditError(err.message);
+    } finally {
+      setSavingStoreyIndex(null);
+    }
+  };
+
+  const saveBuildingFootprint = async () => {
+    if (!projectId || !isAdmin || savingFootprint) return;
+    setEditError('');
+    setEditNotice('');
+    let geojson;
+    try {
+      geojson = parseFootprintText(footprintText);
+    } catch (err) {
+      setEditError(err.message);
+      return;
+    }
+    const total = Number(footprintStoreys);
+    const height = Number(footprintHeight);
+    if (!Number.isInteger(total) || total < 1 || total > 40) {
+      setEditError(tr('Storeys must be a whole number from 1 to 40.'));
+      return;
+    }
+    if (footprintHeight === '' || !Number.isFinite(height) || height <= 0 || height > 10) {
+      setEditError(tr('Storey height must be above 0 and at most 10 metres.'));
+      return;
+    }
+    setSavingFootprint(true);
+    try {
+      const response = await fetch(`${API_URL}/api/projects/${projectId}/footprint`, {
+        method: 'PUT',
+        headers: { ...authHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ footprintGeojson: geojson, totalStoreys: total, typicalStoreyHeightM: height })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || `${tr('The footprint could not be saved')} (HTTP ${response.status}).`);
+      setEditNotice(tr('Footprint and storeys saved. The twin now uses the new outline.'));
+      setReloadTick((value) => value + 1);
+    } catch (err) {
+      setEditError(err.message);
+    } finally {
+      setSavingFootprint(false);
+    }
+  };
+
   // ---------------------------------------------------------------- data -----
   useEffect(() => {
     if (!projectId || !token) return undefined;
@@ -405,7 +574,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       .catch((err) => { if (!cancelled) setError(err.message); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [projectId, token, authHeaders]);
+  }, [projectId, token, authHeaders, reloadTick]);
 
   // --------------------------------------------------------------- scene -----
   useEffect(() => {
@@ -809,6 +978,15 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
             </button>
           </>
         )}
+        <button
+          type="button"
+          className="btn-small"
+          onClick={toggleStoreyEditor}
+          aria-pressed={editorOpen}
+          title={tr('Edit storey names, elevations and the building footprint')}
+        >
+          {tr('Edit Storeys & Footprint')}
+        </button>
         <button type="button" className="btn-small" onClick={() => sceneRef.current?.frameScene()}>
           {tr('Fit')}
         </button>
@@ -883,6 +1061,111 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
         </div>
 
         <aside style={inspectorStyle}>
+          {editorOpen && (
+            <div style={styles.card}>
+              <p style={styles.label}>{tr('Edit Storeys & Footprint')}</p>
+              {!isAdmin ? (
+                <p style={styles.hint}>
+                  {tr('Only an admin can change storeys or the footprint. Your role is')} {role || tr('member')}.
+                </p>
+              ) : (
+                <>
+                  {editError && (
+                    <div style={{ ...styles.error, margin: '0 0 8px' }} role="alert">{editError}</div>
+                  )}
+                  {editNotice && (
+                    <p style={styles.notice} role="status">{editNotice}</p>
+                  )}
+
+                  <p style={{ ...styles.label, marginTop: 0 }}>{tr('Storeys')}</p>
+                  {editStoreys.length === 0 && (
+                    <p style={styles.hint}>{tr('No storeys are stored for this project yet.')}</p>
+                  )}
+                  {editStoreys.map((storey) => (
+                    <div key={storey.index} style={styles.editorRow}>
+                      <input
+                        type="text"
+                        style={styles.input}
+                        value={storey.name}
+                        onChange={(event) => updateEditStorey(storey.index, 'name', event.target.value)}
+                        aria-label={`${tr('Storey name')} ${storey.index + 1}`}
+                        placeholder={tr('Storey name')}
+                      />
+                      <input
+                        type="number"
+                        step="0.01"
+                        style={styles.input}
+                        value={storey.elevationM}
+                        onChange={(event) => updateEditStorey(storey.index, 'elevationM', event.target.value)}
+                        aria-label={`${tr('Elevation (m)')} ${storey.index + 1}`}
+                        title={tr('Elevation in metres')}
+                      />
+                      <button
+                        type="button"
+                        className="btn-small"
+                        onClick={() => saveStorey(storey)}
+                        disabled={savingStoreyIndex !== null}
+                      >
+                        {savingStoreyIndex === storey.index ? tr('Saving…') : tr('Save')}
+                      </button>
+                    </div>
+                  ))}
+                  <p style={styles.hint}>{tr('Name and elevation in metres for each storey.')}</p>
+
+                  <p style={{ ...styles.label, marginTop: 10 }}>{tr('Building footprint')}</p>
+                  <label style={styles.editorField}>
+                    <span>{tr('Corner points — longitude, latitude (EPSG:4326), one per line')}</span>
+                    <textarea
+                      style={styles.textarea}
+                      value={footprintText}
+                      onChange={(event) => setFootprintText(event.target.value)}
+                      spellCheck={false}
+                      aria-label={tr('Building footprint coordinates')}
+                      placeholder={'38.7500, 8.9800\n38.7502, 8.9800\n38.7502, 8.9802\n38.7500, 8.9802'}
+                    />
+                  </label>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    <label style={styles.editorField}>
+                      <span>{tr('Storeys')}</span>
+                      <input
+                        type="number"
+                        min="1"
+                        max="40"
+                        step="1"
+                        style={styles.input}
+                        value={footprintStoreys}
+                        onChange={(event) => setFootprintStoreys(event.target.value)}
+                      />
+                    </label>
+                    <label style={styles.editorField}>
+                      <span>{tr('Storey height (m)')}</span>
+                      <input
+                        type="number"
+                        min="0.1"
+                        max="10"
+                        step="0.01"
+                        style={styles.input}
+                        value={footprintHeight}
+                        onChange={(event) => setFootprintHeight(event.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-small"
+                    onClick={saveBuildingFootprint}
+                    disabled={savingFootprint}
+                  >
+                    {savingFootprint ? tr('Saving…') : tr('Save footprint and storeys')}
+                  </button>
+                  <p style={styles.hint}>
+                    {tr('Admin only. Each change is written to the project audit trail.')}
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+
           {!detail && (
             <div style={styles.card}>
               <p style={styles.label}>{tr('Inspect')}</p>

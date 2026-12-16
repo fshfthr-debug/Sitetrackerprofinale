@@ -730,11 +730,11 @@ export default function CommandBar({
               ? tr('Step-by-Step Project Guide (0 → 100%)')
               : tr('Step-by-Step Project Guide — {percent}% complete').replace('{percent}', tourPercent)}
             aria-label={tourPercent === null
-              ? tr('Project guide')
-              : tr('Project guide, {percent}% complete').replace('{percent}', tourPercent)}
+              ? tr('Project Guide')
+              : tr('Project Guide, {percent}% complete').replace('{percent}', tourPercent)}
           >
             <Icon name="route" size={14} />
-            <span>{tr('Project guide')}</span>
+            <span>{tr('Project Guide')}</span>
             {tourPercent !== null && (
               <span className="cmd-tour-pct" aria-hidden="true">{tourPercent}%</span>
             )}

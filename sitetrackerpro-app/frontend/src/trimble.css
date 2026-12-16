@@ -1523,3 +1523,68 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
   .settings-grid,
   .settings-grid--four { grid-template-columns: 1fr; }
 }
+
+/* ------------------------------------------------- Cost & BOQ line actions */
+
+.boq-row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.boq-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--text-secondary);
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.boq-icon-btn:hover:not(:disabled) { color: var(--accent-brand); border-color: var(--accent-brand); }
+.boq-icon-btn:disabled { opacity: 0.45; cursor: default; }
+.boq-icon-danger:hover:not(:disabled) { color: var(--danger); border-color: var(--danger); }
+.boq-confirm-note { color: var(--text-secondary); font-size: 11px; white-space: nowrap; }
+.boq-delete-confirm {
+  color: #ffffff;
+  background: var(--danger);
+  border-color: var(--danger);
+}
+.boq-delete-confirm:hover:not(:disabled) { filter: brightness(1.06); }
+.boq-edit-row > td { background: var(--surface-2); }
+.boq-edit-form { margin: 4px 0; }
+
+/* ---------------------------------------------------- Terrain & Survey layout */
+
+/* The floating Cut & fill card starts to the right of the left drawing toolbar so it never
+   covers the Layers handle or the drawing tools. Phones keep the bottom-sheet rule. */
+@media (min-width: 768px) {
+  .gis-float { left: 68px; }
+}
+
+/* Inspector handle, Field evidence and the Site AI assistant share one right-aligned
+   vertical stack above the bottom bar on the map screen. Phones keep their own layout. */
+@media (min-width: 641px) {
+  body:has(.gis-studio) .ai-launcher-wrap {
+    right: 16px;
+    bottom: 84px;
+  }
+  body:has(.gis-studio) .evidence-launcher {
+    right: 16px;
+    bottom: 148px;
+  }
+  body:has(.gis-studio) .drawer-tab.right {
+    position: fixed;
+    right: 16px;
+    bottom: 200px;
+  }
+  /* An open Inspector drawer owns the right edge, so the two floating tools step left of it. */
+  body:has(.gis-studio):has(.gis-inspector:not(.collapsed)) .ai-launcher-wrap,
+  body:has(.gis-studio):has(.gis-inspector:not(.collapsed)) .evidence-launcher {
+    right: calc(var(--gis-inspector-w, 300px) + 28px);
+  }
+}

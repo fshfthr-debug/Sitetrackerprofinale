@@ -70,6 +70,27 @@ function normaliseStoreyUpdate(body, current = {}) {
     completionPct: normalisePercent(current.completion_pct ?? current.completionPct) ?? 0
   };
 
+  // Storey name and elevation are edited from the 3D twin drawer. Both are optional so a
+  // progress update from the timeline keeps the stored name and elevation unchanged.
+  const rawName = patch.name !== undefined ? patch.name
+    : (patch.storeyName !== undefined ? patch.storeyName : patch.storey_name);
+  if (rawName !== undefined) {
+    const name = String(rawName).trim();
+    if (!name || name.length > 60) {
+      throw Object.assign(new Error('name must be 1 to 60 characters'), { statusCode: 400 });
+    }
+    next.name = name;
+  }
+
+  const rawElevation = patch.elevationM !== undefined ? patch.elevationM : patch.elevation_m;
+  if (rawElevation !== undefined) {
+    const elevation = rawElevation === '' || rawElevation === null ? NaN : Number(rawElevation);
+    if (!Number.isFinite(elevation) || elevation < -1000 || elevation > 5000) {
+      throw Object.assign(new Error('elevationM must be a number in metres from -1000 to 5000'), { statusCode: 400 });
+    }
+    next.elevationM = Math.round(elevation * 1000) / 1000;
+  }
+
   if (patch.status !== undefined) {
     const status = String(patch.status);
     if (!STOREY_STATUSES.includes(status)) {
@@ -366,7 +387,7 @@ async function updateStorey(db, projectId, storeyIndex, body) {
 
   await provisionStoreys(db, projectId);
   const current = await db.query(
-    `SELECT id, storey_index, completion_pct, status
+    `SELECT id, storey_index, storey_name, elevation_m, completion_pct, status
        FROM project_storeys WHERE project_id = $1 AND storey_index = $2`,
     [projectId, index]
   );
@@ -374,13 +395,17 @@ async function updateStorey(db, projectId, storeyIndex, body) {
     throw Object.assign(new Error('Storey not found'), { statusCode: 404 });
   }
 
-  const next = normaliseStoreyUpdate(body, current.rows[0]);
+  const existing = current.rows[0];
+  const next = normaliseStoreyUpdate(body, existing);
+  const name = next.name !== undefined ? next.name : existing.storey_name;
+  const elevationM = next.elevationM !== undefined ? next.elevationM : Number(existing.elevation_m);
   const result = await db.query(
     `UPDATE project_storeys
-        SET completion_pct = $1, status = $2, updated_at = CURRENT_TIMESTAMP
-      WHERE project_id = $3 AND storey_index = $4
+        SET completion_pct = $1, status = $2, storey_name = $3, elevation_m = $4,
+            updated_at = CURRENT_TIMESTAMP
+      WHERE project_id = $5 AND storey_index = $6
       RETURNING id, storey_index, storey_name, elevation_m, completion_pct, status, ifc_storey_guid`,
-    [next.completionPct, next.status, projectId, index]
+    [next.completionPct, next.status, name, elevationM, projectId, index]
   );
   return result.rows[0];
 }

@@ -118,7 +118,7 @@ export default function GuidedTourDrawer({
   const total = status?.total ?? 6;
 
   return (
-    <aside className="drawer drawer--tour" role="dialog" aria-modal="true" aria-label={tr('Step-by-step project guide')}>
+    <aside className="drawer drawer--tour" role="dialog" aria-modal="true" aria-label={tr('Step-by-step Project Guide')}>
       <div className="drawer-head">
         <span className="tour-head-icon"><Icon name="route" size={16} /></span>
         <div className="drawer-head-copy">
