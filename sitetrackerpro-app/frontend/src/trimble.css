@@ -2158,3 +2158,137 @@ html[data-gis-theme='light'] .gis-studio .map-search-results {
   .bim-viewer .bim-side-right h4:first-of-type { padding-right: 62px; }
   .bim-viewer .bim-toolbar { background: var(--surface-raised); }
 }
+
+/* ============================================================================
+   Full-Screen workspace, pinned coordinate popover and copy toast
+   ========================================================================== */
+
+/* The six main workspaces use the full window width; other record pages keep a reading width. */
+.app-shell--command .app-main[data-screen="3d-viewer"],
+.app-shell--command .app-main[data-screen="gis"],
+.app-shell--command .app-main[data-screen="surveying"],
+.app-shell--command .app-main[data-screen="quantity-survey"],
+.app-shell--command .app-main[data-screen="certificates"],
+.app-shell--command .app-main[data-screen="project-dashboard"],
+.app-shell--command .app-main[data-screen="schedule"] {
+  max-width: none !important;
+}
+
+html.workspace-fullscreen,
+html.workspace-fullscreen body { overflow: hidden !important; }
+
+html.workspace-fullscreen .cmdbar,
+html.workspace-fullscreen .mobile-bottom,
+html.workspace-fullscreen .ai-launcher-wrap { display: none !important; }
+
+html.workspace-fullscreen .app-shell--command .app-main {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: auto;
+  z-index: 500;
+  background: var(--bg-canvas);
+}
+
+html.workspace-fullscreen .app-shell--command .app-main.app-main--gis { overflow: hidden; height: 100vh !important; }
+html.workspace-fullscreen .gis-studio { height: 100vh !important; }
+html.workspace-fullscreen .app-shell--command .app-main > .page {
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 12px 16px 20px !important;
+  box-sizing: border-box;
+}
+
+/* 3D BIM / IFC fills the viewport instead of stopping at a fixed stage height. */
+html.workspace-fullscreen .page:has(.twin-progress-panel) { padding: 8px 12px 12px !important; }
+html.workspace-fullscreen .twin-progress-panel {
+  display: flex; flex-direction: column; margin-top: 0; height: calc(100vh - 20px);
+}
+html.workspace-fullscreen .twin-progress-panel > .twin-progress-body {
+  flex: 1 1 auto; min-height: 0 !important;
+  grid-template-columns: minmax(0, 1fr) 320px !important;
+}
+html.workspace-fullscreen .twin-progress-panel > .twin-progress-body.is-stacked {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+html.workspace-fullscreen .twin-progress-stage { min-height: 0 !important; height: 100%; }
+html.workspace-fullscreen .twin-progress-inspector { max-height: none !important; }
+html.workspace-fullscreen .bim-viewer { height: calc(100vh - 20px) !important; }
+html.workspace-fullscreen .bim-viewer .bim-body { min-height: 0 !important; }
+html.workspace-fullscreen .bim-viewer .bim-stage { height: auto !important; flex: 1 1 auto; }
+
+.workspace-fullscreen-exit {
+  position: fixed; top: 10px; right: 12px; z-index: 620;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 10px; border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-raised); color: var(--text-primary);
+  font-family: inherit; font-size: 11px; font-weight: 650; cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+}
+.workspace-fullscreen-exit:hover { border-color: var(--copper); color: var(--copper-strong); }
+.workspace-fullscreen-exit kbd {
+  font-size: 9px; padding: 1px 4px; border-radius: 4px;
+  border: 1px solid var(--border-subtle); color: var(--text-secondary);
+}
+
+.cmd-fullscreen-toggle[aria-pressed='true'] { color: var(--copper); }
+
+/* Pinned coordinate popover: floats beside the pinned point on the map and the 3D stage. */
+.coord-pin-popover {
+  position: absolute; z-index: 46; width: 226px; max-width: calc(100% - 16px);
+  padding: 10px; border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-raised); color: var(--text-primary);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+  font-family: var(--font-sans, inherit); font-size: 11px; line-height: 1.4;
+  box-sizing: border-box; pointer-events: auto;
+}
+.gis-coord-popover { background: rgba(15, 30, 38, 0.94); color: #e6f0f2; }
+html[data-gis-theme='light'] .gis-coord-popover,
+html[data-theme='light'] .gis-coord-popover { background: rgba(255, 255, 255, 0.97); color: var(--text-primary); }
+.coord-pin-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.coord-pin-head strong { flex: 1; font-size: 11px; letter-spacing: 0.02em; }
+.coord-pin-close {
+  border: 0; background: transparent; color: var(--text-secondary);
+  padding: 3px; display: grid; place-items: center; cursor: pointer; border-radius: 4px;
+}
+.coord-pin-close:hover { color: var(--text-primary); background: var(--surface-card); }
+.coord-pin-value {
+  font-family: var(--font-mono, ui-monospace, monospace); font-size: 10.5px;
+  padding: 4px 6px; border-radius: 5px; margin-bottom: 5px;
+  background: var(--surface-card); border: 1px solid var(--border-subtle);
+  word-break: break-word;
+}
+.coord-pin-actions { display: flex; flex-direction: column; gap: 5px; margin-top: 7px; }
+.coord-pin-actions button {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 6px 8px; font-family: inherit; font-size: 10.5px; font-weight: 600;
+  border-radius: 6px; border: 1px solid var(--border-subtle);
+  background: var(--surface-card); color: var(--text-primary); cursor: pointer;
+}
+.coord-pin-actions button:hover:not(:disabled) { border-color: var(--copper); }
+.coord-pin-actions button.primary { background: var(--copper); border-color: var(--copper); color: #06231a; }
+.coord-pin-actions button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.twin-coord-popover { z-index: 8; }
+
+.coord-toast {
+  position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+  z-index: 700; max-width: min(90vw, 460px);
+  padding: 8px 14px; border-radius: 999px;
+  border: 1px solid var(--copper);
+  background: var(--surface-raised); color: var(--text-primary);
+  font-size: 11.5px; font-weight: 600; line-height: 1.35;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+  animation: coord-toast-in 0.16s ease-out;
+}
+.coord-toast.tone-error { border-color: var(--danger); color: var(--danger); }
+@keyframes coord-toast-in {
+  from { opacity: 0; transform: translate(-50%, -6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}

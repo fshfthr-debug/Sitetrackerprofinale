@@ -6,6 +6,7 @@ import Icon from '../ui/Icon';
 import LogoIcon from '../icons/logo-icon';
 import { BASEMAP_CHOICES } from '../gis/basemaps';
 import { resetGisToolbarLayout } from '../gis/DockableToolbar';
+import { useWorkspaceFullscreen } from './workspaceFullscreen';
 import { getWorkspaceSettings, sendGisCommand, subscribeWorkspaceSettings, updateWorkspaceSettings } from './workspaceSettings';
 import { getSyncStatus, runGlobalSave, subscribeSyncStatus } from './syncStatus';
 import { getOfflineStatus, subscribeOfflineStatus } from '../offline/fieldSync';
@@ -131,6 +132,7 @@ export default function CommandBar({
   activeTab
 }) {
   const { t } = useTranslation();
+  const { fullscreen, toggle: toggleFullscreen } = useWorkspaceFullscreen();
   const [role, setRole] = useState('');
   const [menu, setMenu] = useState(null);
   // Which sides of the mode-tab strip are hiding tabs. A narrow window scrolls the strip, and a
@@ -723,6 +725,17 @@ export default function CommandBar({
           )}
         </div>
 
+        <button
+          type="button"
+          className="cmd-icon cmd-fullscreen-toggle"
+          onClick={toggleFullscreen}
+          title={tr(fullscreen ? 'Exit Full Screen (Esc)' : 'Full Screen')}
+          aria-label={tr(fullscreen ? 'Exit Full Screen' : 'Full Screen')}
+          aria-pressed={fullscreen}
+        >
+          <Icon name={fullscreen ? 'minimize' : 'maximize'} size={15} />
+        </button>
+
                   <button type="button" className="cmd-icon" onClick={onToggleTheme} title={tr(theme === 'dark' ? 'Light GIS theme' : 'Dark GIS theme')} aria-label={tr('Toggle GIS theme')}>
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={15} />
         </button>
@@ -864,6 +877,16 @@ export default function CommandBar({
               <span>{tr('Field evidence')}</span>
             </button>
           )}
+          <button
+            type="button"
+            className="cmd-ribbon-btn cmd-ribbon-btn--fullscreen"
+            onClick={toggleFullscreen}
+            title={tr(fullscreen ? 'Exit Full Screen (Esc)' : 'Full Screen')}
+            aria-label={tr(fullscreen ? 'Exit Full Screen' : 'Full Screen')}
+          >
+            <Icon name={fullscreen ? 'minimize' : 'maximize'} size={14} />
+            <span>{tr(fullscreen ? 'Exit Full Screen' : 'Full Screen')}</span>
+          </button>
           <button
             type="button"
             className="cmd-ribbon-btn cmd-ribbon-btn--ai"

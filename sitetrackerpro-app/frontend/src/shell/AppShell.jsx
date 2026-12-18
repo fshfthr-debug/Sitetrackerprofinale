@@ -14,6 +14,8 @@ import SettingsModal from '../components/SettingsModal';
 import OfflineQueueDrawer from '../components/OfflineQueueDrawer';
 import { getWorkspaceSettings, updateWorkspaceSettings } from './workspaceSettings';
 import { runGlobalSave } from './syncStatus';
+import { setWorkspaceFullscreen, useWorkspaceFullscreen } from './workspaceFullscreen';
+import { copyActiveCoordinate, subscribeToast } from '../lib/coords';
 import { tr } from '../i18n/ui';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
@@ -562,6 +564,8 @@ export default function AppShell({
   const { t } = useTranslation();
   const [theme, setTheme] = useState(() => getWorkspaceSettings().gisTheme);
   const [activeTab, setActiveTab] = useState(() => TAB_FOR_SCREEN[currentScreen] || '');
+  const { fullscreen } = useWorkspaceFullscreen();
+  const [coordToast, setCoordToast] = useState(null);
 
   // Navigation is translated once here so the modules menu and the command palette
   // cannot drift apart.
@@ -582,6 +586,9 @@ export default function AppShell({
     };
   }, [theme]);
 
+  useEffect(() => subscribeToast(setCoordToast), []);
+  useEffect(() => () => setWorkspaceFullscreen(false), []);
+
   useEffect(() => {
     const onKey = event => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -596,6 +603,12 @@ export default function AppShell({
         event.preventDefault();
         runGlobalSave();
       }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'c' && !event.shiftKey && !event.altKey) {
+        const tag = String(event.target?.tagName || '').toLowerCase();
+        const editable = tag === 'input' || tag === 'textarea' || tag === 'select' || event.target?.isContentEditable;
+        const selection = typeof window.getSelection === 'function' ? String(window.getSelection() || '') : '';
+        if (!editable && !selection.trim() && copyActiveCoordinate()) event.preventDefault();
+      }
       if (event.key === '?' && !event.metaKey && !event.ctrlKey) {
         const tag = String(event.target?.tagName || '').toLowerCase();
         if (tag !== 'input' && tag !== 'textarea' && tag !== 'select') {
@@ -607,6 +620,7 @@ export default function AppShell({
         setCommandOpen(false);
         setAiOpen(false);
         setSettingsOpen(false);
+        setWorkspaceFullscreen(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -639,6 +653,7 @@ export default function AppShell({
   }, [locked]);
 
   const navigate = (screen, tabId) => {
+    setWorkspaceFullscreen(false);
     setCurrentScreen(screen);
     setActiveTab(tabId || TAB_FOR_SCREEN[screen] || '');
     setCommandOpen(false);
@@ -686,7 +701,27 @@ export default function AppShell({
         activeTab={activeTab}
       />
 
-      <main className={`app-main${currentScreen === 'gis' ? ' app-main--gis' : ''}${currentScreen === 'dashboard' ? ' app-main--dashboard bg-contour-pattern' : ''}`}>{children}</main>
+      <main data-screen={currentScreen} className={`app-main${currentScreen === 'gis' ? ' app-main--gis' : ''}${currentScreen === 'dashboard' ? ' app-main--dashboard bg-contour-pattern' : ''}`}>{children}</main>
+
+      {fullscreen && (
+        <button
+          type="button"
+          className="workspace-fullscreen-exit"
+          onClick={() => setWorkspaceFullscreen(false)}
+          title={tr('Exit Full Screen (Esc)')}
+          aria-label={tr('Exit Full Screen')}
+        >
+          <Icon name="minimize" size={15} />
+          <span>{tr('Exit Full Screen')}</span>
+          <kbd>Esc</kbd>
+        </button>
+      )}
+
+      {coordToast && (
+        <div className={`coord-toast tone-${coordToast.tone || 'ok'}`} role="status" aria-live="polite">
+          {coordToast.message}
+        </div>
+      )}
 
       <GuidedTourDrawer
         open={tourOpen}

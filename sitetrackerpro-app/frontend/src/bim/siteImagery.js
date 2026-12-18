@@ -7,9 +7,10 @@
 // instead — north up, at true scale, centred on the scene's own origin — so the
 // model stands on its real roads, its real neighbours and its real compound wall.
 //
-// The patch is deliberately finite. Imagery stops at its edge and fades into the
-// procedural land behind it, which is what still carries the ground to the
-// horizon; a tile mosaic cannot do that, and repeating it would invent a city.
+// The patch is a 5x5 stitched tile grid at zoom 18 (about 750 m across at Addis
+// Ababa's latitude), centred on the site. Its edge is dissolved by a wide radial
+// fade and the stage's radial FogExp2 horizon, so orbiting never meets a hard
+// green border; the procedural land and fog still carry the ground to the horizon.
 //
 // Nothing is stored: the tiles come from the same Esri service the GIS map uses
 // (gis/basemaps.js), which is already allowed by the backend's Content-Security-
@@ -60,12 +61,12 @@ function loadTile(url) {
   });
 }
 
-// Fade the mosaic to nothing towards its edge, so the real ground dissolves into the
-// generated land rather than ending on a straight seam.
+// Fade the outer ring of the mosaic to nothing, so the real ground dissolves into the
+// generated land and the horizon fog instead of ending on a straight seam.
 function fadeEdges(ctx, size, centreX, centreY) {
   const fade = ctx.createRadialGradient(
-    centreX, centreY, size * 0.3,
-    centreX, centreY, size * 0.56
+    centreX, centreY, size * 0.36,
+    centreX, centreY, size * 0.64
   );
   fade.addColorStop(0, 'rgba(255, 255, 255, 1)');
   fade.addColorStop(1, 'rgba(255, 255, 255, 0)');
@@ -87,7 +88,10 @@ function fadeEdges(ctx, size, centreX, centreY) {
  * `offsetM` is [east, north] metres from the site to the patch's middle: the tile
  * grid lands on whole tiles, so its centre is rarely exactly the site.
  */
-export async function loadSiteImagery({ lat, lng, spanM, basemapId = GROUND_IMAGERY_BASEMAP, tileCount = 4 } = {}) {
+export const GROUND_IMAGERY_ZOOM = 18;
+export const GROUND_IMAGERY_TILES = 5;
+
+export async function loadSiteImagery({ lat, lng, spanM, basemapId = GROUND_IMAGERY_BASEMAP, tileCount = GROUND_IMAGERY_TILES, zoom: requestedZoom = GROUND_IMAGERY_ZOOM } = {}) {
   const raster = rasterBasemap(basemapId);
   if (!raster || !Array.isArray(raster.tiles) || raster.tiles.length === 0) return null;
 
@@ -97,16 +101,12 @@ export async function loadSiteImagery({ lat, lng, spanM, basemapId = GROUND_IMAG
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 85) return null;
   if (!Number.isFinite(span) || span <= 0) return null;
 
-  const side = clamp(Math.round(tileCount), 2, 6);
+  const side = clamp(Math.round(tileCount), 3, 6);
   const size = side * TILE_PIXELS;
-  // The zoom that makes the mosaic about `span` metres across; clamped so a large
-  // building still gets detail and a small one still gets context.
-  const wantedMetresPerPixel = span / size;
-  const idealZoom = Math.log2(
-    (METRES_PER_PIXEL_ZOOM_0 * Math.cos(toRadians(latitude))) / wantedMetresPerPixel
-  );
+  // Fixed zoom 18: a 5x5 grid covers about 750 m of ground here, close enough to the
+  // 500 m context needed to read roads and neighbours around the plot.
   const maxZoom = Math.min(19, Number(raster.maxZoom) || 19);
-  const zoom = clamp(Math.round(idealZoom), 12, maxZoom);
+  const zoom = clamp(Math.round(Number(requestedZoom) || GROUND_IMAGERY_ZOOM), 12, maxZoom);
   const mpp = metresPerPixel(latitude, zoom);
 
   const site = worldPixel(latitude, longitude, zoom);

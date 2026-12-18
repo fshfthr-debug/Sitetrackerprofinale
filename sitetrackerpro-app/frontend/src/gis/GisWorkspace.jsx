@@ -36,6 +36,18 @@ import { tr } from '../i18n/ui';
 import { clearPendingEdit, registerPendingEdit } from '../shell/syncStatus';
 import { DWG_NOTICE, isDwgFile } from '../bim/cadStructure';
 import BaselineTerrainButton from '../terrain/BaselineTerrainButton';
+import { useWorkspaceFullscreen } from '../shell/workspaceFullscreen';
+import {
+  clearLockedCoordinate,
+  copyCoordinateText,
+  formatLatLngPoint,
+  formatUtm37N,
+  setBuildingAnchor,
+  setHoverCoordinate,
+  setLockedCoordinate,
+  showToast,
+  UTM37N_LABEL
+} from '../lib/coords';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
 
@@ -223,6 +235,9 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
   const [localBasemap, setLocalBasemap] = useState(null);
   const [selected, setSelected] = useState(null);
   const [savingView, setSavingView] = useState(false);
+  const [coordPin, setCoordPin] = useState(null);
+  const [savingAnchor, setSavingAnchor] = useState(false);
+  const { fullscreen, toggle: toggleFullscreen } = useWorkspaceFullscreen();
   const [crsList, setCrsList] = useState([]);
   const [cursor, setCursor] = useState(null);
   // Georeferenced GLB on the map: the resolved placement from the API plus the layer status.
@@ -367,6 +382,26 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
 
   const authHeaders = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token]);
 
+  const clearCoordPin = () => {
+    setCoordPin(null);
+    clearLockedCoordinate();
+  };
+
+  const saveCoordAsAnchor = async () => {
+    if (!coordPin || savingAnchor) return;
+    if (!projectId) { showToast('Open a project first', 'error'); return; }
+    setSavingAnchor(true);
+    try {
+      await setBuildingAnchor({ projectId, token, point: coordPin });
+      showToast(`Building anchor set to ${formatLatLngPoint(coordPin)}`);
+      clearCoordPin();
+    } catch (err) {
+      showToast(err?.response?.data?.error || err?.message || 'Could not set building anchor', 'error');
+    } finally {
+      setSavingAnchor(false);
+    }
+  };
+
   // ---------------------------------------------------------------------------
   // Map lifecycle. The style is built from a locally served OSM extract, so no request leaves
   // the origin and the strict connect-src policy stays in place.
@@ -388,6 +423,16 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
     mapRef.current = map;
     if (typeof window !== 'undefined') window.__gisMap = map;
 
+    // The full-screen toggle changes the container without a window resize, so MapLibre is
+    // resized from the container itself.
+    let resizeObserver = null;
+    if (typeof ResizeObserver !== 'undefined' && mapContainer.current) {
+      resizeObserver = new ResizeObserver(() => {
+        try { map.resize(); } catch (err) { /* map may already be tearing down */ }
+      });
+      resizeObserver.observe(mapContainer.current);
+    }
+
     map.on('error', event => console.warn('Map error:', event && event.error ? event.error.message : event));
     // Zoom and bearing live in the dockable navigation toolbar, so MapLibre's own control
     // is not added: two sets of zoom buttons would sit on top of each other.
@@ -398,22 +443,51 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
     // Every setStyle replaces the layer lists, so managed layers are re-applied after a style load.
     map.on('style.load', () => setStyleVersion(version => version + 1));
 
+    const pinBlocked = () => annotationModeRef.current
+      || ['measure', 'draw', 'cut-fill'].includes(String(activeToolRef.current || ''));
+    const pinAt = event => {
+      if (pinBlocked()) return;
+      const { lng, lat } = event.lngLat;
+      setCoordPin({ lng, lat, px: event.point.x, py: event.point.y });
+      setLockedCoordinate({ lat, lng });
+    };
+
     map.on('click', event => {
-      if (annotationModeRef.current) return;
-      const features = map.queryRenderedFeatures(event.point).filter(feature =>
-        String(feature.layer.id).startsWith('gislayer-') && feature.properties
-      );
-      if (features.length === 0) { setSelected(null); return; }
-      const feature = features[0];
-      setSelected({
-        layerId: feature.layer.id,
-        properties: feature.properties,
-        geometryType: feature.geometry && feature.geometry.type
-      });
+      if (!annotationModeRef.current) {
+        const features = map.queryRenderedFeatures(event.point).filter(feature =>
+          String(feature.layer.id).startsWith('gislayer-') && feature.properties
+        );
+        if (features.length === 0) {
+          setSelected(null);
+        } else {
+          const feature = features[0];
+          setSelected({
+            layerId: feature.layer.id,
+            properties: feature.properties,
+            geometryType: feature.geometry && feature.geometry.type
+          });
+        }
+      }
+      pinAt(event);
     });
 
-    map.on('mousemove', event => setCursor({ lng: event.lngLat.lng, lat: event.lngLat.lat }));
-    map.on('mouseout', () => setCursor(null));
+    map.on('contextmenu', event => {
+      event.preventDefault();
+      pinAt(event);
+    });
+
+    map.on('mousemove', event => {
+      setCursor({ lng: event.lngLat.lng, lat: event.lngLat.lat });
+      setHoverCoordinate({ lat: event.lngLat.lat, lng: event.lngLat.lng });
+    });
+    map.on('mouseout', () => { setCursor(null); setHoverCoordinate(null); });
+    map.on('move', () => {
+      setCoordPin(prev => {
+        if (!prev) return prev;
+        const point = map.project([prev.lng, prev.lat]);
+        return { ...prev, px: point.x, py: point.y };
+      });
+    });
 
     // The shipped extract is optional now: it is the offline basemap, loaded in the
     // background so choosing it is instant. A failure only matters for that choice.
@@ -429,6 +503,8 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
 
     return () => {
       cancelled = true;
+      if (resizeObserver) resizeObserver.disconnect();
+      setHoverCoordinate(null);
       markersRef.current.forEach(marker => marker.remove());
       markersRef.current = [];
       const map = mapRef.current;
@@ -3174,6 +3250,36 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               style={{ ...styles.map, height: '100%', border: 0, borderRadius: 0 }}
             />
 
+            {coordPin && (
+              <div
+                className="coord-pin-popover gis-coord-popover gis-glass"
+                style={{ left: Math.max(8, coordPin.px + 12), top: Math.max(8, coordPin.py + 12) }}
+                role="dialog"
+                aria-label={tr('Pinned coordinate')}
+              >
+                <div className="coord-pin-head">
+                  <Icon name="mapPin" size={13} />
+                  <strong>{tr('Pinned point')}</strong>
+                  <button type="button" className="coord-pin-close" onClick={clearCoordPin} aria-label={tr('Close pinned point')}>
+                    <Icon name="x" size={12} />
+                  </button>
+                </div>
+                <div className="coord-pin-value">{formatLatLngPoint(coordPin)}</div>
+                <div className="coord-pin-value">{formatUtm37N(coordPin)}</div>
+                <div className="coord-pin-actions">
+                  <button type="button" onClick={() => copyCoordinateText(formatLatLngPoint(coordPin), 'Lat/Lng')}>
+                    <Icon name="clipboard" size={11} /> {tr('Copy Lat/Lng')}
+                  </button>
+                  <button type="button" onClick={() => copyCoordinateText(formatUtm37N(coordPin), UTM37N_LABEL)}>
+                    <Icon name="clipboard" size={11} /> {tr('Copy UTM 37N')}
+                  </button>
+                  <button type="button" className="primary" onClick={saveCoordAsAnchor} disabled={savingAnchor || !projectId}>
+                    <Icon name="mapPin" size={11} /> {savingAnchor ? tr('Saving…') : tr('Set as Project Building Anchor')}
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="gis-hud">
             <div className="map-top">
               <div className="map-search">
@@ -3229,6 +3335,9 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               rightInset={inspectorOpen ? effectiveInspectorWidth : 0}
             >
             <div className="map-hud" role="toolbar" aria-label={tr('Map view controls')}>
+              <button type="button" className="map-hud-btn" onClick={toggleFullscreen} title={tr(fullscreen ? 'Exit Full Screen (Esc)' : 'Full Screen (Esc to exit)')}>
+                <Icon name={fullscreen ? 'minimize' : 'maximize'} size={13} /><span>{fullscreen ? tr('Exit') : tr('Full Screen')}</span>
+              </button>
               <button type="button" className="map-hud-btn" onClick={fitProject} title={tr("Fit project extent (F)")}>
                 <Icon name="maximize" size={13} /><span>{tr("Fit")}</span>
               </button>

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import Icon from '../ui/Icon';
+import FullScreenButton from '../ui/FullScreenButton';
 import { tr } from '../i18n/ui';
 import IpcPrintView from './IpcPrintView';
 import './CertificatesScreen.css';
@@ -353,6 +354,7 @@ export default function CertificatesScreen({ token, activeProject, setCurrentScr
           <button type="button" className="btn btn-sm" onClick={load} disabled={!projectId || loading}>
             <Icon name="refresh" size={12} /> {loading ? tr('Reading…') : tr('Refresh')}
           </button>
+          <FullScreenButton className="btn btn-sm" />
         </div>
       </div>
 

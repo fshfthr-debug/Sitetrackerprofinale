@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import Icon from '../ui/Icon';
+import FullScreenButton from '../ui/FullScreenButton';
 import { tr } from '../i18n/ui';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
@@ -150,6 +151,7 @@ export default function ScheduleScreen({ token, activeProject, setCurrentScreen 
             <label>{tr('Project')}</label>
             <strong>{activeProject?.name || tr('None — set it in the top bar')}</strong>
           </div>
+          <FullScreenButton className="btn btn-sm" />
           <button type="button" className="btn btn-sm" onClick={load} disabled={!projectId || loading}>
             <Icon name="refresh" size={12} /> {loading ? tr('Reading…') : tr('Refresh')}
           </button>

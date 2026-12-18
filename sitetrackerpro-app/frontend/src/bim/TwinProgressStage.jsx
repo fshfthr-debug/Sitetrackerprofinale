@@ -6,6 +6,19 @@ import { useDevice, DEVICE_PHONE } from '../device';
 import { clearPendingEdit, registerPendingEdit } from '../shell/syncStatus';
 import { addStageEnvironment } from './stageEnvironment';
 import { addSurveyGround, formatDatum, SURVEY_CRS } from './surveyGround';
+import Icon from '../ui/Icon';
+import FullScreenButton from '../ui/FullScreenButton';
+import {
+  clearLockedCoordinate,
+  copyCoordinateText,
+  formatLatLngPoint,
+  formatUtm37N,
+  setBuildingAnchor,
+  setHoverCoordinate,
+  setLockedCoordinate,
+  showToast,
+  UTM37N_LABEL
+} from '../lib/coords';
 import { GROUND_IMAGERY_ATTRIBUTION } from './siteImagery';
 import {
   disposeGroundMarker,
@@ -204,6 +217,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
   // needs to line a design up with the site rather than with a guessed place.
   const [picked, setPicked] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [anchorSaving, setAnchorSaving] = useState(false);
   // See the concrete and the steel together, see the steel alone, or just the trade
   // the site is working on: a real stage of the build, not a whole floor at once.
   const [xray, setXray] = useState(false);
@@ -494,9 +508,35 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
 
   // Copies the coordinate as text, so it can be pasted into a design file or a survey record.
   const copyPicked = () => {
-    const text = formatLatLng(picked);
-    if (!text || !navigator.clipboard || !navigator.clipboard.writeText) return;
-    navigator.clipboard.writeText(text).then(() => setCopied(true)).catch(() => setCopied(false));
+    const text = formatLatLngPoint(picked);
+    if (!text) return;
+    copyCoordinateText(text, 'Lat/Lng').then((ok) => setCopied(Boolean(ok)));
+  };
+
+  const copyPickedUtm = () => {
+    const text = formatUtm37N(picked);
+    if (text) copyCoordinateText(text, UTM37N_LABEL);
+  };
+
+  const setAnchorFromPicked = async () => {
+    if (!picked || anchorSaving) return;
+    if (!projectId) { showToast('Open a project first', 'error'); return; }
+    setAnchorSaving(true);
+    try {
+      await setBuildingAnchor({
+        projectId,
+        token,
+        point: { lat: picked.lat, lng: picked.lon },
+        elevation: summary ? summary.placement?.anchor?.elevation : undefined
+      });
+      showToast(`Building anchor set to ${formatLatLngPoint(picked)}`);
+      clearLockedCoordinate();
+      setPicked(null);
+    } catch (err) {
+      showToast(err?.response?.data?.error || err?.message || 'Could not set building anchor', 'error');
+    } finally {
+      setAnchorSaving(false);
+    }
   };
 
   // ------------------------------------------------------- storey editor -----
@@ -740,6 +780,13 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     });
     return () => clearPendingEdit(key);
   }, [editorOpen, isAdmin, projectId, editorDirty]);
+
+  // A new building anchor saved from the map or this stage reloads the twin summary.
+  useEffect(() => {
+    const onGeoref = () => setReloadTick((value) => value + 1);
+    window.addEventListener('stp:georef-updated', onGeoref);
+    return () => window.removeEventListener('stp:georef-updated', onGeoref);
+  }, []);
 
   // ---------------------------------------------------------------- data -----
   useEffect(() => {
@@ -1110,6 +1157,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       syncTheme: () => {
         refreshStructuralTheme();
         surveyGround.refreshTheme();
+        stage.refreshTheme?.();
         updateCompass();
         applyVisualState(lastScrub, lastStage);
       },
@@ -1153,34 +1201,68 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    const onClick = (event) => {
+    const rayAt = (event) => {
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
       const hit = raycaster.intersectObjects(root.children, true).find((entry) => entry.object.visible);
+      return { rect, hit };
+    };
 
-      // The coordinate is read from the surface the click touched: the building's own face when it
-      // landed on the building, the ground plane otherwise. The stage's origin is the survey
-      // anchor (or the footprint's middle), so the metres become the place under the pointer.
+    // Locks the clicked point on the ground (or building face) and puts it in the shared store so
+    // Ctrl+C copies it. A right-click locks the same point without changing the selected level.
+    const lockPointAt = (event, hit) => {
       const point = groundPointFromEvent(event, { camera, renderer, raycaster, hit });
-      if (point && sitePoint) {
-        const { eastM, northM } = stagePointToMetres(point);
-        const latLng = latLngFromStageMetres(sitePoint, eastM, northM);
-        if (latLng) {
-          const span = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3()).length();
-          placeGroundMarker(pickMarker, point, Math.max(span / 40, 0.35));
-          setPicked({ ...latLng, eastM, northM });
-          setCopied(false);
+      if (!point || !sitePoint) return;
+      const { eastM, northM } = stagePointToMetres(point);
+      const latLng = latLngFromStageMetres(sitePoint, eastM, northM);
+      if (!latLng) return;
+      const span = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3()).length();
+      placeGroundMarker(pickMarker, point, Math.max(span / 40, 0.35));
+      const stageEl = host.parentElement;
+      const stageRect = stageEl ? stageEl.getBoundingClientRect() : renderer.domElement.getBoundingClientRect();
+      const screenX = event.clientX - stageRect.left;
+      const screenY = event.clientY - stageRect.top;
+      setPicked({
+        ...latLng,
+        eastM,
+        northM,
+        screen: {
+          x: Math.max(8, Math.min(screenX + 12, Math.max(stageRect.width - 236, 8))),
+          y: Math.max(8, Math.min(screenY - 12, Math.max(stageRect.height - 190, 8)))
         }
-      }
+      });
+      setCopied(false);
+      setLockedCoordinate({ lat: latLng.lat, lng: latLng.lon });
+    };
 
+    const onClick = (event) => {
+      const { hit } = rayAt(event);
+      lockPointAt(event, hit);
       if (!hit) { setSelectedIndex(null); return; }
       let node = hit.object;
       while (node && node.userData.storeyIndex === undefined && node !== root) node = node.parent;
       if (node && node.userData.storeyIndex !== undefined) setSelectedIndex(Number(node.userData.storeyIndex));
     };
+    const onContextMenu = (event) => {
+      event.preventDefault();
+      const { hit } = rayAt(event);
+      lockPointAt(event, hit);
+    };
+    const onMouseMove = (event) => {
+      if (!sitePoint) return;
+      const point = groundPointFromEvent(event, { camera, renderer });
+      if (!point) return;
+      const { eastM, northM } = stagePointToMetres(point);
+      const latLng = latLngFromStageMetres(sitePoint, eastM, northM);
+      if (latLng) setHoverCoordinate({ lat: latLng.lat, lng: latLng.lon });
+    };
+    const onMouseLeave = () => setHoverCoordinate(null);
     renderer.domElement.addEventListener('click', onClick);
+    renderer.domElement.addEventListener('contextmenu', onContextMenu);
+    renderer.domElement.addEventListener('mousemove', onMouseMove);
+    renderer.domElement.addEventListener('mouseleave', onMouseLeave);
 
     renderer.setAnimationLoop(() => {
       controls.update();
@@ -1190,6 +1272,10 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     const cleanup = sceneRef.current.dispose;
     return () => {
       renderer.domElement.removeEventListener('click', onClick);
+      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
+      renderer.domElement.removeEventListener('mousemove', onMouseMove);
+      renderer.domElement.removeEventListener('mouseleave', onMouseLeave);
+      setHoverCoordinate(null);
       observer.disconnect();
       themeObserver.disconnect();
       renderer.setAnimationLoop(null);
@@ -1299,6 +1385,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
         <button type="button" className="btn-small twin-head-action" onClick={() => sceneRef.current?.frameScene()} style={{ background: 'var(--surface-card)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }}>
           {tr('Fit')}
         </button>
+        <FullScreenButton className="btn-small twin-head-action twin-head-action--fullscreen" />
         </div>
       </div>
 
@@ -1401,6 +1488,35 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
               <span className="twin-compass-n">N</span>
             </span>
           </div>
+          {picked && (
+            <div
+              className="coord-pin-popover twin-coord-popover"
+              style={picked.screen ? { left: picked.screen.x, top: picked.screen.y } : { left: 10, top: 46 }}
+              role="dialog"
+              aria-label={tr('Pinned coordinate')}
+            >
+              <div className="coord-pin-head">
+                <Icon name="mapPin" size={13} />
+                <strong>{tr('Pinned point')}</strong>
+                <button type="button" className="coord-pin-close" onClick={() => { setPicked(null); clearLockedCoordinate(); }} aria-label={tr('Close pinned point')}>
+                  <Icon name="x" size={12} />
+                </button>
+              </div>
+              <div className="coord-pin-value">{formatLatLngPoint(picked)}</div>
+              <div className="coord-pin-value">{formatUtm37N(picked)}</div>
+              <div className="coord-pin-actions">
+                <button type="button" onClick={copyPicked}>
+                  <Icon name="clipboard" size={11} /> {copied ? tr('Copied') : tr('Copy Lat/Lng')}
+                </button>
+                <button type="button" onClick={copyPickedUtm}>
+                  <Icon name="clipboard" size={11} /> {tr('Copy UTM 37N')}
+                </button>
+                <button type="button" className="primary" onClick={setAnchorFromPicked} disabled={anchorSaving || !projectId}>
+                  <Icon name="mapPin" size={11} /> {anchorSaving ? tr('Saving…') : tr('Set as Project Building Anchor')}
+                </button>
+              </div>
+            </div>
+          )}
           <div className="twin-timeline-dock" role="group" aria-label={tr('4D timeline scrubber')}>
             <div className="twin-timeline-head">
               <span className="twin-timeline-title">{tr('4D Timeline')}</span>

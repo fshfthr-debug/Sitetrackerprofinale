@@ -18,7 +18,8 @@
 // ============================================================================
 
 import * as THREE from 'three';
-import { loadSiteImagery } from './siteImagery';
+import { loadSiteImagery, GROUND_IMAGERY_TILES, GROUND_IMAGERY_ZOOM } from './siteImagery';
+import { readThemeToken } from './themeTokens';
 
 const SKY_TOP = '#5f9fca';
 const SKY_MID = '#b4d5e8';
@@ -175,9 +176,15 @@ export function addStageEnvironment(scene, { renderer, tileSize = 60 } = {}) {
   land.receiveShadow = true;
   scene.add(land);
 
-  // Haze ties the ground into the sky at distance, so the plane has no visible edge.
+  // Radial exponential haze, matched to the canvas background, dissolves both the satellite
+  // mosaic edge and the far ground smoothly so orbiting never meets a hard green border.
   const previousFog = scene.fog;
-  scene.fog = new THREE.Fog(new THREE.Color(HAZE), 360, 800);
+  const fogColor = () => new THREE.Color(readThemeToken('--bg-canvas', HAZE));
+  const fog = new THREE.FogExp2(fogColor(), 0.0026);
+  scene.fog = fog;
+  const refreshTheme = () => {
+    if (fog && fog.color) fog.color.copy(fogColor());
+  };
 
   // The ground is sized from the model: one texture tile per `metres` of ground,
   // 120 tiles across, so a 2 m fixture and a 200 m building both see field detail
@@ -189,13 +196,10 @@ export function addStageEnvironment(scene, { renderer, tileSize = 60 } = {}) {
     const extent = THREE.MathUtils.clamp(next * LAND_TILES, MIN_LAND, MAX_LAND);
     land.scale.set(extent, extent, 1);
     texture.repeat.set(LAND_TILES, LAND_TILES);
-    // Keep the fade inside the camera's far plane so the ground is never cut off
-    // in clear air.
-    const far = Math.min(extent * 0.75, 4400);
-    const near = far * 0.45;
-    if (scene.fog && scene.fog.isFog) {
-      scene.fog.near = near;
-      scene.fog.far = far;
+    // FogExp2 density is tied to the ground extent: the horizon stays visible, the plane's
+    // edge and the mosaic border always dissolve into the sky colour.
+    if (fog && fog.isFogExp2) {
+      fog.density = THREE.MathUtils.clamp(1.15 / Math.max(extent, 520), 0.0012, 0.0052);
     }
   };
   setTileSize(tileSize);
@@ -227,7 +231,14 @@ export function addStageEnvironment(scene, { renderer, tileSize = 60 } = {}) {
     if (key === imageryKey && imageryLayer) return Promise.resolve(imageryLayer);
     imageryKey = key;
 
-    return loadSiteImagery({ lat: latitude, lng: longitude, spanM: span, basemapId })
+    return loadSiteImagery({
+      lat: latitude,
+      lng: longitude,
+      spanM: span,
+      basemapId,
+      tileCount: GROUND_IMAGERY_TILES,
+      zoom: GROUND_IMAGERY_ZOOM
+    })
       .then((imagery) => {
         if (!imagery) return null;
         // A newer site or scale was asked for while these tiles were downloading.
@@ -265,6 +276,7 @@ export function addStageEnvironment(scene, { renderer, tileSize = 60 } = {}) {
     land,
     setTileSize,
     showSiteImagery,
+    refreshTheme,
     dispose() {
       clearImagery();
       scene.remove(sky);

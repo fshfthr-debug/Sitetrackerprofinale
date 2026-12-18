@@ -46,6 +46,7 @@ import { ReactComponent as Locate } from '../icons/locate.svg';
 import { ReactComponent as Logout } from '../icons/logout.svg';
 import { ReactComponent as MapPin } from '../icons/mapPin.svg';
 import { ReactComponent as Maximize } from '../icons/maximize.svg';
+import { ReactComponent as Minimize } from '../icons/minimize.svg';
 import { ReactComponent as Menu } from '../icons/menu.svg';
 import { ReactComponent as Mfa } from '../icons/mfa.svg';
 import { ReactComponent as Minus } from '../icons/minus.svg';
@@ -130,6 +131,7 @@ const ICONS = {
   logout: Logout,
   mapPin: MapPin,
   maximize: Maximize,
+  minimize: Minimize,
   menu: Menu,
   mfa: Mfa,
   minus: Minus,

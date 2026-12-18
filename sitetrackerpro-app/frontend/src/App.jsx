@@ -9,6 +9,7 @@ import { clearPendingEdit, registerPendingEdit } from './shell/syncStatus';
 import { readOfflineCache, writeOfflineCache } from './offline/fieldSync';
 import { getWorkspaceSettings } from './shell/workspaceSettings';
 import Icon from './ui/Icon';
+import FullScreenButton from './ui/FullScreenButton';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
 import { buildCsv, downloadCsv, safeFilePart, todayStamp } from './csv';
@@ -3263,6 +3264,7 @@ function ProjectDashboardScreen({ token, projects, activeProject, setCurrentScre
               <Icon name="projects" size={13} /> {tr('Project record')}
             </button>
           )}
+          <FullScreenButton className="btn btn-sm" />
         </div>
       </div>
 
@@ -5157,6 +5159,7 @@ function ThreeDViewerScreen({ token, projects, activeProject, setCurrentScreen }
               <Icon name="chart" size={12} /> {tr('Take-off chart')}
             </button>
           </div>
+          <FullScreenButton className="btn btn-sm" />
         </div>
       </div>
 
@@ -5380,6 +5383,7 @@ function QuantitySurveyScreen({ token, projects, activeProject, setCurrentScreen
               <Icon name="download" size={13} /> {tr('Export totals')}
             </button>
           )}
+          <FullScreenButton className="btn btn-sm" />
         </div>
       </div>
 
