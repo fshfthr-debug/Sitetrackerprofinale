@@ -358,6 +358,7 @@ export default function CommandBar({
     {
       label: tr('Reports'),
       items: [
+        { label: tr('Progress Reports (Daily / Weekly / Monthly)'), icon: 'file', run: () => navigate('progress-reports') },
         { label: tr('Progress & budget'), icon: 'chart', run: () => navigate('project-dashboard') },
         { label: tr('Quantity survey'), icon: 'clipboard', run: () => navigate('quantity-survey') },
         { label: tr('Measurements'), icon: 'ruler', run: () => navigate('measurements') },

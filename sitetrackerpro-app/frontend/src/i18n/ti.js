@@ -25,6 +25,7 @@ const ti = {
   'nav.qs': 'ዳሰሳ መጠን',
   'nav.measurements': 'መለክዒታት',
   'nav.certificates': 'ምርግጋጻት',
+  'nav.progressReports': 'ጸብጻባት ምዕባለ (መዓልታዊ / ሰሙናዊ / ወርሓዊ)',
   'nav.contractTerms': 'ስርዓታት ውዕል',
   'nav.machinery': 'ማሽነሪን ተሸከርከርቲን',
   'nav.progress': 'ኣካይዳን በጀትን',

@@ -25,6 +25,7 @@ const so = {
   'nav.qs': 'Qiyaasidda xadiga',
   'nav.measurements': 'Qiyaaso',
   'nav.certificates': 'Shahaadooyin',
+  'nav.progressReports': 'Warbixinnada Horumarka (Maalinle / Toddobaadle / Bille)',
   'nav.contractTerms': 'Shuruudaha qandaraaska',
   'nav.machinery': 'Mashiinno iyo gaadiid',
   'nav.progress': 'Horumar iyo miisaaniyad',

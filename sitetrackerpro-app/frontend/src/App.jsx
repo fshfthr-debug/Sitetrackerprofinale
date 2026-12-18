@@ -28,6 +28,7 @@ import TaxAuditScreen from './components/TaxAuditScreen';
 import ScheduleScreen from './components/ScheduleScreen';
 import MeasurementScreen from './components/MeasurementScreen';
 import CertificatesScreen from './components/CertificatesScreen';
+import ProgressReportScreen from './components/ProgressReportScreen';
 import ContractTermsScreen from './components/ContractTermsScreen';
 import FieldEvidenceDrawer from './components/FieldEvidenceDrawer';
 import WebhooksScreen from './components/WebhooksScreen';
@@ -212,6 +213,7 @@ export default function SiteTrackerPro() {
       {currentScreen === 'schedule' && <ScheduleScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'measurements' && <MeasurementScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'certificates' && <CertificatesScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
+      {currentScreen === 'progress-reports' && <ProgressReportScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'contract-terms' && <ContractTermsScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'team' && <TeamScreen token={token} />}
       {currentScreen === 'audit' && <AuditScreen token={token} />}
@@ -2191,6 +2193,10 @@ const OVERVIEW_MODULES = [
 // Quick-action cards on the overview: every built feature that is not on the six-step
 // ribbon gets a first-class entry point here.
 const QUICK_ACTIONS = [
+  {
+    screen: 'progress-reports', icon: 'file', title: 'Progress Reports (Daily / Weekly / Monthly)',
+    copy: 'One-click daily, weekly and monthly progress report packs with a black-on-white print and PDF view.'
+  },
   {
     screen: 'schedule', icon: 'clock', title: 'Schedule (MS Project XML)',
     copy: 'Import an MS Project XML plan and read the Gantt with tasks, dates and progress.'

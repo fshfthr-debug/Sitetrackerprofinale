@@ -1,0 +1,740 @@
+/* ==========================================================================
+   Progress Reports — screen layout and formal black-on-white print sheet.
+   Screen colours use the normal app tokens so both the dark and light themes
+   work. The print overlay and sheet use fixed black/white values only, so the
+   PDF submittal is identical in both app themes.
+   ========================================================================== */
+
+/* ---- screen ---- */
+
+.prp-screen-controls {
+  margin-bottom: 14px;
+}
+
+.prp-screen-controls-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.prp-screen-period {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+
+.prp-screen-period .btn {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.prp-screen-period .btn-primary {
+  border-color: var(--copper);
+  background: var(--copper);
+  color: #fff;
+}
+
+.prp-screen-date {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 138px;
+}
+
+.prp-screen-date span {
+  color: var(--ink-3);
+  font-size: var(--text-micro);
+  font-weight: 600;
+}
+
+.prp-screen-date .input {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 9px;
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+}
+
+.prp-screen-period-note {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 10px 0 0;
+}
+
+.prp-screen-issues {
+  color: var(--amber);
+  margin-top: 6px;
+}
+
+.prp-screen-kpis {
+  margin-bottom: 14px;
+}
+
+.prp-screen-kpi .kpi-value {
+  font-size: clamp(19px, 2.1vw, 26px);
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+
+.prp-screen-stack {
+  gap: 14px;
+}
+
+.prp-screen-table th {
+  white-space: nowrap;
+}
+
+.prp-screen-table td {
+  vertical-align: top;
+}
+
+.prp-screen-table td:first-child {
+  white-space: nowrap;
+}
+
+.prp-screen-inner-note {
+  padding: 0 18px 14px;
+  margin: 0;
+}
+
+.prp-screen-subhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 8px;
+  color: var(--ink);
+  font-size: var(--text-panel);
+  font-weight: 600;
+}
+
+.prp-screen-subhead span {
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  font-weight: 500;
+}
+
+.prp-screen-subhead-gap {
+  margin-top: 20px;
+}
+
+.prp-screen-three {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.prp-screen-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.prp-screen-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.prp-screen-mini-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+
+.prp-screen-mini-grid span {
+  color: var(--ink-3);
+  font-size: var(--text-micro);
+}
+
+.prp-screen-mini-grid strong {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-data);
+  font-variant-numeric: tabular-nums;
+}
+
+.prp-screen-file-meta {
+  margin: 2px 0 0;
+}
+
+.prp-screen-hash {
+  display: block;
+  max-width: 260px;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.prp-screen-verified {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  color: var(--signal);
+}
+
+.prp-screen-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prp-screen-list li {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+
+.prp-screen-list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 5px;
+}
+
+.prp-screen-list-head strong {
+  color: var(--ink);
+  font-size: var(--text-micro);
+}
+
+.prp-screen-list-head span {
+  color: var(--ink-3);
+  font-size: var(--text-micro);
+}
+
+.prp-screen-list p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-data);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prp-screen-pill {
+  display: inline-block;
+  margin-top: 7px;
+  padding: 2px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--ink-3);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.prp-text-warn { color: var(--amber) !important; }
+.prp-text-good { color: var(--signal) !important; }
+
+@media (max-width: 900px) {
+  .prp-screen-three,
+  .prp-screen-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .prp-screen-date {
+    flex: 1 1 130px;
+  }
+  .prp-screen-period {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .prp-screen-period .btn {
+    flex: 1;
+  }
+}
+
+/* ---- print overlay ---- */
+
+.prp-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 410;
+  display: flex;
+  flex-direction: column;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(2px);
+}
+
+.prp-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 18px;
+  background: #fff;
+  color: #111;
+  border-bottom: 1px solid #d7dce3;
+}
+
+.prp-toolbar-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.prp-toolbar-copy strong {
+  font-size: 14px;
+}
+
+.prp-toolbar-copy .helper {
+  margin: 0;
+  color: #4b5563;
+}
+
+.prp-toolbar-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.prp-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 22px 12px 40px;
+}
+
+.prp-sheet {
+  width: 210mm;
+  max-width: 100%;
+  min-height: 280mm;
+  margin: 0 auto;
+  padding: 11mm 11mm 12mm;
+  background: #fff;
+  color: #111;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 8.6pt;
+  line-height: 1.34;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* ---- letterhead ---- */
+
+.prp-letterhead {
+  display: grid;
+  grid-template-columns: 19mm 1fr auto;
+  gap: 4mm;
+  align-items: start;
+  padding-bottom: 3mm;
+  border-bottom: 2px solid #1f2937;
+}
+
+.prp-mark img {
+  width: 16mm;
+  height: auto;
+}
+
+.prp-office-name {
+  font-size: 12.5pt;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: #111827;
+}
+
+.prp-office div {
+  font-size: 8.2pt;
+  color: #374151;
+}
+
+.prp-fill {
+  margin-top: 1.4mm;
+  border-bottom: 1px solid #9ca3af;
+  min-width: 80mm;
+  padding-bottom: 0.6mm;
+}
+
+.prp-fill span {
+  font-weight: 600;
+}
+
+.prp-date {
+  text-align: right;
+  font-size: 8pt;
+  white-space: nowrap;
+}
+
+.prp-date span {
+  font-weight: 600;
+}
+
+/* ---- title and meta ---- */
+
+.prp-title {
+  margin: 4mm 0 3mm;
+  padding: 1.7mm 0;
+  background: #d9d9d9;
+  border: 1px solid #808080;
+  text-align: center;
+  font-size: 12pt;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.prp-meta,
+.prp-summary {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 3mm;
+}
+
+.prp-meta th,
+.prp-meta td {
+  border: 1px solid #808080;
+  padding: 1.1mm 1.6mm;
+  text-align: left;
+  vertical-align: top;
+}
+
+.prp-meta th {
+  width: 28mm;
+  background: #ececec;
+  font-size: 7.4pt;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ---- sections ---- */
+
+.prp-section-title {
+  margin: 4mm 0 1.6mm;
+  padding: 1.1mm 1.6mm;
+  background: #d9d9d9;
+  border: 1px solid #808080;
+  font-size: 8.6pt;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+.prp-subtitle {
+  margin: 2.4mm 0 1.2mm;
+  font-size: 8pt;
+  font-weight: 700;
+  color: #111827;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+.prp-note {
+  margin: 1.4mm 0 2mm;
+  font-size: 7.2pt;
+  font-style: italic;
+  color: #4b5563;
+}
+
+.prp-note-tight {
+  margin-top: 0;
+}
+
+.prp-empty-line {
+  margin: 0 0 2mm;
+  padding: 2mm 2.4mm;
+  border: 1px dashed #9ca3af;
+  color: #4b5563;
+  font-size: 7.8pt;
+}
+
+/* ---- tables ---- */
+
+.prp-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-bottom: 2mm;
+}
+
+.prp-table th {
+  background: #ececec;
+  border: 1px solid #808080;
+  padding: 1mm 1.3mm;
+  font-size: 7.1pt;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.2px;
+}
+
+.prp-table td {
+  border-bottom: 1px solid #d1d5db;
+  border-left: 1px solid #e5e7eb;
+  border-right: 1px solid #e5e7eb;
+  padding: 1mm 1.3mm;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.prp-table tfoot td {
+  border: 1px solid #808080;
+  background: #e5e5e5;
+  font-weight: 700;
+}
+
+.prp-col-item { width: 14mm; }
+.prp-col-unit { width: 14mm; text-align: center !important; }
+.prp-col-num { width: 20mm; text-align: right !important; }
+.prp-col-period { width: 27mm; }
+.prp-col-date { width: 25mm; }
+.prp-col-hash { width: 47mm; }
+
+.prp-center { text-align: center; }
+.prp-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.prp-strong { font-weight: 700; }
+.prp-small {
+  margin-top: 0.5mm;
+  color: #4b5563;
+  font-size: 6.8pt;
+}
+
+.prp-summary td {
+  border: 1px solid #b8b8b8;
+  padding: 1.1mm 1.5mm;
+  vertical-align: top;
+}
+
+.prp-summary td:nth-child(odd) {
+  width: 31%;
+  background: #f3f3f3;
+  color: #374151;
+}
+
+.prp-summary td:nth-child(even) {
+  width: 19%;
+}
+
+.prp-hash {
+  display: block;
+  font-family: 'Courier New', monospace;
+  font-size: 6.6pt;
+  line-height: 1.3;
+  letter-spacing: 0.1px;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+}
+
+/* ---- signatures and footer ---- */
+
+.prp-signatures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3mm;
+  margin-top: 6mm;
+}
+
+.prp-sign {
+  border: 1px solid #808080;
+  padding: 1.8mm 2mm;
+  min-height: 34mm;
+  display: flex;
+  flex-direction: column;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.prp-sign-role {
+  font-size: 7.8pt;
+  font-weight: 700;
+}
+
+.prp-sign-party {
+  font-size: 6.8pt;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: #4b5563;
+}
+
+.prp-sign-line {
+  margin-top: 7mm;
+  border-bottom: 1px solid #111;
+  position: relative;
+  min-height: 4mm;
+}
+
+.prp-sign-line span {
+  position: absolute;
+  bottom: 0.6mm;
+  left: 0;
+  font-size: 6.4pt;
+  color: #6b7280;
+}
+
+.prp-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 4mm;
+  margin-top: 4mm;
+  padding-top: 1.4mm;
+  border-top: 1px solid #808080;
+  font-size: 6.8pt;
+  color: #374151;
+}
+
+.prp-empty {
+  padding: 20mm 0;
+  text-align: center;
+  color: #6b7280;
+}
+
+/* Keep the paper sheet fixed black-on-white and its table spacing exact, even when the app's
+   global table rules (.app-main th/td with !important) apply in the dark or light theme. */
+.prp-overlay .prp-sheet table {
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.prp-overlay .prp-sheet th {
+  color: #111 !important;
+  background: #ececec !important;
+  border: 1px solid #808080 !important;
+  padding: 1mm 1.3mm !important;
+  font-size: 7.1pt !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.2px !important;
+}
+.prp-overlay .prp-sheet .prp-meta th {
+  padding: 1.1mm 1.6mm !important;
+  font-size: 7.4pt !important;
+  white-space: nowrap;
+}
+.prp-overlay .prp-sheet td {
+  color: inherit;
+  padding: 1mm 1.3mm !important;
+  border-bottom: 1px solid #d1d5db !important;
+  border-left: 1px solid #e5e7eb !important;
+  border-right: 1px solid #e5e7eb !important;
+}
+.prp-overlay .prp-sheet .prp-meta td {
+  padding: 1.1mm 1.6mm !important;
+  border: 1px solid #808080 !important;
+}
+.prp-overlay .prp-sheet .prp-summary td {
+  padding: 1.1mm 1.5mm !important;
+  border: 1px solid #b8b8b8 !important;
+}
+.prp-overlay .prp-sheet .prp-summary td:nth-child(odd) {
+  background: #f3f3f3;
+}
+.prp-overlay .prp-sheet .prp-table tfoot td {
+  background: #e5e5e5 !important;
+  border: 1px solid #808080 !important;
+  font-weight: 700;
+}
+.prp-overlay .prp-sheet .prp-table th.prp-col-num {
+  text-align: right !important;
+}
+.prp-overlay .prp-sheet .prp-table th.prp-col-unit {
+  text-align: center !important;
+}
+
+/* ---- paper ---- */
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .prp-overlay,
+  .prp-overlay * {
+    visibility: visible !important;
+  }
+
+  /* Collapse the app layout behind the report, so hidden content cannot add blank pages.
+     Scope the page rule to .prp-screen so the IPC packet print view is left untouched, and
+     give the overlay enough specificity to beat the IPC print rule that hides non-IPC overlays. */
+  .app-shell > *:not(.app-main),
+  .page.prp-screen > *:not(.prp-overlay) {
+    display: none !important;
+  }
+
+  .app-shell,
+  .app-main,
+  .page {
+    display: block !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .app-shell .page.prp-screen > .prp-overlay {
+    position: absolute !important;
+    inset: 0 !important;
+    display: block !important;
+    background: #fff !important;
+    backdrop-filter: none !important;
+  }
+
+  .prp-toolbar {
+    display: none !important;
+  }
+
+  .prp-scroll {
+    overflow: visible !important;
+    padding: 0 !important;
+    height: auto !important;
+  }
+
+  .prp-sheet {
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    font-size: 8pt;
+  }
+
+  .prp-table thead {
+    display: table-header-group;
+  }
+
+  .prp-table tr,
+  .prp-summary tr,
+  .prp-meta tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}
