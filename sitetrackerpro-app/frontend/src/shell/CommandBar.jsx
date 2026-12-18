@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import LanguageSwitcher from '../i18n/LanguageSwitcher';
@@ -8,6 +8,7 @@ import { BASEMAP_CHOICES } from '../gis/basemaps';
 import { resetGisToolbarLayout } from '../gis/DockableToolbar';
 import { getWorkspaceSettings, sendGisCommand, subscribeWorkspaceSettings, updateWorkspaceSettings } from './workspaceSettings';
 import { getSyncStatus, runGlobalSave, subscribeSyncStatus } from './syncStatus';
+import { getOfflineStatus, subscribeOfflineStatus } from '../offline/fieldSync';
 import { tr } from '../i18n/ui';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
@@ -25,6 +26,11 @@ export const MODE_TABS = [
 ];
 
 const ROLE_LABELS = { admin: 'Admin', analyst: 'Analyst', viewer: 'Viewer' };
+
+// Below this window width, only the first core menus stay on the bar. The rest fold into More,
+// even when they would fit.
+const MENU_COMPACT_BREAKPOINT = 1380;
+const COMPACT_CORE_MENU_COUNT = 4;
 
 function initials(name) {
   return String(name || '')
@@ -51,6 +57,7 @@ function MenuItem({ item, onDone }) {
     setFlip(rect.right > window.innerWidth - 8);
   }, [open]);
 
+  if (item.section) return <div className="cmd-menu-section">{item.section}</div>;
   if (item.divider) return <div className="cmd-menu-divider" role="separator" />;
 
   if (Array.isArray(item.submenu)) {
@@ -106,7 +113,6 @@ export default function CommandBar({
   token,
   currentScreen,
   navigate,
-  meta,
   navSections = [],
   projects = [],
   activeProject,
@@ -116,6 +122,7 @@ export default function CommandBar({
   onOpenAI,
   onOpenSettings,
   onOpenEvidence,
+  onOpenOfflineQueue,
   onOpenGuide,
   onOpenTour,
   tourPercent = null,
@@ -177,9 +184,14 @@ export default function CommandBar({
   const [basemap, setBasemap] = useState(() => getWorkspaceSettings().basemap);
   const [preferences, setPreferences] = useState(() => getWorkspaceSettings());
   const [sync, setSync] = useState(() => getSyncStatus());
+  const [offline, setOffline] = useState(() => getOfflineStatus());
+  const [visibleMenuCount, setVisibleMenuCount] = useState(null);
   const rootRef = useRef(null);
+  const menuCenterRef = useRef(null);
+  const menuMeasureRef = useRef(null);
 
   useEffect(() => subscribeSyncStatus(setSync), []);
+  useEffect(() => subscribeOfflineStatus(setOffline), []);
   useEffect(() => subscribeWorkspaceSettings(setPreferences), []);
 
   const handleSave = async () => {
@@ -380,13 +392,76 @@ export default function CommandBar({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   ]), [theme, currentScreen, t]);
 
+  // Fit as many desktop menus as the centre section can hold. Extra menus fold into one
+  // "More" dropdown, so menu names never slide under the right-hand utilities.
+  const fitMenus = useCallback(() => {
+    const center = menuCenterRef.current;
+    const measure = menuMeasureRef.current;
+    if (!center || !measure) return;
+    const available = center.clientWidth;
+    if (available <= 0) {
+      setVisibleMenuCount(0);
+      return;
+    }
+    const widths = Array.from(measure.children).map((item) => item.getBoundingClientRect().width);
+    if (widths.length !== menus.length + 1) return;
+    const gap = parseFloat(window.getComputedStyle(measure).columnGap) || 0;
+    const moreWidth = widths[menus.length];
+    const maxCore = window.innerWidth < MENU_COMPACT_BREAKPOINT
+      ? Math.min(COMPACT_CORE_MENU_COUNT, menus.length)
+      : menus.length;
+    const allWidths = widths.slice(0, menus.length).reduce((sum, width) => sum + width, 0) + gap * (menus.length - 1);
+    if (maxCore >= menus.length && allWidths <= available - 1) {
+      setVisibleMenuCount((previous) => (previous === menus.length ? previous : menus.length));
+      return;
+    }
+    let used = 0;
+    let count = 0;
+    for (let index = 0; index < maxCore; index += 1) {
+      const next = used + (index > 0 ? gap : 0) + widths[index];
+      if (next + gap + moreWidth > available - 1) break;
+      used = next;
+      count = index + 1;
+    }
+    setVisibleMenuCount((previous) => (previous === count ? previous : count));
+  }, [menus]);
+
+  useLayoutEffect(() => {
+    const center = menuCenterRef.current;
+    if (!center) return undefined;
+    let active = true;
+    fitMenus();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fitMenus) : null;
+    if (observer) observer.observe(center);
+    window.addEventListener('resize', fitMenus);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (active) fitMenus(); }).catch(() => {});
+    return () => {
+      active = false;
+      if (observer) observer.disconnect();
+      window.removeEventListener('resize', fitMenus);
+    };
+  }, [fitMenus]);
+
+  const visibleMenus = useMemo(() => {
+    const count = visibleMenuCount === null ? menus.length : visibleMenuCount;
+    if (count >= menus.length) return menus;
+    const core = menus.slice(0, count);
+    const overflow = menus.slice(count);
+    const items = [];
+    overflow.forEach((group, index) => {
+      if (index > 0) items.push({ divider: true });
+      items.push({ section: group.label, label: `section-${group.label}` });
+      items.push(...group.items);
+    });
+    return [...core, { label: tr('More'), more: true, items }];
+  }, [menus, visibleMenuCount]);
+
   const roleLabel = tr(ROLE_LABELS[role] || 'Member');
 
   // Tier 2 is the contextual ribbon: the same 40px strip swaps its actions with the active mode,
   // the way ArcGIS Pro's ribbon tabs and AutoCAD Web's contextual panels do.
   const ribbonActions = {
     overview: [
-      { label: tr('New project'), icon: 'plus', run: () => navigate('new-project') },
       { label: tr('Projects'), icon: 'projects', run: () => navigate('projects') },
       { label: tr('Progress'), icon: 'chart', run: () => navigate('project-dashboard') }
     ],
@@ -395,8 +470,7 @@ export default function CommandBar({
       { label: tr('Layers'), icon: 'layers', run: () => goGis('panel:layers') },
       { label: tr('Inspector'), icon: 'panel', run: () => goGis('panel:inspector') },
       { label: tr('Import'), icon: 'upload', run: () => goGis('panel:import') },
-      { label: tr('Export DXF'), icon: 'download', run: () => goGis('export:dxf') },
-      { label: tr('Print'), icon: 'file', run: () => goGis('map:print') }
+      { label: tr('Export DXF'), icon: 'download', run: () => goGis('export:dxf') }
     ],
     bim: [
       { label: tr('Import model'), icon: 'upload', run: () => navigate('bim-import') },
@@ -531,22 +605,45 @@ export default function CommandBar({
                 : tr('Save pending changes (Ctrl+S / ⌘S)')}
             >
               <Icon name="save" size={13} />
-              <span>{sync.saving ? tr('Saving…') : tr('Unsaved changes — Save')}</span>
+              <span>{sync.saving ? tr('Saving…') : tr('Save')}</span>
             </button>
-          ) : (
-            <span className="cmd-sync-badge" title={tr('All changes saved')}>
-              <Icon name="checkCircle" size={13} />
-              <span>{tr('All changes saved')}</span>
-            </span>
-          )}
-        </div>
-
-        <nav className="cmd-menubar" aria-label={tr("Application menus")}>
-          {menus.map(group => (
-            <div className="cmd-menu-root" key={group.label}>
+          ) : (() => {
+            const offlineMode = !offline.online || offline.total > 0 || offline.syncing;
+            const offlineTitle = offline.syncing
+              ? tr('Syncing field captures…')
+              : !offline.online
+                ? (offline.total > 0
+                  ? `${tr('Offline')} · ${offline.total} ${tr(offline.total === 1 ? 'field item waiting to sync' : 'field items waiting to sync')}`
+                  : tr('Offline — field captures save on this device'))
+                : offline.total > 0
+                  ? `${offline.total} ${tr(offline.total === 1 ? 'field item waiting to sync' : 'field items waiting to sync')}`
+                  : tr('All changes saved · Ctrl+S');
+            return (
               <button
                 type="button"
-                className={`cmd-menu-trigger${menu === group.label ? ' open' : ''}`}
+                className={`cmd-sync-badge${!offline.online ? ' is-offline' : offline.total > 0 || offline.syncing ? ' is-pending' : ''}`}
+                onClick={() => { if (offlineMode && onOpenOfflineQueue) onOpenOfflineQueue(); else handleSave(); }}
+                disabled={sync.saving}
+                title={offlineTitle}
+                aria-label={offlineTitle}
+              >
+                <Icon name={offline.syncing ? 'sync' : !offline.online ? 'wifi' : offline.total > 0 ? 'sync' : 'checkCircle'} size={16} />
+                {offline.total > 0 && (
+                  <span className="cmd-sync-count">{offline.total > 9 ? '9+' : offline.total}</span>
+                )}
+              </button>
+            );
+          })()}
+        </div>
+      </div>
+
+      <div className={`cmdbar-center${menu ? ' has-open-menu' : ''}`} ref={menuCenterRef}>
+        <nav className="cmd-menubar" aria-label={tr("Application menus")}>
+          {visibleMenus.map(group => (
+            <div className={`cmd-menu-root${group.more ? ' cmd-menu-root--more' : ''}`} key={group.label}>
+              <button
+                type="button"
+                className={`cmd-menu-trigger${group.more ? ' cmd-menu-trigger--more' : ''}${menu === group.label ? ' open' : ''}`}
                 aria-haspopup="menu"
                 aria-expanded={menu === group.label}
                 onClick={() => {
@@ -559,25 +656,26 @@ export default function CommandBar({
                 onMouseLeave={() => clearTimeout(hoverOpen.current)}
               >
                 {group.label}
+                {group.more && <span className="cmd-menu-caret-inline" aria-hidden="true">▾</span>}
               </button>
               {menu === group.label && (
                 <div className="cmd-menu cmd-menubar-menu" role="menu">
                   {group.items.map((item, index) => (
-                    <MenuItem key={item.label || `divider-${index}`} item={item} onDone={() => setMenu(null)} />
+                    <MenuItem key={item.label || item.section || `divider-${index}`} item={item} onDone={() => setMenu(null)} />
                   ))}
                 </div>
               )}
             </div>
           ))}
         </nav>
-      </div>
-
-      <div className="cmdbar-center">
-        <span className="cmd-breadcrumb" aria-label="Location">
-          <span className="cmd-crumb-parent">{activeProject?.name || tr('Portfolio')}</span>
-          <span className="cmd-crumb-sep">›</span>
-          <strong>{meta?.label || 'Overview'}</strong>
-        </span>
+        <div className="cmd-menubar cmd-menubar-measure" ref={menuMeasureRef} aria-hidden="true">
+          {menus.map(group => (
+            <button key={group.label} type="button" className="cmd-menu-trigger" tabIndex={-1}>{group.label}</button>
+          ))}
+          <button type="button" className="cmd-menu-trigger cmd-menu-trigger--more" tabIndex={-1}>
+            {tr('More')}<span className="cmd-menu-caret-inline" aria-hidden="true">▾</span>
+          </button>
+        </div>
       </div>
 
               <div className="cmdbar-right">

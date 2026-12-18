@@ -369,6 +369,7 @@ CREATE TABLE IF NOT EXISTS deliveries (
   quantity DECIMAL(10,2),
   delivery_date DATE,
   status VARCHAR(50),
+  client_uuid VARCHAR(64),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -379,6 +380,7 @@ CREATE TABLE IF NOT EXISTS workers (
   name VARCHAR(255),
   role VARCHAR(100),
   hire_date DATE,
+  client_uuid VARCHAR(64),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -389,6 +391,7 @@ CREATE TABLE IF NOT EXISTS safety_incidents (
   description TEXT,
   incident_date DATE,
   severity VARCHAR(50),
+  client_uuid VARCHAR(64),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

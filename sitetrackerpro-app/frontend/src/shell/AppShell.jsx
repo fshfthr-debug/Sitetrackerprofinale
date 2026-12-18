@@ -11,6 +11,7 @@ import { buildHostedContext, conversationForModel, draftFromAnswer, shouldUseHos
 import CommandBar from './CommandBar';
 import GuidedTourDrawer from '../components/GuidedTourDrawer';
 import SettingsModal from '../components/SettingsModal';
+import OfflineQueueDrawer from '../components/OfflineQueueDrawer';
 import { getWorkspaceSettings, updateWorkspaceSettings } from './workspaceSettings';
 import { runGlobalSave } from './syncStatus';
 import { tr } from '../i18n/ui';
@@ -579,6 +580,7 @@ export default function AppShell({
   const [commandOpen, setCommandOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [offlineQueueOpen, setOfflineQueueOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [tourPercent, setTourPercent] = useState(null);
   const [tourRefresh, setTourRefresh] = useState(0);
@@ -704,6 +706,7 @@ export default function AppShell({
         onOpenAI={() => setAiOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenEvidence={onOpenEvidence}
+        onOpenOfflineQueue={() => setOfflineQueueOpen(true)}
         onOpenGuide={() => setGuideTrigger(value => value + 1)}
         onOpenTour={() => setTourOpen(true)}
         tourPercent={tourPercent}
@@ -778,6 +781,7 @@ export default function AppShell({
         theme={theme}
         onToggleTheme={toggleTheme}
       />
+      <OfflineQueueDrawer open={offlineQueueOpen} onClose={() => setOfflineQueueOpen(false)} />
       <IntelligenceDock
         open={aiOpen}
         onClose={() => setAiOpen(false)}

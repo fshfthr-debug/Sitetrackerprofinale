@@ -12,6 +12,22 @@
   gap: 12px;
 }
 
+.evidence-offline-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  padding: 10px 11px;
+  color: var(--amber, #b45309);
+  font-size: 12px;
+  line-height: 1.45;
+  background: var(--amber-soft, rgba(180, 83, 9, 0.12));
+  border: 1px solid rgba(180, 83, 9, 0.35);
+  border-radius: 10px;
+}
+
+.evidence-offline-banner svg { flex: 0 0 auto; margin-top: 1px; }
+
 .evidence-picker {
   display: flex;
   align-items: center;
@@ -69,15 +85,18 @@
 }
 
 .evidence-field input,
-.evidence-field select {
+.evidence-field select,
+.evidence-field textarea {
   width: 100%;
   padding: 10px 12px;
   color: var(--ink);
+  font-family: inherit;
   font-size: 14px;
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 10px;
 }
+.evidence-field textarea { resize: vertical; min-height: 74px; line-height: 1.45; }
 
 .evidence-entity-grid {
   display: flex;
@@ -148,6 +167,111 @@
 }
 
 .evidence-gallery-head h4 { margin: 0; font-size: 13px; }
+
+/* Site records: deliveries, workers and safety incidents share one compact list. */
+.evidence-records {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.evidence-record-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.evidence-record-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  color: var(--ink-2);
+  font-size: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.evidence-record-tab span {
+  min-width: 17px;
+  padding: 1px 5px;
+  color: var(--ink-3);
+  font-size: 10px;
+  text-align: center;
+  background: var(--surface);
+  border-radius: 999px;
+}
+.evidence-record-tab.is-active {
+  color: var(--copper-bright);
+  background: rgba(0, 99, 163, 0.12);
+  border-color: var(--copper-bright);
+}
+.evidence-record-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.evidence-record-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.evidence-record-form-head strong { font-size: 13px; text-transform: capitalize; }
+.evidence-record-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.evidence-record-fields .evidence-field.is-wide { grid-column: 1 / -1; }
+.evidence-record-fields .evidence-field input,
+.evidence-record-fields .evidence-field select { padding: 8px 10px; font-size: 13px; border-radius: 8px; }
+.evidence-record-fields .evidence-field textarea { padding: 8px 10px; font-size: 13px; border-radius: 8px; }
+.evidence-record-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+.evidence-record-list { display: flex; flex-direction: column; gap: 7px; }
+.evidence-record-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.evidence-record-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.evidence-record-copy strong {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.evidence-record-copy > span { color: var(--ink-3); font-size: 11px; }
+.evidence-record-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.evidence-record-actions .link-btn { font-size: 11px; }
+.evidence-record-delete { color: #e58a7d; }
 
 .evidence-empty {
   margin: 0;
@@ -222,6 +346,9 @@
 
 .evidence-badge-gps { color: var(--copper-bright); border-color: rgba(0, 99, 163, 0.35); }
 .evidence-badge-ok { color: #7ee0b0; border-color: rgba(28, 120, 80, 0.45); }
+.evidence-badge-offline { color: var(--amber, #b45309); border-color: rgba(180, 83, 9, 0.4); }
+.evidence-badge-failed { color: var(--danger, #b3261e); border-color: rgba(179, 38, 30, 0.4); }
+.evidence-card.is-offline { border-color: rgba(180, 83, 9, 0.4); }
 
 .evidence-card-time { color: var(--ink-3); font-size: 10px; }
 
@@ -238,51 +365,4 @@
   .evidence-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .evidence-picker { min-height: 132px; }
   .evidence-thumb-img, .evidence-thumb-fallback { height: 92px; }
-}
-
-/* The one entry point: a thumb-sized button above the AI launcher, never over the map controls. */
-.evidence-launcher {
-  position: fixed;
-  right: 16px;
-  bottom: 84px;
-  z-index: 440;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 10px 14px;
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 650;
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  box-shadow: var(--shadow-lg);
-  cursor: pointer;
-}
-
-@media (min-width: 1024px) {
-  /* The GIS inspector is docked to the right edge, so this button steps left of it. */
-  body:has(.gis-inspector:not(.collapsed)) .evidence-launcher {
-    right: calc(var(--gis-inspector-w, 300px) + 16px);
-  }
-}
-
-@media (max-width: 640px) {
-  /* On a phone the label is hidden, so the icon alone has to be a full 44px target. */
-  .evidence-launcher {
-    right: 12px;
-    /* Above the Site AI button, the view bar and the attribution line. */
-    bottom: 168px;
-    justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 10px 12px;
-  }
-  .evidence-launcher span { display: none; }
-  /* A drawer opens as a bottom sheet on a phone; the floating buttons step above it
-     instead of sitting on the sheet's own controls. */
-  body:has(.gis-rail:not(.collapsed)) .evidence-launcher,
-  body:has(.gis-inspector:not(.collapsed)) .evidence-launcher {
-    display: none;
-  }
 }

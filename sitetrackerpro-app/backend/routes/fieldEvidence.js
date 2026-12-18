@@ -55,6 +55,12 @@ const SIGNED_URL_TTL_SECONDS = 900;
 const text = value => (typeof value === 'string' ? value.trim() : '');
 const badRequest = (res, message, code, extra) => res.status(400).json({ error: message, code, ...(extra || {}) });
 
+// A client-generated key lets an offline queue retry a request without creating a second row.
+function cleanClientUuid(value) {
+  const raw = text(value);
+  return /^[A-Za-z0-9_-]{8,64}$/.test(raw) ? raw : null;
+}
+
 function positiveId(...candidates) {
   for (const candidate of candidates) {
     const value = Number(candidate);
@@ -189,6 +195,30 @@ function createFieldEvidenceModule({
           return badRequest(res, 'Attach the evidence as the "file" field.', 'file_required');
         }
 
+        const clientUuid = cleanClientUuid(req.body.clientUuid);
+        if (clientUuid) {
+          const existing = await pool.query(
+            `SELECT e.*, u.full_name AS uploaded_by_name
+               FROM evidence_attachments e
+               LEFT JOIN users u ON u.id = e.uploaded_by
+              WHERE e.company_id = $1 AND e.project_id = $2 AND e.metadata->>'clientUuid' = $3
+              ORDER BY e.id
+              LIMIT 1`,
+            [companyId, projectId, clientUuid]
+          );
+          if (existing.rows.length > 0) {
+            const row = existing.rows[0];
+            const signed = await objectStorage.getSignedDownloadUrl(row.file_key, SIGNED_URL_TTL_SECONDS).catch(() => ({ url: null }));
+            return res.status(200).json({
+              evidence: shapeEvidence(row),
+              sha256: row.sha256_hash,
+              previewUrl: signed.url || '/api/evidence/' + row.id + '/file',
+              previewExpiresIn: signed.expiresIn || 0,
+              replayed: true
+            });
+          }
+        }
+
         const entityType = text(req.body.entityType) || 'site_diary';
         if (!ENTITY_TYPES.includes(entityType)) {
           return badRequest(res, 'entityType must be one of: ' + ENTITY_TYPES.join(', ') + '.', 'invalid_entity_type', {
@@ -281,7 +311,7 @@ function createFieldEvidenceModule({
             capturedAt,
             caption,
             req.user.id,
-            JSON.stringify({ gpsSource: gps ? gps.source : null, provider: stored.provider })
+            JSON.stringify({ gpsSource: gps ? gps.source : null, provider: stored.provider, clientUuid: clientUuid || undefined })
           ]
         );
 
@@ -458,13 +488,31 @@ function createFieldEvidenceModule({
         const parsed = validate(req.body || {});
         if (parsed.error) return badRequest(res, parsed.error, 'invalid_' + entityType);
 
+        const clientUuid = cleanClientUuid(req.body.clientUuid);
+        if (clientUuid) {
+          const existing = await pool.query(
+            `SELECT t.*, ` + addEvidenceCount + `
+               FROM ` + table + ` t
+              WHERE t.project_id = $1 AND t.company_id = $2 AND t.client_uuid = $4
+              LIMIT 1`,
+            [req.projectId, req.user.companyId, entityType, clientUuid]
+          );
+          if (existing.rows.length > 0) {
+            return res.status(200).json({ item: existing.rows[0], replayed: true });
+          }
+        }
+
         const names = columns.map(column => column.name);
         const values = columns.map(column => parsed.values[column.name]);
+        if (clientUuid) {
+          names.push('client_uuid');
+          values.push(clientUuid);
+        }
 
         // project_id and company_id are $1 and $2; the editable columns follow from $3.
         const result = await pool.query(
           `INSERT INTO ` + table + ` (project_id, company_id, ` + names.join(', ') + `)
-           VALUES ($1, $2, ` + columns.map((column, index) => '$' + (index + 3)).join(', ') + `)
+           VALUES ($1, $2, ` + names.map((name, index) => '$' + (index + 3)).join(', ') + `)
            RETURNING *`,
           [req.projectId, req.user.companyId, ...values]
         );

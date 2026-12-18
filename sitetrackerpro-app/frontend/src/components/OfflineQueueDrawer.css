@@ -1,0 +1,200 @@
+/* Offline field queue drawer. It shares the standard drawer shell. */
+
+.offline-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.offline-status-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.offline-status-card.is-offline {
+  background: var(--amber-soft, rgba(180, 83, 9, 0.12));
+  border-color: rgba(180, 83, 9, 0.35);
+}
+
+.offline-status-card.is-pending {
+  background: rgba(0, 99, 163, 0.1);
+  border-color: rgba(0, 99, 163, 0.3);
+}
+
+.offline-status-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.offline-status-copy strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.offline-status-copy span {
+  color: var(--ink-3);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.offline-sync-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+}
+
+.offline-message {
+  margin: 0;
+  padding: 9px 11px;
+  color: var(--ink-2);
+  font-size: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.offline-message-error {
+  color: var(--amber, #b45309);
+  background: var(--amber-soft, rgba(180, 83, 9, 0.1));
+  border-color: rgba(180, 83, 9, 0.3);
+}
+
+.offline-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 26px 14px;
+  color: var(--ink-3);
+  text-align: center;
+  background: var(--surface-2);
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+}
+
+.offline-empty strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.offline-empty span {
+  max-width: 280px;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.offline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.offline-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+
+.offline-row.is-failed {
+  border-color: rgba(180, 83, 9, 0.45);
+}
+
+.offline-row-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  color: var(--ink-2);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.offline-row-copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.offline-row-copy strong {
+  color: var(--ink);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.offline-row-copy > span {
+  color: var(--ink-3);
+  font-size: 10.5px;
+}
+
+.offline-row-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.offline-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  color: var(--ink-3);
+  font-size: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.offline-pill.is-failed {
+  color: var(--amber, #b45309);
+  border-color: rgba(180, 83, 9, 0.4);
+}
+
+.offline-row-error {
+  margin: 3px 0 0;
+  color: var(--amber, #b45309);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.offline-remove {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.offline-remove:hover:not(:disabled) {
+  color: var(--danger, #b3261e);
+}
+
+@media (max-width: 640px) {
+  .offline-drawer {
+    left: 8px;
+    width: auto;
+  }
+  .offline-status-card {
+    flex-direction: column;
+  }
+  .offline-sync-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}

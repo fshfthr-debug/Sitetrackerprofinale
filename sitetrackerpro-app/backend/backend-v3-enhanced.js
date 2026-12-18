@@ -4006,6 +4006,15 @@ async function ensureSchema() {
   // lifecycle statuses. Adding the columns here keeps upgrades safe without a
   // separate migration runner; the table itself is created by schema.sql on a
   // fresh database, so these are no-ops there.
+  // Offline field capture: a client UUID on site records lets a retried upload return the
+  // original row instead of creating a duplicate. Evidence rows keep the same key in metadata.
+  await pool.query('ALTER TABLE IF EXISTS deliveries ADD COLUMN IF NOT EXISTS client_uuid VARCHAR(64)');
+  await pool.query('ALTER TABLE IF EXISTS workers ADD COLUMN IF NOT EXISTS client_uuid VARCHAR(64)');
+  await pool.query('ALTER TABLE IF EXISTS safety_incidents ADD COLUMN IF NOT EXISTS client_uuid VARCHAR(64)');
+  await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS idx_deliveries_client_uuid ON deliveries(project_id, client_uuid) WHERE client_uuid IS NOT NULL');
+  await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS idx_workers_client_uuid ON workers(project_id, client_uuid) WHERE client_uuid IS NOT NULL');
+  await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS idx_safety_incidents_client_uuid ON safety_incidents(project_id, client_uuid) WHERE client_uuid IS NOT NULL');
+
   await pool.query('ALTER TABLE IF EXISTS surveying_control_points ADD COLUMN IF NOT EXISTS name VARCHAR(120)');
   await pool.query('ALTER TABLE IF EXISTS surveying_control_points ADD COLUMN IF NOT EXISTS is_benchmark BOOLEAN DEFAULT FALSE');
   await pool.query('ALTER TABLE IF EXISTS surveying_control_points ADD COLUMN IF NOT EXISTS vertical_datum VARCHAR(80)');

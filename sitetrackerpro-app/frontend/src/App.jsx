@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import GisWorkspace from './gis/GisWorkspace';
 import AppShell, { Brand } from './shell/AppShell';
 import { clearPendingEdit, registerPendingEdit } from './shell/syncStatus';
+import { readOfflineCache, writeOfflineCache } from './offline/fieldSync';
 import { getWorkspaceSettings } from './shell/workspaceSettings';
 import Icon from './ui/Icon';
 import * as THREE from 'three';
@@ -113,9 +114,16 @@ export default function SiteTrackerPro() {
         headers: { Authorization: `Bearer ${token}` }
       });
       setProjects(response.data);
+      writeOfflineCache('projects', response.data);
       setProjectsError('');
       return response.data;
     } catch (err) {
+      const cached = readOfflineCache('projects');
+      if (Array.isArray(cached) && cached.length > 0) {
+        setProjects(cached);
+        setProjectsError('');
+        return cached;
+      }
       console.error('Error fetching projects:', err);
       setProjectsError(err.response?.data?.error || 'Could not load your projects. Check the connection and try again.');
       return null;
@@ -191,6 +199,7 @@ export default function SiteTrackerPro() {
           projects={projects}
           activeProject={activeProject}
           onCreateProject={() => setCurrentScreen('new-project')}
+          onOpenEvidence={activeProject ? () => setEvidenceOpen(true) : undefined}
         />
       )}
       {currentScreen === 'materials' && <MaterialsDatabaseScreen token={token} projects={projects} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
@@ -207,15 +216,6 @@ export default function SiteTrackerPro() {
       {currentScreen === 'audit' && <AuditScreen token={token} />}
       {currentScreen === 'account' && <AccountScreen token={token} />}
 
-      {/* The floating evidence button stays on the map workspace, where the map fills the
-          screen. Every other screen opens the same drawer from the ribbon and the modules menu,
-          so the button never covers a card or a paragraph. */}
-      {activeProject && currentScreen === 'gis' && (
-        <button type="button" className="evidence-launcher" onClick={() => setEvidenceOpen(true)}>
-          <Icon name="camera" size={15} />
-          <span>Field evidence</span>
-        </button>
-      )}
       {activeProject && (
         <FieldEvidenceDrawer
           token={token}
