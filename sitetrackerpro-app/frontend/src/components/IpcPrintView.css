@@ -1,0 +1,506 @@
+/* The official IPC packet. On screen it is a paper sheet on a dark backdrop; on paper only the
+   sheet is laid out, in landscape A4. All colours are fixed black-on-white so the printed packet
+   is the same in the dark and the light app theme. */
+
+.ipcp-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 410;
+  display: flex;
+  flex-direction: column;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(2px);
+}
+
+.ipcp-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 18px;
+  background: #fff;
+  color: #111;
+  border-bottom: 1px solid #d7dce3;
+}
+
+.ipcp-toolbar-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ipcp-toolbar-copy strong {
+  font-size: 14px;
+}
+
+.ipcp-toolbar-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ipcp-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 22px 12px 40px;
+}
+
+.ipcp-sheet {
+  width: 277mm;
+  max-width: 100%;
+  min-height: 190mm;
+  margin: 0 auto;
+  padding: 10mm 11mm 12mm;
+  background: #fff;
+  color: #111;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 8.6pt;
+  line-height: 1.32;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* ---- letterhead ---- */
+
+.ipcp-letterhead {
+  display: grid;
+  grid-template-columns: 20mm 1fr auto;
+  gap: 4mm;
+  align-items: start;
+  padding-bottom: 3mm;
+  border-bottom: 2px solid #1f2937;
+}
+
+.ipcp-mark img {
+  width: 16mm;
+  height: auto;
+}
+
+.ipcp-office-name {
+  font-size: 13pt;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: #111827;
+}
+
+.ipcp-office div {
+  font-size: 8.4pt;
+  color: #374151;
+}
+
+.ipcp-fill {
+  margin-top: 1.4mm;
+  border-bottom: 1px solid #9ca3af;
+  min-width: 90mm;
+  padding-bottom: 0.6mm;
+}
+
+.ipcp-fill span {
+  font-weight: 600;
+}
+
+.ipcp-date {
+  text-align: right;
+  font-size: 8.4pt;
+  white-space: nowrap;
+}
+
+.ipcp-date span {
+  font-weight: 600;
+}
+
+/* ---- title ---- */
+
+.ipcp-title {
+  margin: 4mm 0 3mm;
+  padding: 1.6mm 0;
+  background: #d9d9d9;
+  border: 1px solid #808080;
+  text-align: center;
+  font-size: 12.5pt;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+/* ---- parties and meta ---- */
+
+.ipcp-parties {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3mm;
+  margin-bottom: 3mm;
+}
+
+.ipcp-party {
+  border: 1px solid #9ca3af;
+  padding: 1.6mm 2mm;
+}
+
+.ipcp-party-label {
+  font-size: 7.2pt;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #4b5563;
+}
+
+.ipcp-party-name {
+  margin-top: 1.2mm;
+  min-height: 4.4mm;
+  border-bottom: 1px solid #6b7280;
+  font-weight: 600;
+}
+
+.ipcp-meta {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 3mm;
+}
+
+.ipcp-meta th,
+.ipcp-meta td {
+  border: 1px solid #808080;
+  padding: 1.1mm 1.6mm;
+  text-align: left;
+  vertical-align: top;
+}
+
+.ipcp-meta th {
+  width: 24mm;
+  background: #ececec;
+  font-size: 7.6pt;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ipcp-verify {
+  font-family: 'Courier New', monospace;
+  font-size: 7.8pt;
+  letter-spacing: 0.2px;
+  word-break: break-all;
+}
+
+.ipcp-meta-compact {
+  margin: 2mm 0 0;
+}
+
+.ipcp-meta-compact th {
+  width: auto;
+  background: #f3f3f3;
+}
+
+.ipcp-meta-strong th,
+.ipcp-meta-strong td {
+  background: #e5e5e5;
+  font-weight: 700;
+}
+
+/* ---- section headings ---- */
+
+.ipcp-section-title {
+  margin: 3.5mm 0 1.6mm;
+  padding: 1mm 1.6mm;
+  background: #d9d9d9;
+  border: 1px solid #808080;
+  font-size: 8.4pt;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+/* ---- BOQ table ---- */
+
+.ipcp-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.ipcp-table th {
+  background: #ececec;
+  border: 1px solid #808080;
+  padding: 1.1mm 1.4mm;
+  font-size: 7.6pt;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.2px;
+}
+
+.ipcp-table td {
+  border-bottom: 1px solid #d1d5db;
+  border-left: 1px solid #e5e7eb;
+  border-right: 1px solid #e5e7eb;
+  padding: 1.1mm 1.4mm;
+  vertical-align: top;
+}
+
+.ipcp-col-item { width: 15mm; }
+.ipcp-col-unit { width: 12mm; text-align: center !important; }
+.ipcp-col-num { width: 22mm; text-align: right !important; }
+
+.ipcp-center { text-align: center; }
+.ipcp-muted { color: #6b7280; }
+
+.ipcp-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ipcp-table tfoot td {
+  border: 1px solid #808080;
+  font-weight: 700;
+}
+
+.ipcp-table .ipcp-total td {
+  background: #e5e5e5;
+}
+
+.ipcp-table .ipcp-subtotal td {
+  background: #f3f3f3;
+  font-weight: 600;
+}
+
+/* ---- waterfall ---- */
+
+.ipcp-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 6mm;
+  align-items: start;
+}
+
+.ipcp-summary {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ipcp-summary td {
+  padding: 1.2mm 1.6mm;
+  border-bottom: 1px solid #d1d5db;
+}
+
+.ipcp-summary .ipcp-total td {
+  border-top: 1px solid #808080;
+  border-bottom: 1px solid #808080;
+  background: #f3f3f3;
+  font-weight: 700;
+}
+
+.ipcp-summary .ipcp-grand td {
+  border: 1px solid #808080;
+  background: #d9d9d9;
+  font-size: 9.6pt;
+  font-weight: 700;
+}
+
+.ipcp-summary .ipcp-num {
+  width: 34mm;
+}
+
+.ipcp-note {
+  margin-top: 2mm;
+  font-size: 7.2pt;
+  font-style: italic;
+  color: #4b5563;
+}
+
+.ipcp-statement {
+  border: 1px solid #9ca3af;
+  padding: 2mm 2.4mm;
+  font-size: 8pt;
+}
+
+.ipcp-statement p {
+  margin: 0;
+}
+
+/* ---- signatures ---- */
+
+.ipcp-signatures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3mm;
+}
+
+.ipcp-sign {
+  border: 1px solid #808080;
+  padding: 1.8mm 2mm;
+  min-height: 38mm;
+  display: flex;
+  flex-direction: column;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.ipcp-sign-role {
+  font-size: 8.2pt;
+  font-weight: 700;
+}
+
+.ipcp-sign-party {
+  font-size: 7pt;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: #4b5563;
+}
+
+.ipcp-sign-line {
+  margin-top: 7mm;
+  border-bottom: 1px solid #111;
+  position: relative;
+  min-height: 4mm;
+}
+
+.ipcp-sign-line span {
+  position: absolute;
+  bottom: 0.6mm;
+  left: 0;
+  font-size: 6.6pt;
+  color: #6b7280;
+}
+
+.ipcp-sign-name {
+  margin-top: 1.2mm;
+  min-height: 4mm;
+  font-weight: 600;
+  border-bottom: 1px solid #9ca3af;
+}
+
+.ipcp-fayda {
+  margin-top: 1.6mm;
+  font-size: 7pt;
+}
+
+.ipcp-fayda-status {
+  display: inline-block;
+  border: 1px solid #111;
+  padding: 0.3mm 1mm;
+  font-weight: 700;
+  font-size: 6.8pt;
+  letter-spacing: 0.2px;
+}
+
+.ipcp-fayda-detail {
+  margin-top: 0.7mm;
+  color: #374151;
+  word-break: break-word;
+}
+
+.ipcp-fayda-empty .ipcp-fayda-detail {
+  color: #6b7280;
+  font-style: italic;
+}
+
+.ipcp-stamp {
+  margin-top: auto;
+  padding-top: 1.6mm;
+  height: 12mm;
+  border: 1px dashed #9ca3af;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 6.8pt;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.ipcp-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 4mm;
+  margin-top: 4mm;
+  padding-top: 1.4mm;
+  border-top: 1px solid #808080;
+  font-size: 7pt;
+  color: #374151;
+}
+
+.ipcp-empty {
+  padding: 20mm 0;
+  text-align: center;
+  color: #6b7280;
+}
+
+/* ---- paper ---- */
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 9mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .ipcp-overlay,
+  .ipcp-overlay * {
+    visibility: visible !important;
+  }
+
+  /* Collapse the app layout behind the packet, so hidden page content cannot add blank
+     pages after the certificate. */
+  .app-shell > *:not(.app-main),
+  .page > *:not(.ipcp-overlay) {
+    display: none !important;
+  }
+
+  .app-shell,
+  .app-main,
+  .page {
+    display: block !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .ipcp-overlay {
+    position: absolute !important;
+    inset: 0 !important;
+    display: block !important;
+    background: #fff !important;
+    backdrop-filter: none !important;
+  }
+
+  .ipcp-toolbar {
+    display: none !important;
+  }
+
+  .ipcp-scroll {
+    overflow: visible !important;
+    padding: 0 !important;
+    height: auto !important;
+  }
+
+  .ipcp-sheet {
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    font-size: 8pt;
+  }
+
+  .ipcp-table thead {
+    display: table-header-group;
+  }
+
+  .ipcp-table tr,
+  .ipcp-summary tr,
+  .ipcp-meta tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}

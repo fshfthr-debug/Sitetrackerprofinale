@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import Icon from '../ui/Icon';
 import { tr } from '../i18n/ui';
+import IpcPrintView from './IpcPrintView';
+import './CertificatesScreen.css';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
 
@@ -66,8 +68,13 @@ export default function CertificatesScreen({ token, activeProject, setCurrentScr
 
   const [certificates, setCertificates] = useState([]);
   const [register, setRegister] = useState(null);
+  const [contractTerms, setContractTerms] = useState(null);
+  const [faydaSignoffs, setFaydaSignoffs] = useState([]);
   const [detail, setDetail] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
+  const [printOpen, setPrintOpen] = useState(false);
+  const [printData, setPrintData] = useState(null);
+  const [printingId, setPrintingId] = useState(null);
   const [form, setForm] = useState(() => ({ kind: 'interim', ...monthBounds() }));
   const [loading, setLoading] = useState(false);
   const [loadingDetail, setLoadingDetail] = useState(false);
@@ -84,19 +91,28 @@ export default function CertificatesScreen({ token, activeProject, setCurrentScr
     if (!projectId || !token) {
       setCertificates([]);
       setRegister(null);
+      setContractTerms(null);
+      setFaydaSignoffs([]);
       setDetail(null);
       return;
     }
     setLoading(true);
     try {
       const headers = { Authorization: `Bearer ${token}` };
-      const [listResponse, registerResponse] = await Promise.all([
+      const [listResponse, registerResponse, termsResponse, faydaResponse] = await Promise.all([
         axios.get(`${API_URL}/api/projects/${projectId}/certificates`, { headers }),
         // Only used for the "what will this period pick up" hint; the screen still works without it.
-        axios.get(`${API_URL}/api/projects/${projectId}/measurements`, { headers }).catch(() => null)
+        axios.get(`${API_URL}/api/projects/${projectId}/measurements`, { headers }).catch(() => null),
+        // Contract sum and advance for the payment tracker; optional, so a missing terms row
+        // never blocks the certificate list.
+        axios.get(`${API_URL}/api/projects/${projectId}/contract-terms`, { headers }).catch(() => null),
+        // Fayda sign-offs fill the signature blocks on the official packet; optional too.
+        axios.get(`${API_URL}/api/fayda/${projectId}`, { headers }).catch(() => null)
       ]);
       setCertificates(Array.isArray(listResponse.data) ? listResponse.data : []);
       setRegister(registerResponse ? registerResponse.data : null);
+      setContractTerms(termsResponse ? termsResponse.data : null);
+      setFaydaSignoffs(faydaResponse?.data?.signoffs || []);
       setError('');
     } catch (err) {
       setCertificates([]);
@@ -237,6 +253,61 @@ export default function CertificatesScreen({ token, activeProject, setCurrentScr
   const reconciliation = detail?.reconciliation || null;
   const draftSelected = certificate && certificate.status === 'draft';
 
+  // The cumulative payment tracker. Only approved or paid certificates are certified;
+  // approved-but-unpaid certificates make up the unpaid balance.
+  const tracker = useMemo(() => {
+    const sum = (list, field) => Math.round(list.reduce((total, cert) =>
+      total + (Number(cert[field]) || 0), 0) * 100) / 100;
+    const certified = certificates.filter(cert => cert.status === 'approved' || cert.status === 'paid');
+    const paid = certificates.filter(cert => cert.status === 'paid');
+    const unpaid = certificates.filter(cert => cert.status === 'approved');
+    const selected = certificates.find(cert => cert.id === selectedId) || certificates[0] || null;
+    const cumulativeCertified = sum(certified, 'grossAmount');
+    const previousCertified = certified.some(cert => cert.id === selected?.id)
+      ? Math.round((cumulativeCertified - (Number(selected.grossAmount) || 0)) * 100) / 100
+      : cumulativeCertified;
+    const advanceAmount = Number(contractTerms?.advanceAmount) || 0;
+    const advanceRecovered = sum(certified, 'advanceRecovered');
+    return {
+      contractSum: Number(contractTerms?.contractSum) || 0,
+      previousCertified,
+      currentNet: selected ? Number(selected.netPayable) || 0 : 0,
+      currentNo: selected ? selected.certificateNo : null,
+      cumulativeCertified,
+      retentionHeld: sum(certified, 'retentionAmount'),
+      advanceRemaining: Math.max(0, Math.round((advanceAmount - advanceRecovered) * 100) / 100),
+      totalPaid: sum(paid, 'netPayable'),
+      unpaidBalance: sum(unpaid, 'netPayable'),
+      paidCount: paid.length,
+      unpaidCount: unpaid.length,
+      hasTerms: Boolean(contractTerms)
+    };
+  }, [certificates, selectedId, contractTerms]);
+
+  const openPrint = async (certificateId) => {
+    if (!projectId || !certificateId || printingId) return;
+    setError('');
+    // The selected certificate is already loaded, so it prints without another request.
+    if (detail?.certificate?.id === certificateId) {
+      setPrintData(detail);
+      setPrintOpen(true);
+      return;
+    }
+    setPrintingId(certificateId);
+    try {
+      const response = await axios.get(
+        `${API_URL}/api/projects/${projectId}/certificates/${certificateId}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setPrintData(response.data);
+      setPrintOpen(true);
+    } catch (err) {
+      setError(err.response?.data?.error || tr('That certificate could not be prepared for printing.'));
+    } finally {
+      setPrintingId(null);
+    }
+  };
+
   const moneyRows = certificate ? [
     { key: 'gross', label: tr('Gross value of work'), value: certificate.grossAmount, strong: true },
     {
@@ -370,6 +441,76 @@ export default function CertificatesScreen({ token, activeProject, setCurrentScr
         </div>
       </section>
 
+      {projectId && (
+        <section className="panel ipc-summary" aria-label={tr('Cumulative IPC payment tracker')}>
+          <div className="panel-head">
+            <div className="panel-head-copy">
+              <h3>{tr('Cumulative IPC Payment Tracker')}</h3>
+              <p>
+                {tr('Project-level position in ETB. Only approved or paid certificates count as certified.')}
+              </p>
+            </div>
+            <span className="panel-eyebrow">{certificates.length} {tr('certificates')}</span>
+          </div>
+          <div className="panel-body">
+            <div className="kpi-grid">
+              <div className="kpi">
+                <div className="kpi-label">{tr('Original Contract Sum')}</div>
+                <div className="kpi-value">{amount(tracker.contractSum)} <small>ETB</small></div>
+                <div className="kpi-meta">
+                  {tracker.hasTerms
+                    ? tr('From the priced BOQ and contract terms')
+                    : tr('Set contract terms to show the contract sum')}
+                </div>
+              </div>
+              <div className="kpi">
+                <div className="kpi-label">{tr('Previous Certified Total')}</div>
+                <div className="kpi-value">{amount(tracker.previousCertified)} <small>ETB</small></div>
+                <div className="kpi-meta">{tr('Gross certified before the current IPC')}</div>
+              </div>
+              <div className="kpi">
+                <div className="kpi-label">{tr('Current IPC Net Payable')}</div>
+                <div className="kpi-value">{amount(tracker.currentNet)} <small>ETB</small></div>
+                <div className="kpi-meta">
+                  {tracker.currentNo
+                    ? `${tr('Certificate')} ${tracker.currentNo}`
+                    : tr('No certificate selected')}
+                </div>
+              </div>
+              <div className="kpi">
+                <div className="kpi-label">{tr('Cumulative Certified Total')}</div>
+                <div className="kpi-value">{amount(tracker.cumulativeCertified)} <small>ETB</small></div>
+                <div className="kpi-meta">{tr('Gross value of approved and paid certificates')}</div>
+              </div>
+              <div className="kpi">
+                <div className="kpi-label">{tr('Retention Held to Date')}</div>
+                <div className="kpi-value">{amount(tracker.retentionHeld)} <small>ETB</small></div>
+                <div className="kpi-meta">{tr('Held back across certified certificates')}</div>
+              </div>
+              <div className="kpi">
+                <div className="kpi-label">{tr('Advance Balance Remaining')}</div>
+                <div className="kpi-value">{amount(tracker.advanceRemaining)} <small>ETB</small></div>
+                <div className="kpi-meta">
+                  {tracker.hasTerms
+                    ? `${tr('Recovered so far')} ${amount((Number(contractTerms?.advanceAmount) || 0) - tracker.advanceRemaining)} ETB`
+                    : tr('No advance on the contract terms')}
+                </div>
+              </div>
+              <div className="kpi">
+                <div className="kpi-label">{tr('Total Paid')}</div>
+                <div className="kpi-value">{amount(tracker.totalPaid)} <small>ETB</small></div>
+                <div className="kpi-meta">{tracker.paidCount} {tr(tracker.paidCount === 1 ? 'paid certificate' : 'paid certificates')}</div>
+              </div>
+              <div className="kpi">
+                <div className="kpi-label">{tr('Unpaid Balance')}</div>
+                <div className="kpi-value">{amount(tracker.unpaidBalance)} <small>ETB</small></div>
+                <div className="kpi-meta">{tracker.unpaidCount} {tr(tracker.unpaidCount === 1 ? 'approved, unpaid certificate' : 'approved, unpaid certificates')}</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
       <section className="panel">
         <div className="panel-head">
           <div className="panel-head-copy">
@@ -402,6 +543,7 @@ export default function CertificatesScreen({ token, activeProject, setCurrentScr
                     <th className="num">{tr('Gross')}</th>
                     <th className="num">{tr('Net payable')}</th>
                     <th className="num">{tr('Cumulative gross')}</th>
+                    <th>{tr('Packet')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -430,6 +572,18 @@ export default function CertificatesScreen({ token, activeProject, setCurrentScr
                       <td className="num">{amount(cert.grossAmount)}</td>
                       <td className="num strong">{amount(cert.netPayable)}</td>
                       <td className="num muted">{amount(cert.cumulativeGross)}</td>
+                      <td className="ipc-row-print" onClick={event => event.stopPropagation()}>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => openPrint(cert.id)}
+                          disabled={printingId === cert.id}
+                          title={tr('Open the official printable IPC certificate packet')}
+                        >
+                          <Icon name="print" size={12} />{' '}
+                          {printingId === cert.id ? tr('Preparing…') : tr('Print Official IPC')}
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -457,6 +611,16 @@ export default function CertificatesScreen({ token, activeProject, setCurrentScr
               </p>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => openPrint(certificate.id)}
+                disabled={printingId === certificate.id}
+                title={tr('Open the official printable IPC certificate packet')}
+              >
+                <Icon name="print" size={12} />{' '}
+                {printingId === certificate.id ? tr('Preparing…') : tr('Print Official IPC')}
+              </button>
               <button
                 type="button"
                 className="btn btn-sm"
@@ -654,6 +818,16 @@ export default function CertificatesScreen({ token, activeProject, setCurrentScr
           </div>
         </section>
       )}
+
+      <IpcPrintView
+        open={printOpen}
+        onClose={() => setPrintOpen(false)}
+        project={activeProject}
+        terms={contractTerms}
+        certificate={printData?.certificate || null}
+        lines={printData?.lines || []}
+        faydaSignoffs={faydaSignoffs}
+      />
     </div>
   );
 }
