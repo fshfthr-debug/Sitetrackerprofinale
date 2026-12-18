@@ -32,7 +32,10 @@ const KIND_STAGE = {
   'ribbed-slab': 1,
   'steel-beam': 2,
   'hcb-wall': 2,
-  'curtain-wall': 3
+  'curtain-wall': 3,
+  'roof-penthouse': 1,
+  'arcade-arch': 1,
+  'balcony-rail': 3
 };
 
 /** The trade stage (0–3) an assembly kind belongs to. */
@@ -88,7 +91,8 @@ const MATERIAL_SPECS = {
   structuralSteel: { color: 0x38bdf8, roughness: 0.36, metalness: 0.92 },
   hcb: { color: 0xd9d2c3, roughness: 0.95, metalness: 0.0 },
   mullion: { color: 0x38bdf8, roughness: 0.34, metalness: 0.9 },
-  glass: { color: 0x9fc4d6, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.34 },
+  glass: { color: 0x9fc4d6, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.42, depthWrite: false },
+  railing: { color: 0x3f4b5a, roughness: 0.4, metalness: 0.8 },
   formwork: { color: 0xc08a4e, roughness: 0.9, metalness: 0.0 }
 };
 
@@ -97,7 +101,8 @@ const TOKEN_MATERIALS = {
   concrete: () => readBimConcrete('#94A3B8'),
   rebar: () => readBimSteel('#38BDF8'),
   structuralSteel: () => readBimSteel('#38BDF8'),
-  mullion: () => readBimSteel('#38BDF8')
+  mullion: () => readBimSteel('#38BDF8'),
+  glass: () => readBimSteel('#38BDF8')
 };
 
 const materialCache = new Map();
@@ -125,7 +130,7 @@ export function refreshStructuralTheme() {
       material.needsUpdate = true;
     }
   });
-  ['rebar', 'structuralSteel', 'mullion'].forEach((name) => {
+  ['rebar', 'structuralSteel', 'mullion', 'glass'].forEach((name) => {
     const material = materialCache.get(name);
     if (material && material.color) {
       material.color.copy(steel);
@@ -706,11 +711,131 @@ function polygonArea(points) {
   return Math.abs(twice) / 2;
 }
 
+const FOOTPRINT_BAY_M = 4.5;
+
+/** Split a facade edge into regular structural bays. */
+function footprintBays(edge) {
+  const count = Math.max(1, Math.round(edge.length / FOOTPRINT_BAY_M));
+  return Array.from({ length: count }, (_, index) => {
+    const pointAt = (t) => [
+      edge.from[0] + (edge.to[0] - edge.from[0]) * t,
+      edge.from[1] + (edge.to[1] - edge.from[1]) * t
+    ];
+    const from = pointAt(index / count);
+    const to = pointAt((index + 1) / count);
+    return {
+      index,
+      from,
+      to,
+      mid: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2],
+      length: edge.length / count
+    };
+  });
+}
+
+/** A rooftop stair / lift overrun: concrete walls, a cap slab and a glazed stair window. */
+function roofPenthouse({ width = 4, depth = 3.2, height = 2.8 } = {}) {
+  const group = assemblyGroup('roof-penthouse');
+  const w = Math.max(width, 1.6);
+  const d = Math.max(depth, 1.6);
+  const h = Math.max(height, 1.8);
+  const concrete = structuralMaterial('concrete');
+  const walls = [
+    [w, h, 0.2, 0, h / 2, -d / 2 + 0.1],
+    [w, h, 0.2, 0, h / 2, d / 2 - 0.1],
+    [0.2, h, d - 0.4, -w / 2 + 0.1, h / 2, 0],
+    [0.2, h, d - 0.4, w / 2 - 0.1, h / 2, 0]
+  ];
+  walls.forEach(([sx, sy, sz, x, y, z]) => {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), concrete);
+    wall.position.set(x, y, z);
+    group.add(mark(wall, 'concrete'));
+  });
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.24, 0.2, d + 0.24), concrete);
+  cap.position.set(0, h + 0.1, 0);
+  group.add(mark(cap, 'concrete'));
+
+  // A glazed stair window in the front wall, so the overrun reads as a stair/lift core.
+  const paneWidth = Math.min(w * 0.46, 2.0);
+  const paneHeight = Math.min(h * 0.48, 1.35);
+  const pane = new THREE.Mesh(new THREE.BoxGeometry(paneWidth, paneHeight, 0.05), structuralMaterial('glass'));
+  pane.position.set(0, h * 0.6, d / 2 + 0.02);
+  group.add(mark(pane, 'glass'));
+  const frameMaterial = structuralMaterial('mullion');
+  const top = new THREE.Mesh(new THREE.BoxGeometry(paneWidth + 0.12, 0.06, 0.09), frameMaterial);
+  top.position.set(0, h * 0.6 + paneHeight / 2 + 0.03, d / 2 + 0.03);
+  group.add(mark(top, 'steel'));
+  const bottom = top.clone();
+  bottom.position.y = h * 0.6 - paneHeight / 2 - 0.03;
+  group.add(mark(bottom, 'steel'));
+  const middle = new THREE.Mesh(new THREE.BoxGeometry(0.06, paneHeight, 0.09), frameMaterial);
+  middle.position.set(0, h * 0.6, d / 2 + 0.03);
+  group.add(mark(middle, 'steel'));
+
+  const wallVolume = 2 * (w * h * 0.2) + 2 * ((d - 0.4) * h * 0.2) + (w + 0.24) * (d + 0.24) * 0.2;
+  group.userData.concreteM3 = wallVolume;
+  group.userData.steelKg = (paneWidth * 2 + paneHeight * 3) * 2.1;
+  group.userData.glassM2 = paneWidth * paneHeight;
+  return seal(group);
+}
+
+/** A concrete arcade arch panel spanning one bay: solid above a segmental arch curve. */
+function arcadeArch({ span = 3.6, height = 0.65, rise = 0.4, thickness = 0.24 } = {}) {
+  const group = assemblyGroup('arcade-arch');
+  const w = Math.max(span, 0.6);
+  const r = clamp(rise, 0.12, Math.max(height - 0.08, 0.2));
+  const h = Math.max(height, r + 0.1, 0.3);
+  const shape = new THREE.Shape();
+  shape.moveTo(-w / 2, h);
+  shape.lineTo(w / 2, h);
+  shape.lineTo(w / 2, 0);
+  shape.quadraticCurveTo(0, r * 2, -w / 2, 0);
+  shape.closePath();
+  const panel = extrudeShape(shape, thickness, structuralMaterial('concrete'));
+  panel.geometry.translate(0, 0, -thickness / 2);
+  panel.name = 'arch-panel';
+  group.add(mark(panel, 'concrete'));
+  // The solid panel is the rectangle above the arch curve; the curve encloses (2/3)·span·rise.
+  group.userData.concreteM3 = Math.max(w * h - (2 / 3) * w * r, 0.05) * thickness;
+  group.userData.steelKg = w * 0.9;
+  return seal(group);
+}
+
+/** A balcony front: a low concrete kerb with a steel handrail and vertical bars. */
+function balconyRail({ length = 3.6, height = 1.05 } = {}) {
+  const group = assemblyGroup('balcony-rail');
+  const w = Math.max(length, 0.8);
+  const h = Math.max(height, 0.8);
+  const kerbH = 0.24;
+  const kerb = new THREE.Mesh(new THREE.BoxGeometry(w, kerbH, 0.14), structuralMaterial('concrete'));
+  kerb.position.set(0, kerbH / 2, 0);
+  group.add(mark(kerb, 'concrete'));
+  const railMaterial = structuralMaterial('railing');
+  const handrail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, 0.07), railMaterial);
+  handrail.position.set(0, h, 0);
+  group.add(mark(handrail, 'steel'));
+  const barCount = Math.max(2, Math.round(w / 0.16));
+  const barHeight = Math.max(h - kerbH - 0.03, 0.3);
+  const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.025, barHeight, 0.025), railMaterial, barCount + 1);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i <= barCount; i += 1) {
+    dummy.position.set(-w / 2 + (i / barCount) * w, kerbH + barHeight / 2, 0);
+    dummy.updateMatrix();
+    bars.setMatrixAt(i, dummy.matrix);
+  }
+  bars.instanceMatrix.needsUpdate = true;
+  group.add(mark(bars, 'steel'));
+  group.userData.concreteM3 = w * kerbH * 0.14;
+  group.userData.steelKg = w * 4.2 + (barCount + 1) * barHeight * 0.8;
+  return seal(group);
+}
+
 /**
  * One storey of the drawn footprint as real structure: pad footings and starter
- * bars on the ground floor, RC columns and beams, a ribbed slab, HCB infill on
- * the side walls, a glazed curtain wall on the longest facade and a small steel
- * frame across the floor.
+ * bars on the ground floor, perimeter RC columns and beams, a ribbed slab, a
+ * recessed glazed facade behind the columns, an arcaded shopfront on the ground
+ * floor, recessed balconies on the upper floors, and a rooftop parapet plus a
+ * stair/lift penthouse on the top storey.
  *
  * Returns { group, assemblies, quantities } where quantities carries the exact
  * m³ of concrete, kg of steel and m² of glazing, overall and per trade stage.
@@ -720,7 +845,8 @@ export function buildFootprintStorey({
   elevationM = 0,
   heightM = 3.2,
   index = 0,
-  columnSize = 0.4
+  columnSize = 0.4,
+  storeyCount = 1
 } = {}) {
   const group = new THREE.Group();
   group.name = `storey-${index}`;
@@ -734,11 +860,17 @@ export function buildFootprintStorey({
   const areaM2 = polygonArea(points);
   const easts = points.map((point) => point[0]);
   const norths = points.map((point) => point[1]);
-  const widthM = Math.max(...easts) - Math.min(...easts);
-  const depthM = Math.max(...norths) - Math.min(...norths);
+  const minEast = Math.min(...easts);
+  const maxEast = Math.max(...easts);
+  const minNorth = Math.min(...norths);
+  const maxNorth = Math.max(...norths);
+  const widthM = maxEast - minEast;
+  const depthM = maxNorth - minNorth;
   const column = clamp(columnSize, 0.25, 0.7);
   const beamDepth = clamp(heightM * 0.16, 0.35, 0.75);
   const beamWidth = clamp(column * 0.8, 0.2, 0.6);
+  const totalStoreys = Math.max(Number(storeyCount) || 1, 1);
+  const isTop = index >= totalStoreys - 1;
 
   const add = (assembly) => {
     if (assembly) {
@@ -749,22 +881,43 @@ export function buildFootprintStorey({
 
   const edges = points.map((from, i) => {
     const to = points[(i + 1) % points.length];
-    const dx = to[0] - from[0];
-    const dz = -(to[1] - from[1]);
-    const length = Math.hypot(dx, dz);
+    const dEast = to[0] - from[0];
+    const dNorth = to[1] - from[1];
     return {
       from,
       to,
-      length,
+      dEast,
+      dNorth,
+      length: Math.hypot(dEast, dNorth),
       mid: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2],
-      angle: Math.atan2(-dz, dx)
+      angle: Math.atan2(dNorth, dEast)
     };
   });
-  const longest = edges.reduce((best, edge) => (edge.length > best.length ? edge : best), edges[0]);
+  const frontEdge = edges.reduce((best, edge) => (edge.length > best.length ? edge : best), edges[0]);
+
+  // Which way is inside the footprint? The glazing sits behind the outer column line.
+  let twiceArea = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    const [x1, y1] = points[i];
+    const [x2, y2] = points[(i + 1) % points.length];
+    twiceArea += x1 * y2 - x2 * y1;
+  }
+  const counterClockwise = twiceArea >= 0;
+  const inwardFor = (edge) => {
+    const length = Math.max(edge.length, 1e-6);
+    return counterClockwise
+      ? [-edge.dNorth / length, edge.dEast / length]
+      : [edge.dNorth / length, -edge.dEast / length];
+  };
+
+  // Perimeter columns at the corners and on the regular bay grid along every facade.
+  const columnPoints = edges.flatMap((edge) => (
+    footprintBays(edge).map((bay) => ({ east: bay.from[0], north: bay.from[1] }))
+  ));
 
   // Footings and their starter cages sit under the ground-floor columns.
   if (index === 0) {
-    points.forEach(([east, north]) => {
+    columnPoints.forEach(({ east, north }) => {
       const footing = padFooting({
         width: column + 1.1,
         depth: column + 1.1,
@@ -776,8 +929,8 @@ export function buildFootprintStorey({
     });
   }
 
-  // Columns with their cages.
-  points.forEach(([east, north]) => {
+  // Vertical structural columns with their cages, on the ground and every floor above.
+  columnPoints.forEach(({ east, north }) => {
     const shaft = rcColumn({ width: column, depth: column, height: heightM, barDia: 20 });
     shaft.position.set(east, elevationM, -north);
     add(shaft);
@@ -796,7 +949,7 @@ export function buildFootprintStorey({
     add(beam);
   });
 
-  // The floor slab of this storey, ribbed.
+  // The distinct floor slab of this storey, ribbed and in the concrete token.
   const slab = ribbedSlab({
     shape,
     areaM2,
@@ -806,29 +959,130 @@ export function buildFootprintStorey({
   slab.position.y = elevationM;
   add(slab);
 
-  // HCB infill on the side walls, glazed curtain wall on the longest facade.
-  edges.forEach((edge) => {
-    if (edge === longest || edge.length < 1.2) return;
-    const wall = hcbWall({
-      length: Math.max(edge.length - column * 1.2, 0.6),
-      height: Math.max(heightM - beamDepth, 0.8),
-      thickness: 0.2
+  // Recessed tinted glazing on every facade. The ground-floor front is an arcaded
+  // shopfront with arches between the columns and the shops set back behind a covered
+  // walkway. Upper floors on that front get alternating recessed balconies; the other
+  // facades get a spandrel upstand and ribbon glazing.
+  const isGround = index === 0;
+  const recess = Math.min(0.5, Math.max(0.28, column * 0.85));
+  const sill = isGround ? 0.16 : clamp(heightM * 0.26, 0.72, 0.95);
+  const glazingH = Math.max(heightM - beamDepth - sill - 0.04, 0.7);
+  const arcadeTop = Math.max(heightM - beamDepth, 1.8);
+  const balconyDepth = clamp(heightM * 0.36, 1.0, 1.35);
+  const addSpandrel = (edge, mid, length) => {
+    const spandrel = rcBeam({
+      length: Math.max(length - column * 0.9, 0.6),
+      width: sill,
+      depth: 0.22,
+      barDia: 12
     });
-    wall.position.set(edge.mid[0], elevationM, -edge.mid[1]);
-    wall.rotation.y = edge.angle;
-    add(wall);
-  });
-  if (longest && longest.length >= 1.2) {
+    spandrel.position.set(mid[0], elevationM + sill / 2, -mid[1]);
+    spandrel.rotation.y = edge.angle;
+    add(spandrel);
+  };
+  const addGlazing = (edge, inward, mid, width, height, inset, y, { name, bayWidth = 1.8 } = {}) => {
     const glazed = curtainWall({
-      width: Math.max(longest.length - column * 1.2, 1),
-      height: Math.max(heightM - beamDepth * 0.6, 1),
-      bays: Math.max(1, Math.round(longest.length / 2.2)),
+      width,
+      height,
+      bays: Math.max(2, Math.round(width / bayWidth)),
       floors: 1
     });
-    glazed.position.set(longest.mid[0], elevationM, -longest.mid[1]);
-    glazed.rotation.y = longest.angle;
+    if (name) glazed.name = name;
+    glazed.position.set(
+      mid[0] + inward[0] * inset,
+      y,
+      -(mid[1] + inward[1] * inset)
+    );
+    glazed.rotation.y = edge.angle;
     add(glazed);
-  }
+  };
+
+  edges.forEach((edge) => {
+    if (edge.length < 1.4) return;
+    const inward = inwardFor(edge);
+    const isFront = edge === frontEdge;
+
+    if (isGround && isFront) {
+      // Arcaded shopfront: concrete arches on the column line and glazed shops set back.
+      const arcadeDepth = clamp(Math.min(edge.length * 0.1, 2.4), 1.2, 2.4);
+      footprintBays(edge).forEach((bay) => {
+        const span = Math.max(bay.length - column * 1.08, 0.8);
+        const panelHeight = clamp(span * 0.28, 0.75, 1.05);
+        const rise = Math.min(clamp(span * 0.22, 0.55, 0.85), panelHeight - 0.12);
+        const springY = Math.max(arcadeTop - panelHeight, 1.2);
+        const arch = arcadeArch({ span, height: panelHeight, rise, thickness: 0.24 });
+        arch.name = 'arcade-arch';
+        arch.position.set(bay.mid[0], elevationM + springY, -bay.mid[1]);
+        arch.rotation.y = edge.angle;
+        add(arch);
+
+        const shopWidth = Math.max(bay.length - column * 1.16, 0.8);
+        addGlazing(edge, inward, bay.mid, shopWidth, Math.max(arcadeTop - 0.12, 1.2), arcadeDepth, elevationM + 0.1, {
+          name: 'shopfront',
+          bayWidth: 1.6
+        });
+      });
+      return;
+    }
+
+    if (!isGround && isFront) {
+      // Upper front floors: every other bay is a recessed balcony with a steel-railed
+      // front, privacy walls at the columns and glazed doors set back behind the balcony.
+      const bays = footprintBays(edge);
+      bays.forEach((bay) => {
+        const bayWidth = Math.max(bay.length - column * 1.3, 1);
+        const isBalcony = bays.length >= 2 && bay.index % 2 === 1;
+        if (!isBalcony) {
+          addSpandrel(edge, bay.mid, bay.length);
+          addGlazing(edge, inward, bay.mid, bayWidth, glazingH, recess, elevationM + sill);
+          return;
+        }
+
+        const balustrade = balconyRail({
+          length: Math.max(bay.length - column * 1.04, 0.8),
+          height: 1.05
+        });
+        balustrade.name = 'balcony-rail';
+        balustrade.position.set(
+          bay.mid[0] + inward[0] * 0.06,
+          elevationM,
+          -(bay.mid[1] + inward[1] * 0.06)
+        );
+        balustrade.rotation.y = edge.angle;
+        add(balustrade);
+
+        const dividerLength = Math.max(balconyDepth - column * 0.4, 0.5);
+        const dividerHeight = Math.max(heightM - beamDepth, 1.2);
+        const dividerRotation = Math.atan2(inward[1], inward[0]);
+        const dividerOffset = column * 0.5 + dividerLength / 2;
+        [bay.from, bay.to].forEach((corner) => {
+          const divider = rcBeam({
+            length: dividerLength,
+            width: dividerHeight,
+            depth: 0.15,
+            barDia: 10
+          });
+          divider.name = 'balcony-divider';
+          divider.position.set(
+            corner[0] + inward[0] * dividerOffset,
+            elevationM + dividerHeight / 2,
+            -(corner[1] + inward[1] * dividerOffset)
+          );
+          divider.rotation.y = dividerRotation;
+          add(divider);
+        });
+
+        addGlazing(edge, inward, bay.mid, bayWidth, Math.max(heightM - beamDepth - 0.08, 0.9), recess + balconyDepth, elevationM + 0.06, {
+          name: 'balcony-glazing',
+          bayWidth: 1.5
+        });
+      });
+      return;
+    }
+
+    if (!isGround) addSpandrel(edge, edge.mid, edge.length);
+    addGlazing(edge, inward, edge.mid, Math.max(edge.length - column * 1.3, 1), glazingH, recess, elevationM + sill);
+  });
 
   // Two steel beams across the floor, between the columns.
   if (widthM > 2.4 && depthM > 2.4) {
@@ -836,11 +1090,41 @@ export function buildFootprintStorey({
     // not an impossibly long one.
     const profile = widthM > 12 ? 'IPE400' : 'IPE300';
     [1 / 3, 2 / 3].forEach((fraction) => {
-      const north = Math.min(...norths) + depthM * fraction;
+      const north = minNorth + depthM * fraction;
       const girder = steelBeam({ profile, length: Math.max(Math.min(widthM - column, 12), 1), baseplates: true });
-      girder.position.set((Math.min(...easts) + Math.max(...easts)) / 2, elevationM + heightM * 0.55, -north);
+      girder.position.set((minEast + maxEast) / 2, elevationM + heightM * 0.55, -north);
       add(girder);
     });
+  }
+
+  // Roof: a concrete parapet around every edge, and a stair/lift penthouse on top.
+  if (isTop) {
+    const roofY = elevationM + heightM;
+    const parapetH = 1.05;
+    edges.forEach((edge) => {
+      const parapet = rcBeam({
+        length: Math.max(edge.length - 0.04, 0.6),
+        width: parapetH,
+        depth: 0.2,
+        barDia: 10
+      });
+      parapet.name = 'parapet';
+      parapet.position.set(edge.mid[0], roofY + parapetH / 2, -edge.mid[1]);
+      parapet.rotation.y = edge.angle;
+      add(parapet);
+    });
+    const penthouseW = clamp(widthM * 0.24, 2.4, 5.6);
+    const penthouseD = clamp(depthM * 0.28, 2.0, 4.2);
+    if (widthM > penthouseW * 1.5 && depthM > penthouseD * 1.5) {
+      const margin = Math.max(0.9, Math.min(widthM, depthM) * 0.12);
+      const penthouse = roofPenthouse({
+        width: penthouseW,
+        depth: penthouseD,
+        height: clamp(heightM * 0.86, 2.5, 3.0)
+      });
+      penthouse.position.set(minEast + margin + penthouseW / 2, roofY, -(minNorth + margin + penthouseD / 2));
+      add(penthouse);
+    }
   }
 
   return { group, assemblies, quantities: quantitiesOf(assemblies, { heightM, widthM, depthM, areaM2 }) };
@@ -920,7 +1204,7 @@ export function disposeAssemblies(root) {
 
 // ------------------------------------------------------ a CAD floor plan -----
 
-const levelName = (index) => (index === 0 ? 'G' : `G+${index}`);
+const levelName = (index) => (index === 0 ? 'G' : `${index}F`);
 const radiansFrom = (degrees) => (Number(degrees) || 0) * (Math.PI / 180);
 
 /**
@@ -1119,7 +1403,7 @@ export function disposeCadBuilding(building) {
 export function structuralTakeoffRows(storeys = []) {
   const rows = [];
   storeys.forEach((storey) => {
-    const phase = storey.phase || `G+${storey.index}`;
+    const phase = storey.phase || (storey.index === 0 ? 'G' : `${storey.index}F`);
     (storey.quantities?.stages || []).forEach((stage) => {
       if (stage.concreteM3 > 0.001) {
         rows.push({ component: `Concrete — ${stage.name} (${phase})`, material: 'Concrete C25/30', quantity: stage.concreteM3, unit: 'm3', phase });

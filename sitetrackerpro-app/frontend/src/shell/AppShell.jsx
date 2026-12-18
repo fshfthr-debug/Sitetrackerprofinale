@@ -96,32 +96,6 @@ export const SCREEN_LABEL_KEYS = {
   account: 'nav.account'
 };
 
-const SCREEN_META = {
-  dashboard: { label: 'Overview', section: 'Operations', icon: 'overview' },
-  projects: { label: 'Projects', section: 'Operations', icon: 'projects' },
-  'project-details': { label: 'Project record', section: 'Projects', icon: 'projects' },
-  'new-project': { label: 'New project', section: 'Projects', icon: 'plus' },
-  gis: { label: 'Map intelligence', section: 'Operations', icon: 'map' },
-  '3d-viewer': { label: 'Digital twin', section: 'Operations', icon: 'cube' },
-  surveying: { label: 'Field survey', section: 'Delivery', icon: 'compass' },
-  'quantity-survey': { label: 'Quantity survey', section: 'Delivery', icon: 'clipboard' },
-  measurements: { label: 'Measurements', section: 'Delivery', icon: 'ruler' },
-  certificates: { label: 'Certificates', section: 'Delivery', icon: 'receipt' },
-  'contract-terms': { label: 'Contract terms', section: 'Delivery', icon: 'settings' },
-  machinery: { label: 'Machinery & fleet', section: 'Delivery', icon: 'route' },
-  'project-dashboard': { label: 'Progress & budget', section: 'Delivery', icon: 'chart' },
-  fraud: { label: 'Risk & fraud', section: 'Assurance', icon: 'shield' },
-  'tax-audit': { label: 'MoR tax audit', section: 'Assurance', icon: 'receipt' },
-  'api-webhooks': { label: 'API webhooks', section: 'Assurance', icon: 'key' },
-  fayda: { label: 'Fayda sign-off', section: 'Assurance', icon: 'shield' },
-  schedule: { label: 'Schedule & WBS', section: 'Delivery', icon: 'clock' },
-  materials: { label: 'Materials', section: 'Assurance', icon: 'box' },
-  'bim-import': { label: 'BIM import', section: 'Workspace', icon: 'upload' },
-  team: { label: 'Team & access', section: 'Workspace', icon: 'team' },
-  audit: { label: 'Audit trail', section: 'Workspace', icon: 'receipt' },
-  account: { label: 'Account', section: 'Workspace', icon: 'key' }
-};
-
 export function Brand({ size = 40, withSub = true }) {
   return (
     <div className="brand">
@@ -588,11 +562,9 @@ export default function AppShell({
   const { t } = useTranslation();
   const [theme, setTheme] = useState(() => getWorkspaceSettings().gisTheme);
   const [activeTab, setActiveTab] = useState(() => TAB_FOR_SCREEN[currentScreen] || '');
-  const baseMeta = SCREEN_META[currentScreen] || SCREEN_META.dashboard;
-  const meta = { ...baseMeta, label: t(SCREEN_LABEL_KEYS[currentScreen] || 'nav.dashboard') };
 
-  // Navigation is translated once here so the modules menu, the command palette and the
-  // breadcrumb cannot drift apart.
+  // Navigation is translated once here so the modules menu and the command palette
+  // cannot drift apart.
   const navSections = useMemo(() => NAV_SECTIONS.map(section => ({
     ...section,
     label: t(section.labelKey),
@@ -696,7 +668,6 @@ export default function AppShell({
         token={token}
         currentScreen={currentScreen}
         navigate={navigate}
-        meta={meta}
         navSections={navSections}
         projects={projects}
         activeProject={activeProject}

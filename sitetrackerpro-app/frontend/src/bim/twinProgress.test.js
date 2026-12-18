@@ -7,6 +7,7 @@ import {
   latestProgressIndex,
   modelTurnRadians,
   scrubLabel,
+  storeyCountFromName,
   storeyLevels,
   storeyName,
   storeyVisualState
@@ -29,6 +30,12 @@ const square = {
 test('level names count Ground as a level', () => {
   expect(storeyName(0)).toBe('G');
   expect(storeyName(4)).toBe('G+4');
+});
+
+test('a G+6 title names seven levels and an empty title names none', () => {
+  expect(storeyCountFromName('Bole G+6 Mixed-Use Building')).toBe(7);
+  expect(storeyCountFromName('Ground + 3 offices')).toBe(4);
+  expect(storeyCountFromName('Site office')).toBe(0);
 });
 
 test('a drawn footprint becomes local metres with a real area', () => {

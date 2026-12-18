@@ -15,11 +15,24 @@
 const EARTH_RADIUS_M = 6378137;
 const toRadians = (degrees) => (degrees * Math.PI) / 180;
 
-/** 'G', 'G+1', … for a level index. */
+/** 'G', '1F', '2F', … for a level index. */
 export function storeyName(index) {
   const level = Number(index);
   if (!Number.isInteger(level) || level < 0) return 'G';
   return level === 0 ? 'G' : `G+${level}`;
+}
+
+/**
+ * Storeys named in a project title: 'G+6' (ground plus six upper floors) is seven levels.
+ * Returns 0 when the title says nothing about the number of floors.
+ */
+export function storeyCountFromName(name) {
+  const text = String(name || '');
+  const plus = /\bG\s*\+\s*(\d+)\b/i.exec(text) || /\bground\s*\+\s*(\d+)\b/i.exec(text);
+  if (plus) return Math.min(Number(plus[1]) + 1, 40);
+  const storeys = /\b(\d+)\s*[- ]?storey\b/i.exec(text);
+  if (storeys) return Math.min(Math.max(Number(storeys[1]), 1), 40);
+  return 0;
 }
 
 /** The outer ring of a GeoJSON footprint, or [] when there is nothing drawable. */
@@ -207,8 +220,18 @@ export function fallbackFootprint({ lat = 8.9806, lng = 38.7578, widthM = 24, de
 
 /** Every level the twin can draw, from the storeys the API returned. */
 export function storeyLevels(storeys = [], { totalStoreys, typicalStoreyHeightM = 3.2 } = {}) {
+  const total = Math.max(Number(totalStoreys) || 0, 0);
+  const height = Number(typicalStoreyHeightM) || 3.2;
+  const blankLevel = (index) => ({
+    index,
+    name: storeyName(index),
+    elevationM: Math.round(index * height * 1000) / 1000,
+    completionPct: 0,
+    status: 'not_started',
+    id: null
+  });
   if (Array.isArray(storeys) && storeys.length > 0) {
-    return storeys
+    const mapped = storeys
       .map((storey) => ({
         index: Number(storey.storeyIndex),
         name: storey.name || storeyName(storey.storeyIndex),
@@ -218,18 +241,12 @@ export function storeyLevels(storeys = [], { totalStoreys, typicalStoreyHeightM 
         id: storey.id
       }))
       .sort((a, b) => a.index - b.index);
+    // A project that records seven storeys but has only a few rows still draws seven levels.
+    for (let index = mapped.length; index < total; index += 1) mapped.push(blankLevel(index));
+    return mapped;
   }
 
-  const total = Number(totalStoreys) || 0;
-  const height = Number(typicalStoreyHeightM) || 3.2;
-  return Array.from({ length: Math.max(total, 0) }, (_, index) => ({
-    index,
-    name: storeyName(index),
-    elevationM: Math.round(index * height * 1000) / 1000,
-    completionPct: 0,
-    status: 'not_started',
-    id: null
-  }));
+  return Array.from({ length: total }, (_, index) => blankLevel(index));
 }
 
 /**

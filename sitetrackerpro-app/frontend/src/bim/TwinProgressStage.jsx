@@ -5,6 +5,7 @@ import { tr } from '../i18n/ui';
 import { useDevice, DEVICE_PHONE } from '../device';
 import { clearPendingEdit, registerPendingEdit } from '../shell/syncStatus';
 import { addStageEnvironment } from './stageEnvironment';
+import { addSurveyGround, formatDatum, SURVEY_CRS } from './surveyGround';
 import { GROUND_IMAGERY_ATTRIBUTION } from './siteImagery';
 import {
   disposeGroundMarker,
@@ -39,6 +40,7 @@ import {
   latestProgressIndex,
   modelTurnRadians,
   scrubLabel,
+  storeyCountFromName,
   storeyLevels,
   storeyVisualState
 } from './twinProgress';
@@ -104,7 +106,7 @@ const styles = {
     border: `1px solid ${on ? 'var(--copper)' : 'var(--border-subtle)'}`,
     background: kind === 'complete' ? 'var(--surface-card)' : kind === 'active' ? 'var(--amber-soft)' : 'transparent',
     color: on ? 'var(--text-primary)' : 'var(--text-secondary)',
-    cursor: 'default'
+    cursor: 'pointer'
   }),
   error: { margin: 12, padding: 10, borderRadius: 8, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 11 },
   input: { width: '100%', boxSizing: 'border-box', padding: '5px 6px', fontSize: 11, color: 'var(--text-primary)', background: 'var(--surface-card)', border: '1px solid var(--border-subtle)', borderRadius: 6 },
@@ -133,7 +135,8 @@ function materialFor(kind) {
     color: new THREE.Color(readBimSteel('#38BDF8')),
     wireframe: true,
     transparent: true,
-    opacity: 0.5,
+    opacity: 0.34,
+    depthWrite: false,
     roughness: 0.9
   });
 }
@@ -153,6 +156,39 @@ function footprintSpan(points) {
   const easts = points.map((point) => point[0]);
   const norths = points.map((point) => point[1]);
   return [Math.max(...easts) - Math.min(...easts), Math.max(...norths) - Math.min(...norths)];
+}
+
+// The floor card for a built level, from the quantities its own parts were measured from.
+function floorDetailFromQuantities(level, quantities = {}, { fromDrawing = false } = {}) {
+  const materials = [];
+  const add = (name, unit, value, digits) => {
+    if (!(Number(value) > 0)) return;
+    materials.push({
+      name,
+      unit,
+      hasPlan: true,
+      plannedQty: Number(value).toFixed(digits),
+      hasMeasurement: false,
+      measuredQty: null,
+      amountEtb: null,
+      nameAm: '',
+      nameOm: ''
+    });
+  };
+  add('Concrete C25/30', 'm³', quantities.concreteM3, 2);
+  add('Steel B500B', 'kg', quantities.steelKg, 1);
+  add('HCB 200 mm', 'm²', quantities.masonryM2, 2);
+  add('Glazing', 'm²', quantities.glassM2, 2);
+  return {
+    name: level.name,
+    elevationM: level.elevationM,
+    completionPct: fromDrawing ? 0 : (level.completionPct || 0),
+    status: fromDrawing ? 'from_drawing' : (level.status || 'not_started'),
+    materials,
+    certificateCount: 0,
+    certificates: [],
+    evidencePhotos: 0
+  };
 }
 
 export default function TwinProgressStage({ token, projectId, projectName }) {
@@ -196,6 +232,11 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
   const [editNotice, setEditNotice] = useState('');
   const [editError, setEditError] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
+  // Local-only sample levels for the stand-in twin, until the footprint is drawn and saved.
+  const [sampleStoreys, setSampleStoreys] = useState(null);
+  // Play state for the docked 4D timeline.
+  const [playing, setPlaying] = useState(false);
+  const compassRef = useRef(null);
   const quantitiesRef = useRef([]);
   // A phone stacks the 4D stage and its inspector; every wider screen keeps them side by side.
   const device = useDevice();
@@ -217,71 +258,58 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     return () => { cancelled = true; };
   }, [token, authHeaders]);
 
+  // The stored storeys fill any gap left by the project's own storey count, and a title such
+  // as "G+6" names seven levels when the record itself has no count yet.
   const summaryLevels = useMemo(() => storeyLevels(summary?.storeys || [], {
-    totalStoreys: summary?.project?.totalStoreys,
+    totalStoreys: Math.max(
+      Number(summary?.project?.totalStoreys) || 0,
+      storeyCountFromName(summary?.project?.name || projectName || '')
+    ),
     typicalStoreyHeightM: summary?.project?.typicalStoreyHeightM
-  }), [summary]);
+  }), [summary, projectName]);
 
   // A CAD drawing brings its own storeys. When a drawing is open, the stage, the level list,
   // the level card and the trade table all follow the drawing, not the project's recorded
   // levels, so nothing here is left empty just because no progress has been logged.
   const levels = useMemo(() => {
-    if (!cadPlan) return summaryLevels;
-    const count = Math.max(1, Math.min(Math.round(Number(cadStoreys)) || 1, 40));
-    const built = storeyLevels([], {
-      totalStoreys: count,
-      typicalStoreyHeightM: summary?.project?.typicalStoreyHeightM
-    });
-    const named = cadPlan.storeysFromDrawing || [];
-    return built.map((level) => {
-      const fromDrawing = named.find((item) => Number(item.index) === level.index);
-      return fromDrawing && fromDrawing.name ? { ...level, name: String(fromDrawing.name) } : level;
-    });
-  }, [cadPlan, cadStoreys, summary, summaryLevels]);
+    if (cadPlan) {
+      const count = Math.max(1, Math.min(Math.round(Number(cadStoreys)) || 1, 40));
+      const built = storeyLevels([], {
+        totalStoreys: count,
+        typicalStoreyHeightM: summary?.project?.typicalStoreyHeightM
+      });
+      const named = cadPlan.storeysFromDrawing || [];
+      return built.map((level) => {
+        const fromDrawing = named.find((item) => Number(item.index) === level.index);
+        return fromDrawing && fromDrawing.name ? { ...level, name: String(fromDrawing.name) } : level;
+      });
+    }
+    if (sampleStoreys != null) {
+      return storeyLevels([], {
+        totalStoreys: sampleStoreys,
+        typicalStoreyHeightM: summary?.project?.typicalStoreyHeightM
+      });
+    }
+    return summaryLevels;
+  }, [cadPlan, cadStoreys, summary, summaryLevels, sampleStoreys]);
 
   const buildingName = summary?.project?.name || projectName || 'This project';
   const summaryDetail = selectedIndex === null ? null : (summary?.storeys || [])[selectedIndex] || null;
   const inspectedLevel = selectedIndex === null
     ? null
-    : levels[Math.min(Math.max(selectedIndex, 0), Math.max(levels.length - 1, 0))] || null;
-  // The floor card for a drawing: the floor the click landed on, with the concrete, steel,
-  // masonry and glazing its own parts were measured from.
-  const cadDetail = useMemo(() => {
-    if (!cadPlan || !inspectedLevel) return null;
+    : levels.find((level) => level.index === selectedIndex)
+      || levels[Math.min(Math.max(selectedIndex, 0), Math.max(levels.length - 1, 0))]
+      || null;
+  // The floor card for a built level: the floor the click landed on, with the concrete,
+  // steel, masonry and glazing its own parts were measured from. An IFC model keeps its own
+  // recorded material rows, and a drawing reads its floor as read from the drawing.
+  const builtDetail = useMemo(() => {
+    if (!inspectedLevel || (!cadPlan && summary?.mode === 'ifc')) return null;
     const storey = storeyQuantities.find((item) => item.index === inspectedLevel.index);
-    const q = (storey && storey.quantities) || {};
-    const materials = [];
-    const add = (name, unit, value, digits) => {
-      if (!(Number(value) > 0)) return;
-      materials.push({
-        name,
-        unit,
-        hasPlan: true,
-        plannedQty: Number(value).toFixed(digits),
-        hasMeasurement: false,
-        measuredQty: null,
-        amountEtb: null,
-        nameAm: '',
-        nameOm: ''
-      });
-    };
-    add('Concrete C25/30', 'm³', q.concreteM3, 2);
-    add('Steel B500B', 'kg', q.steelKg, 1);
-    add('HCB 200 mm', 'm²', q.masonryM2, 2);
-    add('Glazing', 'm²', q.glassM2, 2);
-    return {
-      name: inspectedLevel.name,
-      elevationM: inspectedLevel.elevationM,
-      completionPct: 0,
-      status: 'from_drawing',
-      materials,
-      certificateCount: 0,
-      certificates: [],
-      evidencePhotos: 0
-    };
-  }, [cadPlan, inspectedLevel, storeyQuantities]);
-
-  const detail = cadPlan ? (cadDetail || summaryDetail) : summaryDetail;
+    if (!storey) return null;
+    return floorDetailFromQuantities(inspectedLevel, storey.quantities, { fromDrawing: Boolean(cadPlan) });
+  }, [cadPlan, summary, inspectedLevel, storeyQuantities]);
+  const detail = cadPlan ? (builtDetail || summaryDetail) : (summaryDetail || builtDetail);
   const activeLevel = levels[Math.min(Math.max(scrubIndex, 0), Math.max(levels.length - 1, 0))] || null;
   // The trade table follows the level in the floor card when one is open, otherwise the level
   // the timeline is on.
@@ -302,6 +330,10 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
   // otherwise its drawn footprint's middle. That is what the ground imagery is centred on, so
   // the satellite tiles line up with the building rather than with an invented place.
   const sitePoint = useMemo(() => sitePointFromTwin(summary), [summary]);
+
+  // A saved footprint replaces the stand-in, and a new project starts without sample levels.
+  useEffect(() => { setSampleStoreys(null); }, [projectId]);
+  useEffect(() => { if (frame.valid) setSampleStoreys(null); }, [frame.valid]);
 
   const allRows = useMemo(() => structuralTakeoffRows(
     storeyQuantities.map((storey) => ({ index: storey.index, phase: storey.name, quantities: storey.quantities }))
@@ -353,7 +385,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       <p style={styles.meta}>
         {tr('Whole building')}: {buildingTotals.concreteM3.toFixed(2)} m³ · {buildingTotals.steelKg.toFixed(1)} kg
       </p>
-      <button type="button" className="btn-small" style={{ marginTop: 8 }} onClick={sendToBoq} disabled={sending}>
+      <button type="button" className="twin-boq-cta" onClick={sendToBoq} disabled={sending}>
         {sending ? tr('Sending…') : tr('Send concrete and steel to the take-off register')}
       </button>
       {sendState && <p style={styles.hint}>{sendState}</p>}
@@ -409,6 +441,56 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     setScrubIndex(count - 1);
     setSelectedIndex(null);
   }, [cadPlan, summaryLevels.length]);
+
+  // Generates a local sample building for the stand-in footprint without changing stored data.
+  const showSampleTwin = (count) => {
+    setCadPlan(null);
+    setSelectedIndex(null);
+    setSampleStoreys(count);
+    setScrubIndex(count - 1);
+    setPlaying(false);
+  };
+
+  // The docked 4D timeline works in percent: 0% is foundation/ground, 100% is the roof level.
+  const lastLevelIndex = Math.max(levels.length - 1, 0);
+  const progressPercent = lastLevelIndex > 0
+    ? Math.round((Math.min(Math.max(scrubIndex, 0), lastLevelIndex) / lastLevelIndex) * 100)
+    : 0;
+  const setProgressPercent = (percent) => {
+    const next = Math.max(0, Math.min(100, Number(percent) || 0));
+    setPlaying(false);
+    setScrubIndex(lastLevelIndex > 0 ? Math.round((next / 100) * lastLevelIndex) : 0);
+  };
+  const togglePlay = () => {
+    setPlaying((current) => {
+      if (!current && scrubIndex >= lastLevelIndex) setScrubIndex(0);
+      return !current;
+    });
+  };
+  useEffect(() => {
+    if (!playing) return undefined;
+    if (lastLevelIndex <= 0) { setPlaying(false); return undefined; }
+    const timer = window.setInterval(() => {
+      setScrubIndex((current) => {
+        if (current >= lastLevelIndex) {
+          setPlaying(false);
+          return current;
+        }
+        return current + 1;
+      });
+    }, 700);
+    return () => window.clearInterval(timer);
+  }, [playing, lastLevelIndex]);
+  useEffect(() => { setPlaying(false); }, [projectId, cadPlan, summaryLevels.length]);
+
+  // A title that names the floors ("G+6") also names the sample twin the banner offers.
+  const namedStoreyCount = storeyCountFromName(buildingName);
+  const sampleTwinStoreys = namedStoreyCount >= 2 ? namedStoreyCount : 7;
+  const sampleTwinTop = `G+${Math.max(sampleTwinStoreys - 1, 0)}`;
+  const topLevelName = levels.length > 0 ? levels[levels.length - 1].name : sampleTwinTop;
+  const datumElevation = Number(summary?.placement?.anchor?.elevation);
+  const datumText = Number.isFinite(datumElevation) ? formatDatum(datumElevation) : '';
+  const surveyCrs = summary?.placement?.crs || SURVEY_CRS;
 
   // Copies the coordinate as text, so it can be pasted into a design file or a survey record.
   const copyPicked = () => {
@@ -706,6 +788,18 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     controls.dampingFactor = 0.08;
     controls.maxPolarAngle = Math.PI / 2.02;
 
+    // Keep the north compass turning with the camera, so grid north always reads the same.
+    const updateCompass = () => {
+      const needle = compassRef.current;
+      if (!needle) return;
+      const fx = controls.target.x - camera.position.x;
+      const fz = controls.target.z - camera.position.z;
+      const length = Math.hypot(fx, fz) || 1;
+      const theta = Math.atan2(-fx / length, -fz / length);
+      needle.style.transform = `rotate(${theta}rad)`;
+    };
+    controls.addEventListener('change', updateCompass);
+
     scene.add(new THREE.HemisphereLight(0xffffff, 0x8fa3b8, 1.5));
     const sun = new THREE.DirectionalLight(0xffffff, 1.5);
     sun.position.set(32, 58, 24);
@@ -720,12 +814,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     const pickMarker = groundMarker();
     scene.add(pickMarker);
 
-    const levelsForScene = cadPlan
-      ? levels
-      : storeyLevels(summary.storeys || [], {
-        totalStoreys: summary.project?.totalStoreys,
-        typicalStoreyHeightM: summary.project?.typicalStoreyHeightM
-      });
+    const levelsForScene = levels;
     const heightM = Number(summary.project?.typicalStoreyHeightM) || 3.2;
     const footprint = footprintFrame(summary.project?.footprintGeojson, summary.placement);
     // The stand-in rectangle goes on the surveyed anchor when there is one, so a project with
@@ -738,15 +827,30 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       : footprintFrame(fallbackFootprint(anchorPoint), summary.placement).points;
     const totalHeight = Math.max(levelsForScene.length * heightM, heightM);
 
-    const storeyGroups = new Map(); // storeyIndex -> [mesh]
-    const register = (index, mesh) => {
-      mesh.userData.storeyIndex = index;
-      if (!storeyGroups.has(index)) storeyGroups.set(index, []);
-      storeyGroups.get(index).push(mesh);
-    };
+    // Survey ground: 10 m / 50 m EPSG:32637 grid, north arrow and the anchor datum plane.
+    const anchorElevation = Number(summary.placement?.anchor?.elevation);
+    const footprintSize = footprint.valid ? Math.max(footprint.widthM, footprint.depthM) : 24;
+    const surveyGround = addSurveyGround(scene, {
+      datumElevation: Number.isFinite(anchorElevation) ? anchorElevation : null,
+      extentM: Math.max(70, Math.min(240, Math.round(footprintSize * 4))),
+      crs: summary.placement?.crs || SURVEY_CRS
+    });
 
+    const storeyGroups = new Map(); // storeyIndex -> [mesh]
+    const register = (index, object) => {
+      if (!object) return;
+      // A built storey is a tree of assembly groups, so collect the leaf meshes that
+      // actually carry the materials the visual state swaps.
+      object.traverse((child) => {
+        if (!child.isMesh && !child.isInstancedMesh) return;
+        child.userData.storeyIndex = index;
+        if (!storeyGroups.has(index)) storeyGroups.set(index, []);
+        storeyGroups.get(index).push(child);
+      });
+    };
     let modelHandle = null;
     let disposed = false;
+    let disposeHighlight = null;
 
     const frameScene = () => {
       const box = new THREE.Box3().setFromObject(root);
@@ -843,13 +947,10 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
 
         // Storey elevations come from the project's own levels; an IFC's storey names are kept
         // for display, but the height a mesh sits at is what decides its floor.
-        const withElevations = levelsForScene.length
-          ? levelsForScene.map((level) => ({ index: level.index, elevationM: level.elevationM }))
+        const elevations = levelsForScene.length
+          ? levelsForScene.map(({ index, elevationM }) => ({ index, elevationM }))
           : [{ index: 0, elevationM: 0 }];
-        const grouped = assignMeshesToStoreys(meshes, withElevations.map((level) => ({
-          index: level.index,
-          elevationM: level.elevationM
-        })), { toleranceM: heightM * 0.25 });
+        const grouped = assignMeshesToStoreys(meshes, elevations, { toleranceM: heightM * 0.25 });
 
         grouped.forEach((list, index) => list.forEach((mesh) => register(index, mesh)));
         meshes.forEach(({ mesh, original }) => { mesh.userData.originalMaterial = original; });
@@ -861,8 +962,52 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       });
     } else {
       // Mode B — the drawn footprint built as real structure, one level at a time:
-      // pad footings and bar cages, RC columns and beams, a ribbed slab, HCB infill,
-      // a glazed facade and a steel frame. Each part carries the trade it belongs to.
+      // pad footings and bar cages, RC columns and beams, a ribbed slab, arcaded shops,
+      // recessed balconies and a glazed facade. Each part carries the trade it belongs to.
+      const highlightMaterial = new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#F97316'),
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const highlightLineMaterial = new THREE.LineBasicMaterial({ color: new THREE.Color('#F97316') });
+      const plateShape = new THREE.Shape();
+      points.forEach(([east, north], position) => {
+        if (position === 0) plateShape.moveTo(east, north);
+        else plateShape.lineTo(east, north);
+      });
+      plateShape.closePath();
+      const plateGeometry = new THREE.ShapeGeometry(plateShape);
+      plateGeometry.rotateX(-Math.PI / 2);
+      const plateEdges = new THREE.EdgesGeometry(plateGeometry);
+      disposeHighlight = () => {
+        plateGeometry.dispose();
+        plateEdges.dispose();
+        highlightMaterial.dispose();
+        highlightLineMaterial.dispose();
+      };
+      // A click on a level lights its floor plate in brand orange without changing the
+      // recorded progress colours underneath.
+      const addHighlightPlate = (storeyGroup, level) => {
+        const highlight = new THREE.Group();
+        highlight.userData.isHighlight = true;
+        highlight.position.y = level.elevationM + 0.32;
+        const plate = new THREE.Mesh(plateGeometry, highlightMaterial);
+        plate.userData.isHighlight = true;
+        plate.renderOrder = 5;
+        plate.raycast = () => {};
+        highlight.add(plate);
+        const outline = new THREE.LineSegments(plateEdges, highlightLineMaterial);
+        outline.userData.isHighlight = true;
+        outline.position.y = 0.01;
+        outline.raycast = () => {};
+        highlight.add(outline);
+        highlight.visible = false;
+        storeyGroup.add(highlight);
+        return highlight;
+      };
+
       const spans = footprintSpan(points);
       const columnSize = Math.min(Math.max(Math.min(spans[0], spans[1]) * 0.018, 0.25), 0.55);
       const built = [];
@@ -872,9 +1017,11 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
           elevationM: level.elevationM,
           heightM,
           index: level.index,
-          columnSize
+          columnSize,
+          storeyCount: levelsForScene.length
         });
         storey.group.userData.storeyIndex = level.index;
+        addHighlightPlate(storey.group, level);
         storey.group.children.forEach((mesh) => register(level.index, mesh));
         root.add(storey.group);
         built.push({
@@ -895,28 +1042,37 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     let inspectMode = 'solid';
     let lastScrub = latestProgressIndex(levelsForScene);
     let lastStage = TRADE_STAGES.length - 1;
+    let sharedStateMaterials = null;
     const applyVisualState = (scrub, stage = TRADE_STAGES.length - 1) => {
       lastScrub = scrub;
       lastStage = stage;
+      // One translucent material per state for the whole building, not one per mesh.
+      if (sharedStateMaterials) {
+        sharedStateMaterials.active.dispose();
+        sharedStateMaterials.future.dispose();
+      }
+      sharedStateMaterials = {
+        active: materialFor('active'),
+        future: materialFor('future')
+      };
       storeyGroups.forEach((meshes, index) => {
         const level = levelsForScene[index]
           || (levelsForScene.length === 0
             ? { status: 'completed', completionPct: 100, index }
             : { status: 'not_started', completionPct: 0, index });
-        const state = storeyVisualState(level, scrub);
+        // A sample twin has no logged progress, so the slider itself is the build state:
+        // levels at or below the scrubber are built, upper levels stay ghost wireframes.
+        const state = sampleStoreys != null
+          ? (index <= scrub ? 'complete' : 'future')
+          : storeyVisualState(level, scrub);
         meshes.forEach((mesh) => {
+          if (mesh.userData && mesh.userData.isHighlight) return;
           const base = mesh.userData.originalMaterial || mesh.userData.baseMaterial || mesh.material;
           if (!mesh.userData.baseMaterial && !mesh.userData.originalMaterial) mesh.userData.baseMaterial = mesh.material;
-          if (mesh.userData.stateMaterial) {
-            mesh.userData.stateMaterial.dispose();
-            mesh.userData.stateMaterial = null;
-          }
           if (state === 'complete' && base) {
             mesh.material = base;
           } else {
-            const stateMaterial = materialFor(state);
-            mesh.userData.stateMaterial = stateMaterial;
-            mesh.material = stateMaterial;
+            mesh.material = sharedStateMaterials[state] || sharedStateMaterials.future;
           }
           // On the level being worked on, only the trades already reached are standing.
           // A finished level shows every trade; a future one stays a wireframe outline.
@@ -943,16 +1099,33 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     sceneRef.current = {
       applyVisualState,
       frameScene,
+      setSelected: (index) => {
+        storeyGroups.forEach((meshes, storeyIdx) => {
+          meshes.forEach((mesh) => {
+            if (mesh.userData && mesh.userData.isHighlight) mesh.visible = storeyIdx === index;
+          });
+        });
+      },
       setInspect: (mode) => { inspectMode = mode; applyInspectMode(root, mode); },
       syncTheme: () => {
         refreshStructuralTheme();
+        surveyGround.refreshTheme();
+        updateCompass();
         applyVisualState(lastScrub, lastStage);
       },
       dispose: () => {
         disposed = true;
+        if (sharedStateMaterials) {
+          sharedStateMaterials.active.dispose();
+          sharedStateMaterials.future.dispose();
+          sharedStateMaterials = null;
+        }
+        controls.removeEventListener('change', updateCompass);
         controls.dispose();
+        surveyGround.dispose();
         stage.dispose();
         disposeGroundMarker(pickMarker);
+        if (disposeHighlight) disposeHighlight();
         renderer.dispose();
         if (modelHandle) modelHandle.dispose();
         if (cadBuilt) disposeCadBuilding(cadBuilt);
@@ -1023,12 +1196,17 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       cleanup();
       sceneRef.current = null;
     };
-  }, [summary, projectId, projectName, authHeaders, sitePoint, cadPlan, cadStoreys, levels]);
+  }, [summary, projectId, projectName, authHeaders, sitePoint, cadPlan, cadStoreys, sampleStoreys, levels]);
 
   // Scrubbing recolours what is already built; it never reloads or re-reads the data.
   useEffect(() => {
     if (sceneRef.current && sceneRef.current.applyVisualState) sceneRef.current.applyVisualState(scrubIndex, tradeStage);
   }, [scrubIndex, tradeStage]);
+
+  // Keep the selected level's floor plate lit after a click in the scene or on a level chip.
+  useEffect(() => {
+    if (sceneRef.current && sceneRef.current.setSelected) sceneRef.current.setSelected(selectedIndex);
+  }, [selectedIndex, summary, cadPlan, sampleStoreys, levels]);
 
   // Seeing the concrete and the bars at the same time is a real inspection need, so
   // the mode is on the stage itself rather than buried in a settings screen.
@@ -1071,7 +1249,8 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
             {tr('Survey record incomplete')}
           </span>
         )}
-        <label className="btn-small" style={{ marginLeft: 'auto', cursor: cadBusy ? 'wait' : 'pointer', background: 'var(--surface-card)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }} title={tr('Build the stage from a DXF or DWG floor plan')}>
+        <div className="twin-head-actions">
+        <label className="btn-small" style={{ cursor: cadBusy ? 'wait' : 'pointer', background: 'var(--surface-card)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }} title={tr('Build the stage from a DXF or DWG floor plan')}>
           {cadBusy ? tr('Reading the drawing…') : tr('Open CAD floor plan')}
           <input
             type="file"
@@ -1108,7 +1287,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
         )}
         <button
           type="button"
-          className="btn-small twin-edit-toggle"
+          className="btn-small twin-edit-toggle twin-head-action"
           onClick={toggleStoreyEditor}
           aria-pressed={editorOpen}
           disabled={!isAdmin}
@@ -1117,9 +1296,10 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
         >
           {isAdmin && editorOpen ? tr('Close editor') : tr('Edit Storeys & Footprint')}
         </button>
-        <button type="button" className="btn-small" onClick={() => sceneRef.current?.frameScene()} style={{ background: 'var(--surface-card)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }}>
+        <button type="button" className="btn-small twin-head-action" onClick={() => sceneRef.current?.frameScene()} style={{ background: 'var(--surface-card)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }}>
           {tr('Fit')}
         </button>
+        </div>
       </div>
 
       {cadNotice && (
@@ -1144,11 +1324,35 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
               {formatEtb(cumulativeEtb(summary?.timeline || [], scrubIndex))} {tr('measured to this level')}
             </span>
             {usedFallbackFootprint && (
-              <span className="twin-chip" style={styles.chip}>{tr('No footprint drawn yet — a stand-in rectangle is shown')}</span>
+              <span className="twin-chip" style={styles.chip}>
+                {tr('No footprint drawn yet — a stand-in rectangle is shown')}
+                <button
+                  type="button"
+                  className="twin-chip-toggle"
+                  style={styles.chipButton}
+                  onClick={() => showSampleTwin(sampleTwinStoreys)}
+                >
+                  {sampleTwinTop === 'G+6' ? tr('Generate G+6 Sample Twin') : `${tr('Generate')} ${sampleTwinTop} ${tr('Sample Twin')}`}
+                </button>
+                <button
+                  type="button"
+                  className="twin-chip-toggle"
+                  style={{ ...styles.chipButton, marginLeft: 4 }}
+                  onClick={() => showSampleTwin(Math.min(Math.max(levels.length + 1, 1), 40))}
+                >
+                  {tr('Add Storey')}
+                </button>
+              </span>
             )}
             {sitePoint && (
               <span className="twin-chip" style={styles.chip}>{tr('Satellite ground')} · {GROUND_IMAGERY_ATTRIBUTION}</span>
             )}
+            <span className="twin-chip twin-chip--survey" style={styles.chip}>
+              {tr('Survey grid')} 10 m / 50 m · {surveyCrs}
+            </span>
+            <span className="twin-chip twin-chip--datum" style={styles.chip}>
+              ▽ {tr('Datum')} {datumText || tr('not set')}
+            </span>
             {cadPlan && (
               <span className="twin-chip" style={styles.chip} title={cadPlan.unitsNote}>
                 {cadPlan.file} · {cadStructureLabel(cadPlan)} · {cadPlan.detectedUnit}
@@ -1192,6 +1396,74 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
             )}
             {modelStatus && summary?.mode === 'ifc' && <span className="twin-chip" style={styles.chip}>{modelStatus}</span>}
           </div>
+          <div className="twin-compass" title={tr('North')} aria-label={tr('North compass')}>
+            <span className="twin-compass-needle" ref={compassRef}>
+              <span className="twin-compass-n">N</span>
+            </span>
+          </div>
+          <div className="twin-timeline-dock" role="group" aria-label={tr('4D timeline scrubber')}>
+            <div className="twin-timeline-head">
+              <span className="twin-timeline-title">{tr('4D Timeline')}</span>
+              <button
+                type="button"
+                className="twin-play-btn"
+                onClick={togglePlay}
+                disabled={levels.length <= 1}
+                aria-label={tr(playing ? 'Pause 4D timeline' : 'Play 4D timeline')}
+              >
+                {playing ? tr('Pause') : tr('Play')}
+              </button>
+              <span className="twin-timeline-pct">{progressPercent}%</span>
+              <span className="twin-timeline-current">{scrubLabel(levels, scrubIndex)}</span>
+              <span className="twin-timeline-etb">
+                {formatEtb(cumulativeEtb(summary?.timeline || [], scrubIndex))} {tr('cumulative')}
+              </span>
+            </div>
+            <div className="twin-timeline-slider">
+              <span className="twin-timeline-end">0% · {tr('Foundation / ground')}</span>
+              <input
+                type="range"
+                className="twin-scrubber"
+                min={0}
+                max={100}
+                step={1}
+                value={progressPercent}
+                disabled={levels.length <= 1}
+                onChange={(event) => setProgressPercent(event.target.value)}
+                aria-label={tr('Scrub construction progress from 0 to 100 percent')}
+              />
+              <span className="twin-timeline-end">100% · {topLevelName} {tr('Roof')}</span>
+            </div>
+            <div className="twin-level-pills">
+              {levels.map((level, index) => (
+                <button
+                  key={level.index}
+                  type="button"
+                  className={`twin-level-pill${index === scrubIndex ? ' is-current' : ''}${level.index === selectedIndex ? ' is-selected' : ''}`}
+                  data-state={sampleStoreys != null ? (index <= scrubIndex ? 'complete' : 'future') : storeyVisualState(level, scrubIndex)}
+                  onClick={() => { setPlaying(false); setSelectedIndex(level.index); setScrubIndex(index); }}
+                  title={tr('Show this level')}
+                >
+                  {level.name}
+                </button>
+              ))}
+            </div>
+            {summary?.mode !== 'ifc' && storeyQuantities.length > 0 && (
+              <div className="twin-level-pills twin-trade-pills">
+                {TRADE_STAGES.map((stage, index) => (
+                  <button
+                    key={stage.key}
+                    type="button"
+                    className={`twin-level-pill${index === tradeStage ? ' is-current' : ''}`}
+                    onClick={() => setTradeStage(index)}
+                    title={tr('Show the trades up to this stage on the level being worked on.')}
+                  >
+                    {tr(stage.name)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         <aside className="twin-progress-inspector" style={inspectorStyle}>
@@ -1199,7 +1471,17 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
             <div className="twin-editor-card" style={styles.card}>
               <p style={styles.label}>{tr('Edit Storeys & Footprint')}</p>
               {editorDirty && isAdmin && (
-                <p style={styles.unsaved} className="twin-unsaved" role="status">{tr('Unsaved changes — use Save or Ctrl+S / ⌘S')}</p>
+                <div style={{ ...styles.unsaved, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }} className="twin-unsaved" role="status">
+                  <span>{tr('Unsaved changes — use Save or Ctrl+S / ⌘S')}</span>
+                  <button
+                    type="button"
+                    className="btn-small twin-save-inline"
+                    onClick={() => { saveEditorAll().catch(() => {}); }}
+                    disabled={savingFootprint || savingStoreyIndex !== null}
+                  >
+                    {savingFootprint || savingStoreyIndex !== null ? tr('Saving…') : tr('Save Changes')}
+                  </button>
+                </div>
               )}
               {!isAdmin ? (
                 <p style={styles.hint}>
@@ -1401,51 +1683,6 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
         </aside>
       </div>
 
-      <div className="twin-progress-timeline" style={styles.timeline}>
-        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-          <p style={styles.label}>{tr('Timeline')}</p>
-          <span style={{ fontSize: 10.5, color: 'var(--text-secondary)' }}>
-            {formatEtb(cumulativeEtb(summary?.timeline || [], scrubIndex))} {tr('cumulative')}
-          </span>
-        </div>
-        <input
-          type="range"
-          className="twin-scrubber"
-          style={styles.rail}
-          min={0}
-          max={Math.max(levels.length - 1, 0)}
-          step={1}
-          value={Math.min(scrubIndex, Math.max(levels.length - 1, 0))}
-          disabled={levels.length <= 1}
-          onChange={(event) => setScrubIndex(Number(event.target.value))}
-          aria-label={tr('Scrub the build level by level')}
-        />
-        <div style={styles.levelChips}>
-          {levels.map((level, index) => (
-            <span key={level.index} style={styles.levelChip(index === scrubIndex, storeyVisualState(level, levels.length - 1))}>
-              {level.name}
-            </span>
-          ))}
-        </div>
-        {summary?.mode !== 'ifc' && storeyQuantities.length > 0 && (
-          <div style={{ ...styles.levelChips, marginTop: 10 }}>
-            {TRADE_STAGES.map((stage, index) => (
-              <button
-                key={stage.key}
-                type="button"
-                style={{ ...styles.levelChip(index === tradeStage, 'future'), cursor: 'pointer' }}
-                onClick={() => setTradeStage(index)}
-                title={tr('Show the trades up to this stage on the level being worked on.')}
-              >
-                {tr(stage.name)}
-              </button>
-            ))}
-          </div>
-        )}
-        <p style={styles.hint}>
-          {tr('The slider only moves through what has been logged — it never adds progress. Days with no measurement show the level as it was last recorded.')}
-        </p>
-      </div>
     </div>
   );
 }

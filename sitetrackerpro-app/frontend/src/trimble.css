@@ -287,10 +287,6 @@ textarea:focus-visible {
 .cmd-project-label { color: var(--ink-3); }
 .cmd-project select { color: var(--ink); }
 
-.cmd-breadcrumb { color: var(--ink-3); }
-.cmd-breadcrumb strong { color: var(--ink); }
-.cmd-crumb-sep { color: var(--line-strong); }
-
 .cmd-tab { display: inline-flex; align-items: center; gap: 6px; }
 
 .cmd-tab svg { flex: 0 0 auto; opacity: 0.72; }
@@ -828,19 +824,6 @@ body:has(.gis-studio) .ai-launcher-bubble { display: none; }
   }
 }
 
-/* The map runs a credit line along its bottom edge. On the map the assistant shares one row
-   with the evidence button, just above that line, so the credit text stays readable. */
-body:has(.gis-studio) .ai-launcher-wrap {
-  right: 162px;
-  bottom: 84px;
-}
-
-@media (min-width: 1024px) {
-  body:has(.gis-studio):has(.gis-inspector:not(.collapsed)) .ai-launcher-wrap {
-    right: calc(var(--gis-inspector-w, 300px) + 162px);
-  }
-}
-
 @media (max-width: 760px) {
   /* On a phone the launcher sits in the bottom corner rather than 78px up the page, where it
      used to land on the library search box and the right edge of whatever was scrolling past.
@@ -851,11 +834,10 @@ body:has(.gis-studio) .ai-launcher-wrap {
        that share the bottom of a phone screen. */
     bottom: calc(112px + env(safe-area-inset-bottom, 0px));
   }
-  /* On the map the credit line grows taller on a narrow phone, so the assistant and the
-     evidence button sit side by side on one row well above it. */
+  /* On the map the assistant stays one dock button above the status bar. */
   body:has(.gis-studio) .ai-launcher-wrap {
-    right: calc(12px + 44px + 8px);
-    bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+    right: 8px;
+    bottom: calc(var(--status-h, 28px) + 8px + env(safe-area-inset-bottom, 0px));
   }
   /* A GIS drawer opens as a bottom sheet on a phone: the assistant steps above it so it
      never covers the sheet's buttons. */
@@ -1142,44 +1124,41 @@ body:has(.gis-studio) .ai-launcher-wrap {
 .tool-btn { color: var(--chrome-ink-2); }
 .tool-btn:hover { color: var(--white); background: rgba(255, 255, 255, 0.12); }
 .tool-btn.active {
-  color: #06231a;
-  background: var(--copper);
-  border-color: var(--copper);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+  color: #ffffff;
+  background: rgba(249, 115, 22, 0.16);
+  border-color: rgba(249, 115, 22, 0.48);
+  box-shadow: inset 2px 0 0 #F97316;
+}
+html[data-gis-theme='light'] .tool-btn.active {
+  color: #B45309;
+  background: rgba(249, 115, 22, 0.12);
+  border-color: rgba(249, 115, 22, 0.42);
+  box-shadow: inset 2px 0 0 #F97316;
 }
 
 .gis-studio .map-subbar { color: var(--chrome-ink-2); }
 .subbar-seg { background: rgba(255, 255, 255, 0.08); }
 .subbar-seg button { color: var(--chrome-ink-2); }
 .subbar-seg button:hover { color: var(--white); }
-.subbar-seg button.active { color: #06231a; background: var(--copper); }
+.subbar-seg button.active { color: #06231a; background: var(--copper); box-shadow: inset 0 -2px 0 #F97316; }
 .subbar-action { color: var(--chrome-ink); background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.2); }
 .subbar-action:hover { background: rgba(255, 255, 255, 0.16); }
 .subbar-action.primary { color: #06231a; background: var(--copper); border-color: var(--copper); }
 .subbar-tool { color: var(--gold-400); }
-
-.drawer-tab {
-  background: linear-gradient(180deg, rgba(14, 34, 40, 0.94), rgba(6, 18, 23, 0.9));
-  border-color: rgba(147, 197, 208, 0.24);
-  color: var(--chrome-ink);
-}
-.drawer-tab:hover { background: rgba(255, 255, 255, 0.12); color: var(--white); }
 
 html[data-gis-theme='light'] .tool-dock,
 html[data-gis-theme='light'] .gis-studio .map-subbar,
 html[data-gis-theme='light'] .gis-studio .map-search,
 html[data-gis-theme='light'] .gis-studio .map-badge,
 html[data-gis-theme='light'] .gis-studio .map-geolocate,
-html[data-gis-theme='light'] .gis-studio .map-search-results,
-html[data-gis-theme='light'] .drawer-tab {
+html[data-gis-theme='light'] .gis-studio .map-search-results {
   background: rgba(255, 255, 255, 0.92);
   border-color: var(--line-strong);
   box-shadow: 0 10px 26px rgba(10, 42, 64, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 html[data-gis-theme='light'] .gis-rail.gis-glass,
 html[data-gis-theme='light'] .gis-inspector.gis-glass { background: rgba(255, 255, 255, 0.74); }
-html[data-gis-theme='light'] .tool-btn.active,
-html[data-gis-theme='light'] .subbar-seg button.active { color: var(--white); background: var(--basalt); }
+html[data-gis-theme='light'] .subbar-seg button.active { color: var(--white); background: var(--basalt); box-shadow: inset 0 -2px 0 #F97316; }
 html[data-gis-theme='light'] .subbar-action.primary { color: var(--white); background: var(--copper); }
 
 /* ------------------------------------------------------- orange brand accents */
@@ -1282,6 +1261,17 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
   overflow-y: auto;
   background: var(--surface-2);
   border-right: 1px solid var(--border-subtle);
+}
+.settings-group { display: flex; flex-direction: column; gap: 2px; }
+.settings-group + .settings-group { margin-top: 10px; }
+.settings-group-label {
+  padding: 4px 10px 5px;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
 }
 .settings-tab {
   display: flex;
@@ -1617,17 +1607,6 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
 /* ------------------------------------------------- Settings: grouped tabs, toggles, storage */
 
 .settings-form { display: flex; flex-direction: column; gap: 12px; }
-.settings-group { display: flex; flex-direction: column; gap: 2px; }
-.settings-group + .settings-group { margin-top: 10px; }
-.settings-group-label {
-  padding: 4px 10px 5px;
-  color: var(--text-secondary);
-  font-family: var(--font-sans);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
 .settings-toggle {
   position: relative;
   flex: 0 0 auto;
@@ -1693,9 +1672,6 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
 
 @media (max-width: 700px) {
   .settings-tabs { align-items: stretch; gap: 10px; }
-  .settings-group { flex-direction: row; align-items: center; flex: 0 0 auto; gap: 4px; }
-  .settings-group + .settings-group { margin-top: 0; }
-  .settings-group-label { margin: 0 4px 0 2px; padding: 0; white-space: nowrap; }
   .settings-storage { grid-template-columns: 1fr; }
   .settings-actions--audit { flex-wrap: wrap; }
 }
@@ -1709,12 +1685,12 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
   inset: 0;
   z-index: 26;
   box-sizing: border-box;
-  padding: 12px;
+  padding: 8px;
   pointer-events: none;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 12px;
+  gap: 8px;
 }
 .gis-hud .gis-rnd,
 .gis-hud .dockable-toolbar,
@@ -1723,8 +1699,7 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
 .gis-hud .map-search,
 .gis-hud .map-search-results,
 .gis-hud .map-badge,
-.gis-hud .map-geolocate,
-.gis-hud .drawer-tab { pointer-events: auto; }
+.gis-hud .map-geolocate { pointer-events: auto; }
 
 /* react-rnd Cut & fill card fills its frame; the body scrolls inside. */
 .gis-rnd.cutfill-rnd .gis-rnd-inner { display: flex; }
@@ -1744,50 +1719,82 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
 .cutfill-rnd .float-head.dockable-grip { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .cutfill-rnd .float-head.dockable-grip:active { cursor: grabbing; }
 
-/* Inspector handle, Field evidence and the Site AI assistant share one straight
-   vertical column on the right edge (12px from the edge, 8px gaps) above the
-   attribution line. Phones keep their own layout. */
+/* On the map the Site AI assistant is one compact dock button on the right rail, flush
+   8px above the 28px status bar. Layers, Inspector and Field evidence live in the status
+   bar itself, so the map canvas is completely unobstructed. */
 @media (min-width: 641px) {
   body:has(.gis-studio) .ai-launcher-wrap {
-    right: 12px;
-    bottom: calc(var(--status-h, 26px) + 54px);
-    height: 54px;
+    right: 8px;
+    bottom: calc(var(--status-h, 28px) + 8px);
+    height: 34px;
     align-items: center;
   }
-  body:has(.gis-studio) .evidence-launcher {
-    right: 12px;
-    bottom: calc(var(--status-h, 26px) + 54px + 54px + 8px);
-    height: 38px;
-    padding: 0 14px;
-    box-sizing: border-box;
+  body:has(.gis-studio) .ai-launcher {
+    width: 34px;
+    height: 34px;
+    border-radius: 6px;
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-raised);
+    color: #F97316;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
   }
-  body:has(.gis-studio) .drawer-tab.right {
-    position: fixed;
-    right: 12px;
-    bottom: calc(var(--status-h, 26px) + 54px + 54px + 8px + 38px + 8px);
-    height: 38px;
-    padding: 0 12px;
-    box-sizing: border-box;
-    z-index: 440;
+  body:has(.gis-studio) .ai-launcher:hover {
+    transform: none;
+    border-color: rgba(249, 115, 22, 0.6);
+    background: var(--surface-card);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
   }
-  /* An open Inspector drawer owns the right edge, so the two floating tools step left of it. */
-  body:has(.gis-studio):has(.gis-inspector:not(.collapsed)) .ai-launcher-wrap,
-  body:has(.gis-studio):has(.gis-inspector:not(.collapsed)) .evidence-launcher {
-    right: calc(var(--gis-inspector-w, 300px) + 28px);
+  body:has(.gis-studio) .ai-launcher svg { width: 18px; height: 18px; }
+  /* An open Inspector drawer owns the right edge, so the button steps beside it. */
+  body:has(.gis-studio):has(.gis-inspector:not(.collapsed)) .ai-launcher-wrap {
+    right: calc(var(--gis-inspector-w, 300px) + 8px);
   }
 }
 
+/* CAD-grade dock chrome: 6px corners, hairline borders, subtle blur. */
+.gis-studio .map-subbar,
+.gis-studio .map-search,
+.gis-studio .map-badge,
+.gis-studio .map-geolocate,
+.gis-studio .map-search-results {
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  -webkit-backdrop-filter: blur(8px) saturate(1.15);
+  backdrop-filter: blur(8px) saturate(1.15);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+}
+html[data-gis-theme='light'] .gis-studio .map-subbar,
+html[data-gis-theme='light'] .gis-studio .map-search,
+html[data-gis-theme='light'] .gis-studio .map-badge,
+html[data-gis-theme='light'] .gis-studio .map-geolocate,
+html[data-gis-theme='light'] .gis-studio .map-search-results {
+  border-color: var(--border-subtle);
+  box-shadow: 0 6px 16px rgba(10, 42, 64, 0.12);
+}
+
+/* More overflow menu: extra desktop menus fold into it when the centre section is too narrow. */
+.cmd-menu-trigger--more { display: inline-flex; align-items: center; gap: 3px; }
+.cmd-menu-caret-inline { font-size: 9px; line-height: 1; opacity: 0.78; transform: translateY(1px); }
+
 /* Top PROJECT selector and ribbon tabs: keep labels whole, scroll tabs smoothly. */
 .cmd-project {
-  min-width: 200px;
-  max-width: 340px;
-  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 230px;
+  flex: 0 1 auto;
 }
 .cmd-project select {
-  min-width: 150px;
-  max-width: 240px;
+  min-width: 0;
+  max-width: 160px;
   flex: 1 1 auto;
   text-overflow: ellipsis;
+}
+@media (max-width: 1100px) {
+  /* At 1024px the project chip gives up the label and some width so the desktop menu bar
+     keeps File, Layers, Analysis and View beside More instead of folding them away. */
+  .cmdbar-word { display: none; }
+  .cmd-project { max-width: 160px; }
+  .cmd-project-label { display: none; }
+  .cmd-project select { max-width: 144px; }
 }
 .cmd-tabs {
   flex: 1 1 auto;
@@ -1809,14 +1816,33 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
   flex: 0 0 auto;
   white-space: nowrap;
 }
-@media (max-width: 1180px) {
+@media (max-width: 1320px) {
   .cmd-project { max-width: 230px; }
-  .cmd-project select { max-width: 180px; }
+  .cmd-project select { max-width: 160px; }
+  /* Give the six module tabs priority: the ribbon actions collapse to icons before any tab
+     name can be cut by the scrolling strip. */
+  .cmd-ribbon-btn span { display: none; }
+  .cmd-ribbon-btn { padding: 0 7px; }
 }
 /* Around the common laptop width all six module tabs fit whole beside the ribbon actions. */
-@media (min-width: 1181px) and (max-width: 1440px) {
+@media (min-width: 1321px) and (max-width: 1440px) {
   .cmd-tab { padding: 0 4px; }
   .cmd-tabs { gap: 3px; }
+  .cmd-ribbon-btn { padding: 0 6px; }
+}
+/* At 800px the map has its own action rail and status toggles, so the secondary ribbon
+   keeps only Project Guide and gives all six module names room to stay whole. */
+@media (max-width: 900px) {
+  .cmdbar-tier--ribbon { gap: 8px; }
+  .cmdbar[data-screen="gis"] .cmd-ribbon-actions .cmd-ribbon-btn:not(.cmd-ribbon-btn--tour) { display: none; }
+  .cmd-tab { padding: 0 5px; gap: 4px; font-size: var(--text-data); }
+  .cmd-tabs { gap: 1px; }
+}
+/* Around tablet width the strip is narrow: drop the tab icons so the whole of
+   "Payment Assurance" stays readable and no module name is cut by the edge. */
+@media (max-width: 880px) {
+  .cmd-tab { padding: 0 6px; gap: 0; }
+  .cmd-tab svg { display: none; }
 }
 
 /* ------------------------------------------ 4D progress panel and BIM responsiveness */
@@ -1827,6 +1853,15 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
   border: 1px solid var(--border-subtle);
 }
 .twin-progress-panel .btn-small:disabled { opacity: 0.5; cursor: not-allowed; }
+.twin-head-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+.twin-progress-panel .twin-editor-card .twin-save-inline {
+  flex: 0 0 auto;
+  background: var(--copper);
+  color: #06231a;
+  border: 1px solid var(--copper);
+  font-weight: 650;
+}
+.twin-progress-panel .twin-editor-card .twin-save-inline:hover:not(:disabled) { filter: brightness(1.06); }
 .twin-progress-body { min-width: 0; }
 .twin-progress-stage { min-width: 0; overflow: hidden; }
 .twin-progress-inspector { min-width: 0; }
@@ -1838,10 +1873,180 @@ html[data-gis-theme='light'] .gis-studio .maplibregl-map { background: var(--bg-
 .twin-chip--rebar { border-color: var(--bim-steel) !important; }
 .twin-chip-toggle--xray[aria-pressed='true'] { color: #06231a !important; background: var(--bim-concrete) !important; border-color: var(--bim-concrete) !important; }
 .twin-chip-toggle--rebar[aria-pressed='true'] { color: #06231a !important; background: var(--bim-steel) !important; border-color: var(--bim-steel) !important; }
+.twin-boq-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 10px;
+  padding: 10px 16px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.375;
+  text-align: center;
+  white-space: normal;
+  color: #ffffff;
+  background: #059669;
+  border: 1px solid #059669;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.twin-boq-cta:hover:not(:disabled) { background: #047857; border-color: #047857; }
+.twin-boq-cta:focus-visible { outline: 2px solid #10B981; outline-offset: 2px; }
+.twin-boq-cta:disabled { opacity: 0.6; cursor: not-allowed; }
 .twin-progress-timeline { max-width: 100%; box-sizing: border-box; }
 .twin-scrubber { width: 100%; max-width: 100%; min-width: 0; accent-color: var(--copper); }
+
+/* 4D timeline docked onto the 3D viewport, above the bottom edge of the stage. */
+.twin-timeline-dock {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-raised);
+  background: color-mix(in srgb, var(--surface-raised) 92%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.26);
+  color: var(--text-primary);
+}
+.twin-timeline-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.twin-timeline-title {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.twin-play-btn {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 5px;
+  border: 1px solid var(--copper);
+  background: var(--copper);
+  color: #06231a;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.twin-play-btn:hover:not(:disabled) { filter: brightness(1.06); }
+.twin-play-btn:focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
+.twin-play-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.twin-timeline-pct { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); min-width: 34px; }
+.twin-timeline-current { font-size: 10.5px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.twin-timeline-etb { margin-left: auto; font-size: 10px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.twin-timeline-slider { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.twin-timeline-slider .twin-scrubber { flex: 1 1 auto; }
+.twin-timeline-end { flex: 0 0 auto; font-size: 9.5px; color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.twin-level-pills { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.twin-trade-pills { padding-top: 4px; border-top: 1px dashed var(--border-subtle); }
+.twin-level-pill {
+  flex: 0 0 auto;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.twin-level-pill:hover { border-color: var(--copper); }
+.twin-level-pill[data-state='future'] { color: var(--text-secondary); border-style: dashed; background: transparent; }
+.twin-level-pill[data-state='active'] { border-color: var(--amber); color: var(--amber); }
+.twin-level-pill.is-current { background: var(--copper); border-color: var(--copper); color: #06231a; }
+.twin-level-pill.is-selected { box-shadow: 0 0 0 2px var(--copper-soft); }
+
+/* Subtle survey compass in the top-right of the stage, turning with the camera. */
+.twin-compass {
+  position: absolute;
+  right: 14px;
+  top: 64px;
+  z-index: 3;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-raised);
+  background: color-mix(in srgb, var(--surface-raised) 88%, transparent);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+.twin-compass-needle { position: relative; width: 100%; height: 100%; display: block; transition: transform 90ms linear; }
+.twin-compass-n {
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--copper);
+  line-height: 1;
+}
+.twin-compass-needle::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 13px;
+  transform: translateX(-50%);
+  border-left: 4.5px solid transparent;
+  border-right: 4.5px solid transparent;
+  border-bottom: 10px solid var(--copper);
+}
+.twin-compass-needle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 23px;
+  transform: translateX(-50%);
+  border-left: 4.5px solid transparent;
+  border-right: 4.5px solid transparent;
+  border-top: 9px solid var(--text-secondary);
+  opacity: 0.55;
+}
+.twin-compass {
+  /* The dock sits on the bottom edge; the compass stays clear of the top chips. */
+  bottom: auto;
+}
+@media (max-width: 900px) {
+  .twin-timeline-dock { left: 8px; right: 8px; bottom: 8px; padding: 7px 8px; }
+  .twin-timeline-etb { display: none; }
+  .twin-timeline-end { font-size: 9px; }
+}
+@media (max-width: 640px) {
+  .twin-timeline-current { display: none; }
+  .twin-level-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .twin-level-pills::-webkit-scrollbar { display: none; }
+  .twin-compass { top: 148px; right: 10px; }
+}
 .twin-storey-name, .twin-storey-height, .twin-footprint-text { color: var(--text-primary) !important; background: var(--surface-card) !important; border-color: var(--border-subtle) !important; }
 .twin-editor-card .btn-small { background: var(--surface-card); color: var(--text-primary); border: 1px solid var(--border-subtle); }
+
+/* On phones the header actions sit on their own left-aligned row, clear of the title and badges. */
+@media (max-width: 640px) {
+  .twin-head-actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+  .twin-head-actions > * { text-align: left; }
+}
 
 @media (max-width: 900px) {
   .twin-progress-body {

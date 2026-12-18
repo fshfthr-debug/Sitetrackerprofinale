@@ -1,20 +1,21 @@
 /* ==========================================================================
    Workstation shell — command centre
-   44px application bar, 26px menu row, full-bleed GIS stage with floating
+   Desktop title bar and workspace tab ribbon, full-bleed GIS stage with floating
    glass panels, vertical tool dock and a 28px monospace telemetry bar.
    Imported at the top of design.css.
    ========================================================================== */
 
 :root {
-  /* Three-tier desktop header: a taller menu bar, a taller workspace tab ribbon, 26px status bar.
+  /* Desktop header: a title tier with menus, a workspace tab ribbon, and a 28px status bar.
      The extra height on both bands keeps the menu names clear of the tab strip below them. */
   --cmdtier-title-h: 40px;
   --cmdtier-ribbon-h: 48px;
   --cmdhead-h: calc(var(--cmdtier-title-h) + var(--cmdtier-ribbon-h));
+  --header-height: var(--cmdhead-h);
   --dock-w: 38px;
   --rail-w: 250px;
   --inspector-w: 280px;
-  --status-h: 26px;
+  --status-h: 28px;
 
   /* Desktop engineering software geometry, used by the shells and the GIS workstation. */
   --ui-row-h: 28px;
@@ -51,7 +52,8 @@
 
 .cmdbar-tier { display: flex; align-items: center; min-width: 0; }
 .cmdbar-tier--title {
-  height: var(--cmdtier-title-h); gap: 10px; padding: 0 10px;
+  height: var(--cmdtier-title-h); gap: 12px; padding: 0 10px;
+  flex-wrap: nowrap; justify-content: space-between;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 .cmdbar-tier--ribbon {
@@ -76,8 +78,13 @@
 }
 .cmd-ribbon-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; border-color: rgba(255, 255, 255, 0.1); }
 .cmd-ribbon-btn svg { flex: 0 0 auto; }
-.cmdbar-left, .cmdbar-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.cmdbar-center { flex: 1; display: flex; justify-content: center; min-width: 0; }
+.cmdbar-left, .cmdbar-right { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 0 auto; }
+.cmdbar-center {
+  flex: 1 1 0; display: flex; align-items: center; justify-content: flex-start;
+  gap: 4px; min-width: 0; overflow: hidden;
+}
+/* An open menu drops below the bar, so it must be able to leave the centre box. */
+.cmdbar-center.has-open-menu { overflow: visible; }
 
 .cmdbar-brand { display: flex; align-items: center; gap: 7px; background: none; border: 0; padding: 0 2px; cursor: pointer; color: inherit; }
 .cmdbar-mark {
@@ -103,7 +110,7 @@
   /* The project chip is the one item in this row that may give up width: its label truncates
      before the menu names are allowed to shrink, so "View" and "CAD / BIM" can never slide
      under the search and theme buttons. */
-  flex: 0 1 auto; min-width: 0; max-width: 340px;
+  flex: 0 1 auto; min-width: 0; max-width: 230px;
 }
 .cmd-project-label {
   display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-micro);
@@ -115,17 +122,6 @@
 }
 .cmd-project select option { color: var(--ink); }
 
-.cmd-breadcrumb {
-  display: flex; align-items: center; gap: 6px; font-size: var(--text-nav); color: var(--chrome-ink-3);
-  white-space: nowrap; overflow: hidden; padding-left: 2px; min-width: 0;
-}
-.cmd-crumb-parent { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
-.cmd-crumb-sep { color: var(--chrome-ink-3); }
-.cmd-breadcrumb strong {
-  color: var(--chrome-ink); font-weight: 600; min-width: 0;
-  overflow: hidden; text-overflow: ellipsis;
-}
-
 .cmd-tabs-group {
   /* Holds the scrolling strip and the arrow that reveals the rest of it. */
   display: flex; align-items: center; gap: 4px; min-width: 0; flex: 0 1 auto;
@@ -135,8 +131,9 @@
   background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.07);
   /* Tab names are whole words; they must never be sliced to "3D B", so a tab keeps its width and
      the strip scrolls. The group shrinks first, the contextual actions scroll after that. */
-  white-space: nowrap; overflow-x: auto; scrollbar-width: none;
+  white-space: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
   flex: 1 1 auto; min-width: 0; scroll-behavior: smooth; overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* A fade on the edge that has more tabs, so a partly hidden strip never reads as the end. */
@@ -197,23 +194,24 @@
 /* ------------------------------------------------------------------ menus */
 
 .cmd-menubar {
-  display: flex; align-items: center; gap: 1px; margin-left: 6px;
+  display: flex; align-items: center; gap: 1px; margin-left: 0;
   /* No scroll container here: any overflow other than visible would clip the dropdowns that
-     hang below the bar. So the row keeps its full width instead of shrinking below its
-     content, which is what used to push the last names over the search and theme buttons; the
-     project chip and the breadcrumb surrender their width first. */
+     hang below the bar. The centre section drops menus into "More" before they can overflow. */
   flex: 0 0 auto; overflow: visible;
+}
+.cmd-menubar-measure {
+  position: fixed; top: -1000px; left: 0; margin: 0;
+  visibility: hidden; pointer-events: none; z-index: -1;
 }
 @media (max-width: 1050px) {
   .cmd-menu-trigger { font-size: var(--text-nav); padding: 5px 7px; }
 }
-/* On a narrow window the menu row stops before the account controls. Reports and Team live in
-   the ribbon and the profile menu too, so hiding those two triggers loses no action. */
-@media (max-width: 960px) {
-  .cmd-menu-root:nth-child(6),
-  .cmd-menu-root:nth-child(7) { display: none; }
-}
 .cmdbar-right { flex: 0 0 auto; }
+/* Utility icons keep their own space so they never collide with the menu names. */
+.cmdbar-right > *,
+.cmdbar-right .cmd-icon,
+.cmdbar-right .lang-switch,
+.cmdbar-right .cmd-popover-wrap { flex: 0 0 auto; }
 /* The brand, modules button and account controls keep their space. The project chip is not in
    this list on purpose: it is the element that gives way when the window narrows (see the
    .cmd-project rule above), so the menu names keep their full width. */
@@ -227,8 +225,7 @@
   /* A narrower laptop keeps all six mode tabs at their full names by shortening the project
      chip instead; the chip's tooltip and the project screen carry the full text. */
   .cmd-project { max-width: 230px; }
-  .cmd-project select { max-width: 118px; }
-  .cmd-icon kbd { display: none; }
+  .cmd-project select { max-width: 145px; }
 }
 /* Between 1181px and 1440px a workspace with many tools (Map & GIS) ran out of ribbon: the
    last mode tab was sliced by the scroll arrow. The tabs and the workspace actions each give
@@ -251,6 +248,14 @@
 @media (max-width: 980px) {
   .cmdbar-center { display: none; }
 }
+/* Phones keep the brand and save badge on the left and the core controls on the right.
+   The role badge and the keyboard hint have no room here; both stay on tablet and desktop. */
+@media (max-width: 640px) {
+  .cmdbar-tier--title { gap: 6px; padding: 0 8px; }
+  .cmdbar-left, .cmdbar-right { gap: 4px; }
+  .cmdbar-right .cmd-role,
+  .cmdbar-right .cmd-icon kbd { display: none; }
+}
 .cmd-menubar::-webkit-scrollbar { display: none; }
 /* With no projects there is nothing to choose, so the picker becomes the way to make one. */
 .cmd-project-empty {
@@ -265,7 +270,7 @@
 .cmd-project-empty-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cmd-project-empty:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 
-.cmd-menu-root { position: relative; }
+.cmd-menu-root { position: relative; flex: 0 0 auto; }
 .cmd-menu-trigger {
   border: 0; background: transparent; color: var(--chrome-ink-3); font-size: var(--text-nav); font-weight: var(--weight-nav);
   padding: 6px 10px; border-radius: 4px; cursor: pointer; font-family: var(--font-sans);
@@ -370,36 +375,18 @@ html[data-gis-theme='light'] .gis-noproject p { color: var(--ink-2); }
 html[data-gis-theme='light'] .gis-noproject-action { background: var(--cerulean-700); border-color: var(--cerulean-700); color: #fff; }
 html[data-gis-theme='light'] .gis-noproject-action:hover { background: var(--navy-600); }
 
-/* Drawer handles. The panels translate off-canvas, so the way back has to stay on the map. */
-.drawer-tab {
-  position: absolute; z-index: 27; display: inline-flex; align-items: center; gap: 5px;
-  height: 28px; padding: 0 10px; border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.12); background: rgb(var(--navy-rgb) / 0.82);
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-  color: var(--chrome-ink-2); font-family: var(--font-sans); font-size: var(--text-nav); cursor: pointer;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
-}
-.drawer-tab:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
-.drawer-tab.left { left: 12px; bottom: 84px; }
-.drawer-tab.right { right: 12px; bottom: 84px; }
-
-html[data-gis-theme='light'] .map-hud,
-html[data-gis-theme='light'] .drawer-tab {
+html[data-gis-theme='light'] .map-hud {
   background: rgba(255, 255, 255, 0.94); border-color: var(--line-strong);
   box-shadow: 0 10px 24px rgba(10, 42, 64, 0.14);
 }
-html[data-gis-theme='light'] .map-hud-btn,
-html[data-gis-theme='light'] .drawer-tab { color: var(--ink-2); }
-html[data-gis-theme='light'] .map-hud-btn:hover,
-html[data-gis-theme='light'] .drawer-tab:hover { background: var(--surface-3); color: var(--ink); }
+html[data-gis-theme='light'] .map-hud-btn { color: var(--ink-2); }
+html[data-gis-theme='light'] .map-hud-btn:hover { background: var(--surface-3); color: var(--ink); }
 html[data-gis-theme='light'] .map-hud-btn.active {
   border-color: rgb(var(--accent-rgb) / 0.4); background: rgb(var(--accent-rgb) / 0.1); color: var(--cerulean-700);
 }
 
 @media (max-width: 900px) {
   .map-hud { left: auto; right: 10px; transform: none; }
-  .drawer-tab.left { left: 8px; bottom: 76px; }
-  .drawer-tab.right { right: 8px; bottom: 76px; }
 }
 
 .gis-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
@@ -608,7 +595,7 @@ html[data-gis-theme='light'] .map-hud-btn.active {
 
 /* ---------------------------------------------------------------- telemetry */
 .telemetry {
-  flex: none; height: var(--status-h); display: flex; align-items: center; gap: 13px; padding: 0 10px;
+  flex: none; height: var(--status-h); display: flex; align-items: center; gap: 8px; padding: 0 8px;
   background: var(--chrome-2); border-top: 1px solid rgba(255, 255, 255, 0.08); color: var(--chrome-ink-3);
   font-family: var(--font-mono); font-size: var(--text-data); font-variant-numeric: tabular-nums; letter-spacing: 0.01em;
   white-space: nowrap; overflow: hidden; z-index: 27;
@@ -622,9 +609,22 @@ html[data-gis-theme='light'] .map-hud-btn.active {
 .tel-spacer { flex: 1; }
 .tel-theme { color: var(--chrome-ink-3); }
 .tel-badge {
-  padding: 2px 7px; border-radius: 4px; border: 1px solid rgb(var(--accent-rgb) / 0.45);
+  padding: 1px 7px; border-radius: 4px; border: 1px solid rgb(var(--accent-rgb) / 0.45);
   color: var(--cerulean-100); background: rgb(var(--accent-rgb) / 0.18); font-size: var(--text-micro);
 }
+.tel-tools { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+.tel-tool {
+  display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 7px;
+  color: var(--chrome-ink-2); background: transparent; border: 1px solid transparent; border-radius: 4px;
+  font-family: var(--font-sans); font-size: var(--text-micro); font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.tel-tool svg { flex: 0 0 auto; }
+.tel-tool:hover { color: var(--chrome-ink); background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.12); }
+.tel-tool.is-active {
+  color: #F97316; background: rgba(249, 115, 22, 0.14); border-color: rgba(249, 115, 22, 0.42);
+  box-shadow: inset 0 -2px 0 #F97316;
+}
+.tel-sep { width: 1px; height: 14px; flex: 0 0 auto; background: rgba(255, 255, 255, 0.14); }
 
 /* ----------------------------------------------------------- floating panels */
 .gis-float {
@@ -778,6 +778,10 @@ html[data-gis-theme='light'] .subbar-action { background: var(--surface); border
 html[data-gis-theme='light'] .subbar-action.primary { background: var(--copper); border-color: var(--copper); color: var(--white); }
 html[data-gis-theme='light'] .subbar-hint { color: var(--ink-3); }
 html[data-gis-theme='light'] .telemetry { background: var(--surface-2); border-top-color: rgba(10, 42, 64, 0.12); color: var(--ink-2); }
+html[data-gis-theme='light'] .tel-tool { color: var(--ink-2); }
+html[data-gis-theme='light'] .tel-tool:hover { color: var(--ink); background: var(--surface-3); border-color: var(--line-strong); }
+html[data-gis-theme='light'] .tel-tool.is-active { color: #B45309; background: rgba(249, 115, 22, 0.12); border-color: rgba(249, 115, 22, 0.42); box-shadow: inset 0 -2px 0 #F97316; }
+html[data-gis-theme='light'] .tel-sep { background: var(--line-strong); }
 html[data-gis-theme='light'] .tel-key { color: var(--ink-3); }
 html[data-gis-theme='light'] .tel-brand { color: var(--ink); }
 html[data-gis-theme='light'] .tel-theme { color: var(--ink-3); }
@@ -855,17 +859,12 @@ html[data-gis-theme='light'] .net-row.spoil strong { color: var(--amber); }
 html[data-gis-theme='light'] .net-row.borrow strong { color: var(--sky); }
 
 /* --------------------------------------------------------------- responsive */
-@media (max-width: 1400px) {
-  .cmd-breadcrumb { display: none; }
-}
 @media (max-width: 900px) {
   .cmdbar-word { display: none; }
 }
 @media (max-width: 1180px) {
   /* The project selector is the one control a CAD user always needs, so it is the last to go. */
   .cmd-tab { padding: 3px 8px; font-size: var(--text-data); }
-  .cmd-icon kbd { display: none; }
-  .cmd-role { display: none; }
 }
 @media (max-width: 980px) {
   :root { --rail-w: 240px; --inspector-w: 260px; }
@@ -895,29 +894,32 @@ html[data-gis-theme='light'] .net-row.borrow strong { color: var(--sky); }
   /* On a narrow screen the tool options take the top strip; the search row would sit
      under them, so it stands down while a tool is active. */
   .gis-studio:has(.map-subbar) .map-top { display: none; }
-  /* The floating assistant and evidence buttons would sit on an open Cut & fill panel;
-     they stand down while it is open (both stay in the ribbon and the modules menu). */
-  body:has(.cutfill-panel) .ai-launcher-wrap,
-  body:has(.cutfill-panel) .evidence-launcher { display: none; }
+  /* The floating assistant button would sit on an open Cut & fill panel; it stands down
+     while the panel is open (it stays in the ribbon and the modules menu). */
+  body:has(.cutfill-panel) .ai-launcher-wrap { display: none; }
   .gis-studio-bar { padding-left: 58px; overflow-x: auto; }
   .studio-context { display: none; }
   /* Still reserve the top-right control's width on small screens. */
   .map-top { right: 56px !important; left: 58px !important; }
   .cutfill-panel { width: min(90vw, 340px); }
-  .telemetry { gap: 9px; font-size: var(--text-micro); }
-  /* A phone keeps the coordinates, zoom, basemap and working CRS; the project name,
-     elevation, scale and layer count stand down so the CRS badge is never cut off. */
+  .telemetry { gap: 7px; font-size: var(--text-micro); }
+  /* A phone keeps the coordinates, zoom, panel toggles and working CRS; the project name,
+     elevation, scale, layer count, basemap and theme stand down so the CRS badge is never cut off. */
   .telemetry .tel-brand,
-  .telemetry .tel-item:nth-child(4),
-  .telemetry .tel-item:nth-child(5),
-  .telemetry .tel-item:nth-child(6),
-  .telemetry .tel-item:nth-child(8),
-  .telemetry .tel-item:nth-child(9),
+  .telemetry .tel-elev,
+  .telemetry .tel-scale,
+  .telemetry .tel-layers,
+  .telemetry .tel-basemap,
   .telemetry .tel-theme { display: none; }
 }
 
-@media (max-width: 420px) {
-  .telemetry .tel-basemap { display: none; }
+@media (max-width: 1120px) {
+  .telemetry .tel-elev,
+  .telemetry .tel-scale,
+  .telemetry .tel-basemap,
+  .telemetry .tel-theme { display: none; }
+  .telemetry .tel-tool span { display: none; }
+  .telemetry .tel-tool { padding: 0 5px; }
 }
 
 /* Keep MapLibre's attribution and scale clear of the telemetry bar and glass. */
@@ -1002,9 +1004,9 @@ html[data-gis-theme='light'] .gis-studio {
 /* ---------------------------------------------------------------------------
    Title bar breathing room
 
-   Space Grotesk is wider than the previous UI face, so the empty-project pill
-   and the trailing breadcrumb could squeeze the menu row until its triggers
-   painted over the search and account controls. Both now give way first.
+   The project chip and the menu row share the title bar. The centre section
+   folds extra menus into "More" before they can overlap the search and account
+   controls, and the project chip gives up width first.
    --------------------------------------------------------------------------- */
 .cmd-project { min-width: 0; }
 .cmd-project-empty {
@@ -1015,13 +1017,9 @@ html[data-gis-theme='light'] .gis-studio {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-@media (max-width: 1440px) {
-  .cmd-crumb-parent { display: none; }
-}
-
 /* Below ~820px the project picker is the widest thing in the title bar and the
-   menu row has nowhere left to go, so it stands down; "+ New project" in the
-   ribbon still creates one, and the ribbon runs Progress and Projects. */
+   menu row has nowhere left to go, so it stands down; the modules menu and the
+   ribbon still reach every screen. */
 @media (max-width: 820px) {
   .cmd-project { display: none; }
   .cmd-menu-trigger { padding: 6px 8px; }
@@ -1150,10 +1148,6 @@ html[data-gis-theme='light'] .gis-studio {
   .gis-studio:has(.gis-rail:not(.collapsed)):has(.gis-inspector:not(.collapsed)) .map-hud {
     transform: translateX(calc(-50% - (var(--inspector-w) - var(--rail-w)) / 2));
   }
-  /* Above the assistant button, the evidence button and the scale bar, which share the
-     bottom corners. */
-  .drawer-tab.left { left: 12px; bottom: 124px; }
-  .drawer-tab.right { right: 12px; bottom: 124px; }
 }
 
 /* Phone widths: the drawers become bottom sheets and the bottom bar keeps one row. */
@@ -1172,11 +1166,6 @@ html[data-gis-theme='light'] .gis-studio {
   .gis-rail.gis-glass.collapsed,
   .gis-inspector.gis-glass.collapsed { transform: translateY(calc(100% + 32px)); }
 
-  /* One stack up the left side: triggers, then the view bar, then the attribution and the
-     telemetry bar. The assistant button keeps the right corner, so nothing overlaps it. */
-  .drawer-tab.left { left: 8px; right: auto; bottom: 140px; }
-  .drawer-tab.right { left: 97px; right: auto; bottom: 140px; }
-
   .map-hud { left: 8px; right: auto; bottom: 96px; transform: none; max-width: calc(100% - 16px); }
   .map-hud-secondary { display: none; }
   .map-hud-more { display: block; }
@@ -1189,8 +1178,6 @@ html[data-gis-theme='light'] .gis-studio {
 /* Tablet widths keep the floating panels but never let the view bar run under them. */
 @media (min-width: 641px) and (max-width: 1023px) {
   .map-hud { bottom: 10px; }
-  .drawer-tab.left { bottom: 46px; }
-  .drawer-tab.right { bottom: 46px; }
 }
 
 /* ---------------------------------------------------------------------------
@@ -1356,7 +1343,6 @@ html[data-gis-theme='light'] .gis-studio {
   --surface-elevated: var(--surface-card);
 }
 
-/* The floating assistant and evidence buttons step aside while the georeferencing slide-over
-   is open, so they never sit on top of its fields. */
-body:has(.gis-georef-overlay) .ai-launcher-wrap,
-body:has(.gis-georef-overlay) .evidence-launcher { display: none; }
+/* The floating assistant button steps aside while the georeferencing slide-over is open,
+   so it never sits on top of its fields. */
+body:has(.gis-georef-overlay) .ai-launcher-wrap { display: none; }
