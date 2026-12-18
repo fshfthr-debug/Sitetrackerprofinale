@@ -180,11 +180,21 @@ export function addStageEnvironment(scene, { renderer, tileSize = 60 } = {}) {
   // mosaic edge and the far ground smoothly so orbiting never meets a hard green border.
   const previousFog = scene.fog;
   const fogColor = () => new THREE.Color(readThemeToken('--bg-canvas', HAZE));
-  const fog = new THREE.FogExp2(fogColor(), 0.0026);
+  const fog = new THREE.FogExp2(fogColor(), 0.0034);
   scene.fog = fog;
   const refreshTheme = () => {
-    if (fog && fog.color) fog.color.copy(fogColor());
+    const canvas = fogColor();
+    if (fog && fog.color) fog.color.copy(canvas);
+    // The sky follows the canvas too: a pale daytime sky on a dark workspace left a washed-out
+    // band where the satellite mosaic ended. Blend the blue into the canvas colour instead.
+    const skyUniforms = sky.material && sky.material.uniforms;
+    if (skyUniforms) {
+      skyUniforms.horizonColor.value.copy(canvas);
+      skyUniforms.midColor.value.copy(canvas).lerp(new THREE.Color(SKY_MID), 0.55);
+      skyUniforms.topColor.value.copy(canvas).lerp(new THREE.Color(SKY_TOP), 0.65);
+    }
   };
+  refreshTheme();
 
   // The ground is sized from the model: one texture tile per `metres` of ground,
   // 120 tiles across, so a 2 m fixture and a 200 m building both see field detail
@@ -196,10 +206,10 @@ export function addStageEnvironment(scene, { renderer, tileSize = 60 } = {}) {
     const extent = THREE.MathUtils.clamp(next * LAND_TILES, MIN_LAND, MAX_LAND);
     land.scale.set(extent, extent, 1);
     texture.repeat.set(LAND_TILES, LAND_TILES);
-    // FogExp2 density is tied to the ground extent: the horizon stays visible, the plane's
-    // edge and the mosaic border always dissolve into the sky colour.
+    // Keep enough haze to hide the 5x5 satellite border (about 380 m from the site) and the
+    // generated land behind it, while nearby model detail stays clear.
     if (fog && fog.isFogExp2) {
-      fog.density = THREE.MathUtils.clamp(1.15 / Math.max(extent, 520), 0.0012, 0.0052);
+      fog.density = THREE.MathUtils.clamp(0.0034 * (900 / Math.max(extent, 900)), 0.0028, 0.0042);
     }
   };
   setTileSize(tileSize);
@@ -247,6 +257,12 @@ export function addStageEnvironment(scene, { renderer, tileSize = 60 } = {}) {
           return null;
         }
         clearImagery();
+        // Sharpen the imagery at grazing angles; a flat ground plane otherwise turns blurry
+        // a few metres from the camera.
+        if (renderer?.capabilities?.getMaxAnisotropy) {
+          imagery.texture.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+          imagery.texture.needsUpdate = true;
+        }
         const patchGeometry = new THREE.PlaneGeometry(1, 1, 1, 1);
         const patchMaterial = new THREE.MeshStandardMaterial({
           map: imagery.texture,

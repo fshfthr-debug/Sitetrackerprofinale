@@ -2292,3 +2292,40 @@ html[data-theme='light'] .gis-coord-popover { background: rgba(255, 255, 255, 0.
   from { opacity: 0; transform: translate(-50%, -6px); }
   to { opacity: 1; transform: translate(-50%, 0); }
 }
+
+/* 3D BIM / IFC review fixes: fit the stage and timeline in the viewport, compact the page
+   header, and keep the standard/fallback notice out of the stage overlay. */
+.app-shell--command .app-main[data-screen="3d-viewer"] {
+  padding-top: calc(var(--cmdhead-h) + 16px);
+  padding-bottom: 32px;
+}
+.app-main[data-screen="3d-viewer"] .page-head { margin-bottom: 0; }
+.twin-progress-panel { margin-top: 0 !important; }
+.twin-progress-body {
+  height: clamp(360px, calc(100vh - 360px), 620px);
+  min-height: 0 !important;
+}
+.twin-progress-body > .twin-progress-stage { height: 100%; min-height: 0 !important; }
+.twin-progress-inspector { max-height: 100% !important; }
+.twin-fallback-notice {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  margin: 0 16px 10px; padding: 6px 10px; border-radius: 8px;
+  border: 1px solid var(--border-subtle); background: var(--amber-soft);
+  color: var(--text-primary); font-size: 10.5px; line-height: 1.35;
+}
+.twin-fallback-notice > span { flex: 1 1 180px; }
+.twin-fallback-notice .btn-small { min-height: 24px; padding: 2px 8px; font-size: 9.5px; }
+.twin-head-actions { gap: 6px; }
+html.workspace-fullscreen .twin-progress-panel > .twin-progress-body { height: auto !important; }
+@media (max-width: 900px) {
+  .twin-progress-body { height: auto !important; }
+  .twin-progress-body > .twin-progress-stage { height: 360px !important; min-height: 340px !important; }
+}
+
+/* Compact the docked timeline to one pill row, and let the camera keep the building clear of it. */
+.twin-timeline-dock { gap: 4px; padding: 6px 10px; }
+.twin-play-btn { height: 22px; }
+.twin-pills-row { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 1px; }
+.twin-pills-row .twin-level-pills { flex-wrap: nowrap; flex: 0 0 auto; }
+.twin-pills-row .twin-trade-pills { padding-top: 0; padding-left: 8px; border-top: 0; border-left: 1px dashed var(--border-subtle); }
+.twin-progress-body { height: clamp(360px, calc(100vh - 372px), 620px); }

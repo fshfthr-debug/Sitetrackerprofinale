@@ -89,11 +89,11 @@ const styles = {
     background: tone === 'model' ? 'var(--signal-soft)' : 'var(--amber-soft)',
     color: tone === 'model' ? 'var(--signal-strong)' : 'var(--amber)'
   }),
-  body: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: 0, minHeight: 520 },
+  body: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: 0, minHeight: 0 },
   // A phone has no room for the model and the inspector side by side: the model takes the
   // full width and the inspector follows underneath it.
   bodyStacked: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 0 },
-  stageWrap: { position: 'relative', minHeight: 520, background: 'var(--surface-card)' },
+  stageWrap: { position: 'relative', minHeight: 0, background: 'var(--surface-card)' },
   canvasHost: { position: 'absolute', inset: 0 },
   overlay: { position: 'absolute', left: 10, top: 10, right: 10, display: 'flex', gap: 6, flexWrap: 'wrap', zIndex: 3 },
   chip: { fontSize: 9.5, background: 'var(--surface-raised)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', padding: '5px 9px', borderRadius: 6, maxWidth: '100%' },
@@ -824,6 +824,8 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -850,7 +852,12 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
     scene.add(new THREE.HemisphereLight(0xffffff, 0x8fa3b8, 1.5));
     const sun = new THREE.DirectionalLight(0xffffff, 1.5);
     sun.position.set(32, 58, 24);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.bias = -0.0005;
+    sun.shadow.normalBias = 0.4;
     scene.add(sun);
+    scene.add(sun.target);
     const fill = new THREE.DirectionalLight(0xffffff, 0.45);
     fill.position.set(-28, 22, -26);
     scene.add(fill);
@@ -904,7 +911,42 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       if (box.isEmpty()) box.setFromCenterAndSize(new THREE.Vector3(0, totalHeight / 2, 0), new THREE.Vector3(24, totalHeight, 18));
       const centre = box.getCenter(new THREE.Vector3());
       const size = box.getSize(new THREE.Vector3());
-      const distance = Math.max(size.length() * 1.5, 18);
+      const baseDistance = Math.max(size.length() * 1.5, 18);
+      // Reserve the overlay chips at the top and the docked timeline at the bottom, so the
+      // building's footing is not hidden behind the dock.
+      const stageEl = host.parentElement;
+      const stageHeight = stageEl ? stageEl.clientHeight : 400;
+      const overlayEl = stageEl ? stageEl.querySelector('.twin-overlay') : null;
+      const dockEl = stageEl ? stageEl.querySelector('.twin-timeline-dock') : null;
+      const topReserve = (overlayEl ? overlayEl.offsetHeight : 56) + 18;
+      const bottomReserve = (dockEl ? dockEl.offsetHeight : 90) + 18;
+      const clearFraction = stageHeight > 0
+        ? THREE.MathUtils.clamp((stageHeight - topReserve - bottomReserve) / stageHeight, 0.35, 1)
+        : 0.7;
+      const fitFactor = THREE.MathUtils.clamp(1 / Math.sqrt(clearFraction), 1, 1.22);
+      const distance = baseDistance * fitFactor;
+      const camOffset = new THREE.Vector3(distance * 0.62, distance * 0.5, distance * 0.78);
+      const viewHeightWorld = 2 * camOffset.length() * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const verticalShift = ((bottomReserve - topReserve) / 2 / Math.max(stageHeight, 1)) * viewHeightWorld;
+      // A soft sun shadow grounds the building on the ground plane instead of letting it look
+      // pasted on. The shadow camera covers the whole model plus some ground around it.
+      root.traverse((child) => {
+        if (!child.isMesh) return;
+        const transparent = child.material && child.material.transparent && Number(child.material.opacity) < 0.6;
+        child.castShadow = !transparent && !child.userData.isHighlight;
+        child.receiveShadow = true;
+      });
+      const shadowRadius = Math.max(size.x, size.z, totalHeight) * 1.2 + 12;
+      sun.position.set(centre.x + shadowRadius * 0.9, centre.y + shadowRadius * 1.5, centre.z + shadowRadius * 0.7);
+      sun.target.position.copy(centre);
+      sun.target.updateMatrixWorld();
+      sun.shadow.camera.left = -shadowRadius;
+      sun.shadow.camera.right = shadowRadius;
+      sun.shadow.camera.top = shadowRadius;
+      sun.shadow.camera.bottom = -shadowRadius;
+      sun.shadow.camera.near = Math.max(distance * 0.05, 0.5);
+      sun.shadow.camera.far = Math.max(distance * 4, shadowRadius * 4, 200);
+      sun.shadow.camera.updateProjectionMatrix();
       stage.setTileSize(Math.max(0.4, size.length() / 3));
       // Real satellite ground under the model, sized to the building so the patch reaches well
       // past its corners. It fades into the generated land, which still carries the horizon.
@@ -919,9 +961,11 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       // Far enough to contain the stage's sky dome (radius 4200 m) and the ground haze, or the
       // sky is clipped away and the stage is left on the renderer's black clear colour.
       camera.far = Math.max(distance * 8, 5200);
-      camera.position.set(centre.x + distance * 0.62, centre.y + distance * 0.5, centre.z + distance * 0.78);
+      const target = centre.clone();
+      target.y -= verticalShift;
+      camera.position.copy(target).add(camOffset);
       camera.updateProjectionMatrix();
-      controls.target.copy(centre);
+      controls.target.copy(target);
       controls.update();
     };
 
@@ -1389,6 +1433,19 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
         </div>
       </div>
 
+      {usedFallbackFootprint && (
+        <div className="twin-fallback-notice" role="status">
+          <Icon name="alert" size={13} />
+          <span>{tr('No footprint drawn yet — a stand-in rectangle is shown')}</span>
+          <button type="button" className="btn-small" onClick={() => showSampleTwin(sampleTwinStoreys)}>
+            {sampleTwinTop === 'G+6' ? tr('Generate G+6 Sample Twin') : `${tr('Generate')} ${sampleTwinTop} ${tr('Sample Twin')}`}
+          </button>
+          <button type="button" className="btn-small" onClick={() => showSampleTwin(Math.min(Math.max(levels.length + 1, 1), 40))}>
+            {tr('Add Storey')}
+          </button>
+        </div>
+      )}
+
       {cadNotice && (
         <div
           role="status"
@@ -1410,27 +1467,6 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
             <span className="twin-chip" style={styles.chip}>
               {formatEtb(cumulativeEtb(summary?.timeline || [], scrubIndex))} {tr('measured to this level')}
             </span>
-            {usedFallbackFootprint && (
-              <span className="twin-chip" style={styles.chip}>
-                {tr('No footprint drawn yet — a stand-in rectangle is shown')}
-                <button
-                  type="button"
-                  className="twin-chip-toggle"
-                  style={styles.chipButton}
-                  onClick={() => showSampleTwin(sampleTwinStoreys)}
-                >
-                  {sampleTwinTop === 'G+6' ? tr('Generate G+6 Sample Twin') : `${tr('Generate')} ${sampleTwinTop} ${tr('Sample Twin')}`}
-                </button>
-                <button
-                  type="button"
-                  className="twin-chip-toggle"
-                  style={{ ...styles.chipButton, marginLeft: 4 }}
-                  onClick={() => showSampleTwin(Math.min(Math.max(levels.length + 1, 1), 40))}
-                >
-                  {tr('Add Storey')}
-                </button>
-              </span>
-            )}
             {sitePoint && (
               <span className="twin-chip" style={styles.chip}>{tr('Satellite ground')} · {GROUND_IMAGERY_ATTRIBUTION}</span>
             )}
@@ -1550,6 +1586,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
               />
               <span className="twin-timeline-end">100% · {topLevelName} {tr('Roof')}</span>
             </div>
+            <div className="twin-pills-row">
             <div className="twin-level-pills">
               {levels.map((level, index) => (
                 <button
@@ -1579,6 +1616,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
                 ))}
               </div>
             )}
+            </div>
           </div>
         </div>
 

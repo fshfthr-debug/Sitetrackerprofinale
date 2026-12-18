@@ -5159,7 +5159,6 @@ function ThreeDViewerScreen({ token, projects, activeProject, setCurrentScreen }
               <Icon name="chart" size={12} /> {tr('Take-off chart')}
             </button>
           </div>
-          <FullScreenButton className="btn btn-sm" />
         </div>
       </div>
 
