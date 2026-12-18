@@ -33,6 +33,7 @@ import ContractTermsScreen from './components/ContractTermsScreen';
 import FieldEvidenceDrawer from './components/FieldEvidenceDrawer';
 import WebhooksScreen from './components/WebhooksScreen';
 import FaydaScreen from './components/FaydaScreen';
+import { summarizeScheduleVariance, todayIso } from './lib/scheduleVariance';
 
 const BimViewer = React.lazy(() => import('./BimViewer'));
 
@@ -60,6 +61,7 @@ export default function SiteTrackerPro() {
   const [token, setToken] = useState(localStorage.getItem('token'));
   const [projects, setProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useState(null);
+  const [scheduleFocus, setScheduleFocus] = useState(null);
   const [projectsError, setProjectsError] = useState('');
   const [sessionExpired, setSessionExpired] = useState(false);
 
@@ -173,6 +175,11 @@ export default function SiteTrackerPro() {
           activeProject={activeProject}
           setSelectedProject={setSelectedProject}
           setCurrentScreen={setCurrentScreen}
+          onOpenDelayedTasks={(project, filter = 'delayed') => {
+            if (project) setSelectedProject(project);
+            setScheduleFocus({ filter, at: Date.now() });
+            setCurrentScreen('schedule');
+          }}
         />
       )}
       {currentScreen === 'projects' && <ProjectsScreen token={token} projects={projects} projectsError={projectsError} fetchProjects={fetchProjects} setSelectedProject={setSelectedProject} setCurrentScreen={setCurrentScreen} />}
@@ -210,7 +217,15 @@ export default function SiteTrackerPro() {
       {currentScreen === 'tax-audit' && <TaxAuditScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'api-webhooks' && <WebhooksScreen token={token} />}
       {currentScreen === 'fayda' && <FaydaScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
-      {currentScreen === 'schedule' && <ScheduleScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
+      {currentScreen === 'schedule' && (
+        <ScheduleScreen
+          token={token}
+          activeProject={activeProject}
+          setCurrentScreen={setCurrentScreen}
+          focus={scheduleFocus}
+          onFocusHandled={() => setScheduleFocus(null)}
+        />
+      )}
       {currentScreen === 'measurements' && <MeasurementScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'certificates' && <CertificatesScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'progress-reports' && <ProgressReportScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
@@ -2231,7 +2246,7 @@ const QUICK_ACTIONS = [
   }
 ];
 
-function DashboardScreen({ token, projects, activeProject, setSelectedProject, setCurrentScreen }) {
+function DashboardScreen({ token, projects, activeProject, setSelectedProject, setCurrentScreen, onOpenDelayedTasks }) {
   const [stats, setStats] = useState(null);
   const [signals, setSignals] = useState({});
   const [signalsReady, setSignalsReady] = useState(false);
@@ -2256,13 +2271,17 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
     const optional = (url) => axios.get(url, { headers: authHeaders }).catch(() => null);
 
     Promise.all(projects.slice(0, 8).map(async project => {
-      const [progressResponse, alertsResponse] = await Promise.all([
+      const [progressResponse, alertsResponse, scheduleResponse] = await Promise.all([
         optional(`${API_URL}/api/progress/${project.id}`),
-        optional(`${API_URL}/api/fraud-detection/${project.id}`)
+        optional(`${API_URL}/api/fraud-detection/${project.id}`),
+        optional(`${API_URL}/api/projects/${project.id}/schedule`)
       ]);
+      const schedulePack = scheduleResponse?.data || null;
+      const scheduleTasks = Array.isArray(schedulePack?.tasks) ? schedulePack.tasks : [];
       return [String(project.id), {
         progress: progressResponse?.data || null,
-        alerts: Array.isArray(alertsResponse?.data) ? alertsResponse.data : []
+        alerts: Array.isArray(alertsResponse?.data) ? alertsResponse.data : [],
+        variance: summarizeScheduleVariance(scheduleTasks, todayIso())
       }];
     })).then(entries => {
       if (cancelled) return;
@@ -2310,6 +2329,21 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
         action: 'Review flags', screen: 'fraud'
       });
     }
+    if (signal.variance && signal.variance.delayedCount > 0) {
+      attention.push({
+        kind: 'danger', icon: 'clock',
+        title: `${signal.variance.delayedCount} delayed task${signal.variance.delayedCount === 1 ? '' : 's'} on ${project.name}`,
+        detail: `${signal.variance.atRiskCount} at risk · baseline finish date has passed with work still open.`,
+        action: 'View delayed', screen: 'schedule', project, filter: 'delayed'
+      });
+    } else if (signal.variance && signal.variance.atRiskCount > 0) {
+      attention.push({
+        kind: 'warn', icon: 'clock',
+        title: `${signal.variance.atRiskCount} task${signal.variance.atRiskCount === 1 ? '' : 's'} at risk on ${project.name}`,
+        detail: 'Baseline finish is within 7 days and the task is still under 100% complete.',
+        action: 'View at risk', screen: 'schedule', project, filter: 'at_risk'
+      });
+    }
   });
 
   if (attention.length === 0 && signalsReady) {
@@ -2326,6 +2360,22 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
   };
 
   const leadProject = activeProject || projects[0];
+  const delayEntries = projects.slice(0, 8).map(project => ({
+    project,
+    variance: signals[String(project.id)]?.variance || null
+  })).filter(entry => entry.variance);
+  const activeDelayEntry = delayEntries.find(entry => String(entry.project.id) === String(activeProject?.id)) || null;
+  const flaggedDelayEntries = delayEntries
+    .filter(entry => (entry.variance.delayedCount + entry.variance.atRiskCount) > 0)
+    .sort((a, b) => (b.variance.delayedCount + b.variance.atRiskCount) - (a.variance.delayedCount + a.variance.atRiskCount) || b.variance.delayedCount - a.variance.delayedCount);
+  const delayTargetEntry = (activeDelayEntry && (activeDelayEntry.variance.delayedCount + activeDelayEntry.variance.atRiskCount) > 0 ? activeDelayEntry : null)
+    || flaggedDelayEntries[0]
+    || activeDelayEntry
+    || delayEntries[0]
+    || null;
+  const delayTargetProject = delayTargetEntry?.project || leadProject || null;
+  const delayedTasksCount = delayTargetEntry?.variance.delayedCount || 0;
+  const atRiskTasksCount = delayTargetEntry?.variance.atRiskCount || 0;
   const leadProgress = leadProject ? signals[String(leadProject.id)]?.progress : null;
   const leadPct = leadProgress ? Math.max(0, Math.min(100, Number(leadProgress.progress_percent) || 0)) : null;
   const leadBudget = Number(leadProject?.budget) || 0;
@@ -2389,6 +2439,35 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
           <div className="kpi-meta"><strong>{reported}</strong> {tr("of")} {projects.length} {tr("projects reporting")}</div>
         </motion.div>
       </motion.div>
+
+      {delayTargetProject && (
+        <button
+          type="button"
+          className={`overview-delay-counter${delayedTasksCount > 0 ? ' is-danger' : atRiskTasksCount > 0 ? ' is-warn' : ''}`}
+          onClick={() => {
+            if (typeof onOpenDelayedTasks === 'function') {
+              onOpenDelayedTasks(delayTargetProject, delayedTasksCount > 0 ? 'delayed' : 'at_risk');
+            } else {
+              setSelectedProject(delayTargetProject);
+              setCurrentScreen('schedule');
+            }
+          }}
+          title={tr('Open delayed tasks in Schedule & WBS')}
+        >
+          <span className="overview-delay-counter-icon"><Icon name="alert" size={15} /></span>
+          <span className="overview-delay-counter-copy">
+            <strong>{tr('Delayed Tasks')}</strong>
+            <span>
+              {delayTargetProject.name} · {delayedTasksCount > 0
+                ? `${delayedTasksCount} ${tr('past baseline finish')}`
+                : tr('No delayed tasks')}
+              {atRiskTasksCount > 0 ? ` · ${atRiskTasksCount} ${tr('at risk')}` : ''}
+            </span>
+          </span>
+          <span className="overview-delay-counter-value">{delayedTasksCount}</span>
+          <Icon name="chevronRight" size={14} className="overview-delay-counter-arrow" />
+        </button>
+      )}
 
       <section className="module-band">
         <div className="module-band-head">
@@ -2492,6 +2571,10 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
                       <button
                         className="attention-action"
                         onClick={() => {
+                          if (item.screen === 'schedule' && typeof onOpenDelayedTasks === 'function') {
+                            onOpenDelayedTasks(item.project, item.filter || 'delayed');
+                            return;
+                          }
                           if (item.project) setSelectedProject(item.project);
                           setCurrentScreen(item.screen);
                         }}
@@ -2531,7 +2614,7 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
                     const signal = signals[String(project.id)] || {};
                     const progress = signal.progress;
                     const pct = progress ? Math.max(0, Math.min(100, Number(progress.progress_percent) || 0)) : null;
-                    const needsAttention = !Number(project.budget) || (signalsReady && !progress) || (signal.alerts || []).length > 0;
+                    const needsAttention = !Number(project.budget) || (signalsReady && !progress) || (signal.alerts || []).length > 0 || Boolean(signal.variance && (signal.variance.delayedCount + signal.variance.atRiskCount) > 0);
                     return (
                       <button className="project-row" key={project.id} onClick={() => openProject(project)}>
                         <div className="project-avatar">

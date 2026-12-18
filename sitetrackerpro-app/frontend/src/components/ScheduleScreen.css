@@ -1,0 +1,434 @@
+/* Schedule & WBS — schedule variance alerts, S-curve charts, Gantt flags and the Overview
+   delayed-task counter. Colours use the app tokens so dark and light themes both work. */
+
+.kpi-grid.sched-kpi-grid {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
+.sched-sv-negative { color: var(--danger) !important; }
+.sched-sv-positive { color: var(--signal) !important; }
+
+/* ---- Overview delayed tasks counter ---- */
+
+.overview-delay-counter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow-xs);
+  transition: border-color 120ms var(--ease), transform 120ms var(--ease), box-shadow 120ms var(--ease);
+}
+
+.overview-delay-counter:hover {
+  transform: translateY(-1px);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.overview-delay-counter.is-danger { border-left-color: var(--danger); }
+.overview-delay-counter.is-warn { border-left-color: var(--amber); }
+
+.overview-delay-counter-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink-3);
+}
+
+.overview-delay-counter.is-danger .overview-delay-counter-icon {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+.overview-delay-counter.is-warn .overview-delay-counter-icon {
+  color: var(--amber);
+  background: var(--amber-soft);
+}
+
+.overview-delay-counter-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.overview-delay-counter-copy strong {
+  font-size: var(--text-micro);
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.overview-delay-counter-copy span {
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--text-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.overview-delay-counter-value {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.overview-delay-counter.is-danger .overview-delay-counter-value { color: var(--danger); }
+.overview-delay-counter.is-warn .overview-delay-counter-value { color: var(--amber); }
+
+.overview-delay-counter-arrow { color: var(--ink-3); flex: 0 0 auto; }
+
+/* ---- flags and alert summary ---- */
+
+.sched-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 650;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.sched-flag i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.sched-flag.is-delayed {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: var(--danger-soft);
+}
+
+.sched-flag.is-at-risk {
+  color: var(--amber);
+  background: var(--amber-soft);
+  border-color: var(--amber-soft);
+}
+
+.sched-alert-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sched-alert-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: var(--text-micro);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sched-alert-pill i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.sched-alert-pill.is-delayed {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: var(--danger-soft);
+}
+
+.sched-alert-pill.is-at-risk {
+  color: var(--amber);
+  background: var(--amber-soft);
+  border-color: var(--amber-soft);
+}
+
+.sched-alert-empty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--ink-3);
+}
+
+.sched-alert-empty svg { color: var(--signal); }
+
+.sched-alert-table td { vertical-align: middle; }
+.sched-delay-text { color: var(--danger); font-weight: 600; white-space: nowrap; }
+.sched-risk-text { color: var(--amber); font-weight: 600; white-space: nowrap; }
+
+/* ---- S-curve ---- */
+
+.scurve-panel .panel-head {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.scurve-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.scurve-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+
+.scurve-toggle .btn {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.scurve-toggle .btn-primary {
+  border-color: var(--copper);
+  background: var(--copper);
+  color: #fff;
+}
+
+.scurve-sv-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.scurve-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.scurve-card {
+  min-width: 0;
+  padding: 12px 14px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.scurve-card-title {
+  color: var(--ink);
+  font-size: var(--text-panel);
+  font-weight: 600;
+}
+
+.scurve-card-sub {
+  margin-top: 2px;
+  color: var(--ink-3);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+.scurve-legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 9px 0 2px;
+  color: var(--ink-3);
+  font-size: 10.5px;
+}
+
+.scurve-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.scurve-legend strong {
+  margin-left: 2px;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+
+.scurve-swatch {
+  display: inline-block;
+  width: 17px;
+  height: 0;
+  border-top: 2.5px solid var(--ink-2);
+}
+
+.scurve-swatch.is-planned {
+  border-top-style: dashed;
+  border-top-color: var(--ink-2);
+}
+
+.scurve-swatch.is-progress { border-top-color: var(--signal); }
+.scurve-swatch.is-spend { border-top-color: var(--info); }
+
+.scurve-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 6px;
+}
+
+.scurve-grid-line {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.scurve-axis-line {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.scurve-axis-text {
+  fill: var(--ink-3);
+  font-family: var(--font-sans);
+  font-size: 10px;
+}
+
+.scurve-planned-line {
+  stroke: var(--ink-2);
+  opacity: 0.85;
+}
+
+.scurve-actual-line.is-progress { stroke: var(--signal); }
+.scurve-actual-dot.is-progress { fill: var(--signal); }
+.scurve-actual-line.is-spend { stroke: var(--info); }
+.scurve-actual-dot.is-spend { fill: var(--info); }
+
+.scurve-empty-note { margin-top: 4px; }
+.scurve-footnote { margin-top: 10px; }
+
+/* ---- Gantt filter bar and flagged rows ---- */
+
+.sched-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.sched-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sched-filter-btn {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.sched-filter-btn span {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  text-align: center;
+}
+
+.sched-filter-btn.is-active {
+  border-color: var(--copper);
+  background: var(--copper-soft);
+  color: var(--ink);
+}
+
+.sched-filter-btn.is-delayed.is-active {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.sched-filter-btn.is-at-risk.is-active {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.sched-filter-btn.is-delayed.is-active span { color: var(--danger); }
+.sched-filter-btn.is-at-risk.is-active span { color: var(--amber); }
+
+.sched-filter-note {
+  color: var(--ink-3);
+  font-size: var(--text-micro);
+}
+
+.sched-filter-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 18px 16px;
+}
+
+.sched-filter-empty .helper { margin: 0; }
+
+.sched-gantt-row.is-delayed {
+  background: linear-gradient(90deg, var(--danger-soft), transparent 55%);
+}
+
+.sched-gantt-row.is-at-risk {
+  background: linear-gradient(90deg, var(--amber-soft), transparent 55%);
+}
+
+@media (max-width: 1050px) {
+  .scurve-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .kpi-grid.sched-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .overview-delay-counter-copy span {
+    white-space: normal;
+  }
+}
