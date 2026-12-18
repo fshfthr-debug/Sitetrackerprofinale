@@ -2246,10 +2246,18 @@ const QUICK_ACTIONS = [
   }
 ];
 
+const overviewShortDate = value => {
+  if (!value) return '—';
+  const date = new Date(`${String(value).slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+};
+
 function DashboardScreen({ token, projects, activeProject, setSelectedProject, setCurrentScreen, onOpenDelayedTasks }) {
   const [stats, setStats] = useState(null);
   const [signals, setSignals] = useState({});
   const [signalsReady, setSignalsReady] = useState(false);
+  const [delayBreakdownOpen, setDelayBreakdownOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -2270,7 +2278,7 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
     const authHeaders = { Authorization: `Bearer ${token}` };
     const optional = (url) => axios.get(url, { headers: authHeaders }).catch(() => null);
 
-    Promise.all(projects.slice(0, 8).map(async project => {
+    Promise.all(projects.map(async project => {
       const [progressResponse, alertsResponse, scheduleResponse] = await Promise.all([
         optional(`${API_URL}/api/progress/${project.id}`),
         optional(`${API_URL}/api/fraud-detection/${project.id}`),
@@ -2360,7 +2368,7 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
   };
 
   const leadProject = activeProject || projects[0];
-  const delayEntries = projects.slice(0, 8).map(project => ({
+  const delayEntries = projects.map(project => ({
     project,
     variance: signals[String(project.id)]?.variance || null
   })).filter(entry => entry.variance);
@@ -2374,8 +2382,19 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
     || delayEntries[0]
     || null;
   const delayTargetProject = delayTargetEntry?.project || leadProject || null;
-  const delayedTasksCount = delayTargetEntry?.variance.delayedCount || 0;
-  const atRiskTasksCount = delayTargetEntry?.variance.atRiskCount || 0;
+  const totalDelayedTasks = flaggedDelayEntries.reduce((sum, entry) => sum + entry.variance.delayedCount, 0);
+  const totalAtRiskTasks = flaggedDelayEntries.reduce((sum, entry) => sum + entry.variance.atRiskCount, 0);
+  const delayProjectLabel = flaggedDelayEntries.length > 0
+    ? (flaggedDelayEntries.length === 1 ? flaggedDelayEntries[0].project.name : `${flaggedDelayEntries.length} ${tr('projects')}`)
+    : (delayTargetProject ? delayTargetProject.name : tr('Portfolio'));
+  const openScheduleTasks = (project, filter) => {
+    if (typeof onOpenDelayedTasks === 'function') {
+      onOpenDelayedTasks(project, filter);
+    } else {
+      if (project) setSelectedProject(project);
+      setCurrentScreen('schedule');
+    }
+  };
   const leadProgress = leadProject ? signals[String(leadProject.id)]?.progress : null;
   const leadPct = leadProgress ? Math.max(0, Math.min(100, Number(leadProgress.progress_percent) || 0)) : null;
   const leadBudget = Number(leadProject?.budget) || 0;
@@ -2441,32 +2460,109 @@ function DashboardScreen({ token, projects, activeProject, setSelectedProject, s
       </motion.div>
 
       {delayTargetProject && (
-        <button
-          type="button"
-          className={`overview-delay-counter${delayedTasksCount > 0 ? ' is-danger' : atRiskTasksCount > 0 ? ' is-warn' : ''}`}
-          onClick={() => {
-            if (typeof onOpenDelayedTasks === 'function') {
-              onOpenDelayedTasks(delayTargetProject, delayedTasksCount > 0 ? 'delayed' : 'at_risk');
-            } else {
-              setSelectedProject(delayTargetProject);
-              setCurrentScreen('schedule');
-            }
-          }}
-          title={tr('Open delayed tasks in Schedule & WBS')}
-        >
-          <span className="overview-delay-counter-icon"><Icon name="alert" size={15} /></span>
-          <span className="overview-delay-counter-copy">
-            <strong>{tr('Delayed Tasks')}</strong>
-            <span>
-              {delayTargetProject.name} · {delayedTasksCount > 0
-                ? `${delayedTasksCount} ${tr('past baseline finish')}`
-                : tr('No delayed tasks')}
-              {atRiskTasksCount > 0 ? ` · ${atRiskTasksCount} ${tr('at risk')}` : ''}
+        <div className="overview-delay-wrap">
+          <button
+            type="button"
+            className={`overview-delay-counter${totalDelayedTasks > 0 ? ' is-danger' : totalAtRiskTasks > 0 ? ' is-warn' : ''}`}
+            aria-expanded={delayBreakdownOpen}
+            aria-controls="overview-delay-breakdown"
+            onClick={() => setDelayBreakdownOpen(open => !open)}
+            title={delayBreakdownOpen ? tr('Hide delayed and at-risk tasks') : tr('Show delayed and at-risk tasks by project')}
+          >
+            <span className="overview-delay-counter-icon"><Icon name="alert" size={15} /></span>
+            <span className="overview-delay-counter-copy">
+              <strong>{tr('Delayed Tasks')}</strong>
+              <span>
+                {delayProjectLabel} · {totalDelayedTasks > 0
+                  ? `${totalDelayedTasks} ${tr('past baseline finish')}`
+                  : tr('No delayed tasks')}
+                {totalAtRiskTasks > 0 ? ` · ${totalAtRiskTasks} ${tr('at risk')}` : ''}
+                {' · '}{delayBreakdownOpen ? tr('Hide breakdown') : tr('View breakdown')}
+              </span>
             </span>
-          </span>
-          <span className="overview-delay-counter-value">{delayedTasksCount}</span>
-          <Icon name="chevronRight" size={14} className="overview-delay-counter-arrow" />
-        </button>
+            <span className="overview-delay-counter-value">{totalDelayedTasks}</span>
+            <Icon name={delayBreakdownOpen ? 'chevronDown' : 'chevronRight'} size={14} className="overview-delay-counter-arrow" />
+          </button>
+
+          {delayBreakdownOpen && (
+            <div className="overview-delay-breakdown" id="overview-delay-breakdown">
+              {!signalsReady ? (
+                <div className="overview-delay-empty">
+                  <Icon name="clock" size={14} /> {tr('Reading project schedules…')}
+                </div>
+              ) : flaggedDelayEntries.length === 0 ? (
+                <div className="overview-delay-empty">
+                  <Icon name="checkCircle" size={14} /> {tr('No delayed or at-risk tasks in the loaded projects.')}
+                </div>
+              ) : (
+                flaggedDelayEntries.map(entry => {
+                  const variance = entry.variance;
+                  return (
+                    <section className="overview-delay-project" key={entry.project.id}>
+                      <div className="overview-delay-project-head">
+                        <div className="overview-delay-project-name">
+                          <strong>{entry.project.name}</strong>
+                          <span>{entry.project.location || tr('No location')}</span>
+                        </div>
+                        <div className="overview-delay-project-actions">
+                          <button
+                            type="button"
+                            className="overview-delay-chip is-delayed"
+                            disabled={variance.delayedCount === 0}
+                            onClick={() => openScheduleTasks(entry.project, 'delayed')}
+                          >
+                            {tr('Delayed')} {variance.delayedCount}
+                          </button>
+                          <button
+                            type="button"
+                            className="overview-delay-chip is-at-risk"
+                            disabled={variance.atRiskCount === 0}
+                            onClick={() => openScheduleTasks(entry.project, 'at_risk')}
+                          >
+                            {tr('At Risk')} {variance.atRiskCount}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => openScheduleTasks(entry.project, variance.delayedCount > 0 ? 'delayed' : 'at_risk')}
+                          >
+                            {tr('Open schedule')} <Icon name="chevronRight" size={11} />
+                          </button>
+                        </div>
+                      </div>
+                      <div className="overview-delay-task-list">
+                        {variance.flagged.map(({ task, flag }) => (
+                          <button
+                            type="button"
+                            key={task.id}
+                            className={`overview-delay-task is-${flag.status}`}
+                            onClick={() => openScheduleTasks(entry.project, flag.status)}
+                            title={tr('Open this task in Schedule & WBS')}
+                          >
+                            <span className="overview-delay-task-wbs">{task.wbs || '—'}</span>
+                            <span className="overview-delay-task-name">{task.name}{task.isMilestone ? ` · ${tr('Milestone')}` : ''}</span>
+                            <span className="overview-delay-task-date">{tr('Baseline finish')} {overviewShortDate(task.finishDate)}</span>
+                            <span className="overview-delay-task-pct">{Number(task.percentComplete || 0).toFixed(0)}%</span>
+                            <span className={`sched-flag ${flag.status === 'delayed' ? 'is-delayed' : 'is-at-risk'}`}>
+                              <i />{flag.status === 'delayed' ? tr('Delayed') : tr('At Risk')}
+                            </span>
+                            <span className={`overview-delay-task-detail is-${flag.status}`}>
+                              {flag.status === 'delayed'
+                                ? `${flag.daysBehind} ${tr(flag.daysBehind === 1 ? 'day' : 'days')} ${tr('behind')}`
+                                : flag.daysToFinish === 0
+                                  ? tr('Due today')
+                                  : `${tr('Due in')} ${flag.daysToFinish} ${tr(flag.daysToFinish === 1 ? 'day' : 'days')}`}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       <section className="module-band">
