@@ -346,6 +346,8 @@ export default function CommandBar({
     {
       label: tr('CAD / BIM'),
       items: [
+        { label: tr('Document & Correspondence Register'), icon: 'file', run: () => navigate('document-register') },
+        { divider: true },
         { label: tr('Import BIM / IFC model'), icon: 'cube', run: () => navigate('bim-import') },
         { label: tr('Open digital twin'), icon: 'cube', run: () => navigate('3d-viewer') },
         { divider: true },
@@ -359,6 +361,7 @@ export default function CommandBar({
       label: tr('Reports'),
       items: [
         { label: tr('Progress Reports (Daily / Weekly / Monthly)'), icon: 'file', run: () => navigate('progress-reports') },
+        { label: tr('Document & Correspondence Register'), icon: 'file', run: () => navigate('document-register') },
         { label: tr('Progress & budget'), icon: 'chart', run: () => navigate('project-dashboard') },
         { label: tr('Quantity survey'), icon: 'clipboard', run: () => navigate('quantity-survey') },
         { label: tr('Measurements'), icon: 'ruler', run: () => navigate('measurements') },
@@ -493,6 +496,7 @@ export default function CommandBar({
     ],
     payment: [
       { label: tr('Progress report'), icon: 'chart', run: () => navigate('project-dashboard') },
+      { label: tr('Document register'), icon: 'file', run: () => navigate('document-register') },
       { label: tr('Schedule & WBS'), icon: 'clock', run: () => navigate('schedule') },
       { label: tr('Risk register'), icon: 'shield', run: () => navigate('fraud') },
       { label: tr('Audit trail'), icon: 'receipt', run: () => navigate('audit') }

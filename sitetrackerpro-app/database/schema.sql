@@ -856,4 +856,42 @@ CREATE TABLE IF NOT EXISTS certificate_payments (
 );
 CREATE INDEX IF NOT EXISTS certificate_payments_cert_idx ON certificate_payments (certificate_id, paid_on);
 
+-- Controlled Document & Correspondence Register. One table covers controlled drawings and
+-- contract documents as well as formal correspondence (RFIs, site instructions, variation
+-- notices, transmittals). See database/migrations/2026-12-18-document-register.sql.
+CREATE TABLE IF NOT EXISTS project_documents (
+  id                   SERIAL PRIMARY KEY,
+  project_id           INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  kind                 VARCHAR(20) NOT NULL DEFAULT 'document',
+  discipline           VARCHAR(40) NOT NULL,
+  doc_code             VARCHAR(60) NOT NULL,
+  title                VARCHAR(300) NOT NULL,
+  revision             VARCHAR(40),
+  issue_date           DATE,
+  author_company       VARCHAR(200),
+  approval_status      VARCHAR(30) NOT NULL DEFAULT 'draft',
+  description          TEXT,
+  correspondence_type  VARCHAR(30),
+  sender               VARCHAR(200),
+  recipient            VARCHAR(200),
+  due_date             DATE,
+  response_status      VARCHAR(30),
+  linked_reference     VARCHAR(120),
+  file_key             TEXT,
+  file_name            VARCHAR(255),
+  file_mime            VARCHAR(150),
+  file_size            BIGINT,
+  uploaded_by          INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at           TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at           TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CHECK (kind IN ('document', 'correspondence'))
+);
+CREATE INDEX IF NOT EXISTS project_documents_project_idx
+  ON project_documents (project_id, issue_date DESC, id DESC);
+CREATE INDEX IF NOT EXISTS project_documents_kind_idx
+  ON project_documents (project_id, kind, issue_date DESC);
+CREATE INDEX IF NOT EXISTS project_documents_due_idx
+  ON project_documents (project_id, kind, due_date)
+  WHERE kind = 'correspondence';
+
 -- ==================== END OF SCHEMA ====================

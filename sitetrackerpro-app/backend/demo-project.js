@@ -240,7 +240,8 @@ const CHILD_TABLES = Object.freeze([
   'workers',
   'safety_incidents',
   'activity_logs',
-  'project_schedule_tasks'
+  'project_schedule_tasks',
+  'project_documents'
 ]);
 
 const round2 = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100;

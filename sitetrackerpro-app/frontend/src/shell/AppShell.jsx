@@ -42,6 +42,7 @@ export const NAV_SECTIONS = [
       { id: 'measurements', label: 'Measurements', icon: 'ruler' },
       { id: 'certificates', label: 'Certificates', icon: 'receipt' },
       { id: 'progress-reports', label: 'Progress Reports (Daily / Weekly / Monthly)', icon: 'file' },
+      { id: 'document-register', label: 'Document & Correspondence Register', icon: 'file' },
       { id: 'contract-terms', label: 'Contract terms', icon: 'settings' },
       { id: 'machinery', label: 'Machinery & fleet', icon: 'route' },
       { id: 'project-dashboard', label: 'Progress & budget', icon: 'chart' },
@@ -85,6 +86,7 @@ export const SCREEN_LABEL_KEYS = {
   measurements: 'nav.measurements',
   certificates: 'nav.certificates',
   'progress-reports': 'nav.progressReports',
+  'document-register': 'nav.documents',
   'contract-terms': 'nav.contractTerms',
   machinery: 'nav.machinery',
   'project-dashboard': 'nav.progress',
@@ -541,7 +543,8 @@ const TAB_FOR_SCREEN = {
   surveying: 'terrain',
   'quantity-survey': 'cost',
   'project-dashboard': 'payment',
-  'progress-reports': 'payment'
+  'progress-reports': 'payment',
+  'document-register': 'payment'
 };
 
 export default function AppShell({

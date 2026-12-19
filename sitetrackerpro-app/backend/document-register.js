@@ -1,0 +1,469 @@
+'use strict';
+
+/**
+ * Controlled Document & Correspondence Register.
+ *
+ * One table holds both controlled documents (drawings, contracts, specifications) and formal
+ * site correspondence (RFIs, site instructions, variation notices, transmittals). The screen
+ * separates them into two tabs, while revision, approval, sender/recipient, due date and
+ * response status all live on the same record so the register stays one auditable log.
+ *
+ * Attachments use the existing storage instance: files land under projects/<id>/documents and
+ * are streamed back through this authenticated API, so the uploads volume or S3 bucket never
+ * needs to be public.
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
+
+const DISCIPLINES = Object.freeze([
+  'architectural',
+  'structural',
+  'civil_road',
+  'mep',
+  'contractual',
+  'correspondence_rfi'
+]);
+
+const APPROVAL_STATUSES = Object.freeze([
+  'draft',
+  'under_review',
+  'approved_ifc',
+  'superseded'
+]);
+
+const CORRESPONDENCE_TYPES = Object.freeze([
+  'rfi',
+  'site_instruction',
+  'variation_notice',
+  'transmittal'
+]);
+
+const RESPONSE_STATUSES = Object.freeze([
+  'awaiting',
+  'responded',
+  'closed'
+]);
+
+const ATTACHMENT_EXTENSIONS = new Set([
+  '.pdf', '.dwg', '.dxf', '.ifc', '.rvt',
+  '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx',
+  '.txt', '.csv', '.rtf', '.odt', '.ods',
+  '.jpg', '.jpeg', '.png', '.tif', '.tiff', '.webp',
+  '.zip', '.rar', '.7z', '.eml', '.msg'
+]);
+
+const text = value => (typeof value === 'string' ? value.trim() : '');
+const badRequest = (res, message, code, extra) => res.status(400).json({ error: message, code, ...(extra || {}) });
+
+function todayIso() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+/** YYYY-MM-DD only. Returns null for empty, undefined for an invalid date. */
+function parseDateOnly(value) {
+  const raw = text(value);
+  if (!raw) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
+  if (!match) return undefined;
+  const iso = `${match[1]}-${match[2]}-${match[3]}`;
+  const date = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso) return undefined;
+  return iso;
+}
+
+function dateOnly(value) {
+  if (!value) return '';
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return value.toISOString().slice(0, 10);
+  return String(value).slice(0, 10);
+}
+
+function positiveId(value) {
+  const number = Number(value);
+  return Number.isInteger(number) && number > 0 ? number : null;
+}
+
+function isAllowedAttachment(filename) {
+  return ATTACHMENT_EXTENSIONS.has(path.extname(String(filename || '')).toLowerCase());
+}
+
+function shapeRow(row) {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    kind: row.kind,
+    discipline: row.discipline,
+    docCode: row.doc_code || '',
+    title: row.title || '',
+    revision: row.revision || '',
+    issueDate: dateOnly(row.issue_date),
+    authorCompany: row.author_company || '',
+    approvalStatus: row.approval_status || 'draft',
+    description: row.description || '',
+    correspondenceType: row.correspondence_type || '',
+    sender: row.sender || '',
+    recipient: row.recipient || '',
+    dueDate: dateOnly(row.due_date),
+    responseStatus: row.response_status || '',
+    linkedReference: row.linked_reference || '',
+    fileName: row.file_name || '',
+    fileMime: row.file_mime || '',
+    fileSize: Number(row.file_size) || 0,
+    hasAttachment: Boolean(row.file_key),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  };
+}
+
+/** Validates a create request from either JSON or multipart fields. */
+function validateDocumentInput(body = {}) {
+  const kind = text(body.kind || body.entryKind);
+  if (kind !== 'document' && kind !== 'correspondence') {
+    return { error: 'Choose a document or correspondence entry.' };
+  }
+
+  const errors = [];
+  const title = text(body.title);
+  if (!title) errors.push('Enter a title or subject.');
+  else if (title.length > 300) errors.push('Keep the title or subject under 300 characters.');
+
+  const docCode = text(body.docCode);
+  if (!docCode) errors.push('Enter a document code or reference number.');
+  else if (docCode.length > 60) errors.push('Keep the document code under 60 characters.');
+
+  let discipline = text(body.discipline);
+  if (kind === 'correspondence' && !discipline) discipline = 'correspondence_rfi';
+  if (!DISCIPLINES.includes(discipline)) errors.push('Choose a valid discipline.');
+
+  const issueDate = parseDateOnly(body.issueDate);
+  if (issueDate === undefined) errors.push('Issue date must be a valid date (YYYY-MM-DD).');
+
+  const revision = (text(body.revision) || 'Rev 0').slice(0, 40);
+  const authorCompany = text(body.authorCompany).slice(0, 200);
+  const description = text(body.description).slice(0, 4000);
+
+  let approvalStatus = text(body.approvalStatus) || 'draft';
+  if (kind === 'correspondence') approvalStatus = 'draft';
+  else if (!APPROVAL_STATUSES.includes(approvalStatus)) errors.push('Choose a valid approval status.');
+
+  let correspondenceType = '';
+  let sender = '';
+  let recipient = '';
+  let dueDate = null;
+  let responseStatus = '';
+  let linkedReference = '';
+
+  if (kind === 'correspondence') {
+    correspondenceType = text(body.correspondenceType);
+    if (!CORRESPONDENCE_TYPES.includes(correspondenceType)) errors.push('Choose a valid correspondence type.');
+    sender = text(body.sender).slice(0, 200);
+    recipient = text(body.recipient).slice(0, 200);
+    if (!sender) errors.push('Enter the sender.');
+    if (!recipient) errors.push('Enter the recipient.');
+    dueDate = parseDateOnly(body.dueDate);
+    if (dueDate === undefined) errors.push('Due date must be a valid date (YYYY-MM-DD).');
+    responseStatus = text(body.responseStatus) || 'awaiting';
+    if (!RESPONSE_STATUSES.includes(responseStatus)) errors.push('Choose a valid response status.');
+    linkedReference = text(body.linkedReference).slice(0, 120);
+  }
+
+  if (errors.length > 0) return { error: errors[0], errors };
+
+  const fallbackIssueDate = kind === 'correspondence' ? todayIso() : todayIso();
+  return {
+    values: {
+      kind,
+      discipline,
+      doc_code: docCode,
+      title,
+      revision,
+      issue_date: issueDate || fallbackIssueDate,
+      author_company: authorCompany,
+      approval_status: approvalStatus,
+      description,
+      correspondence_type: correspondenceType || null,
+      sender: sender || null,
+      recipient: recipient || null,
+      due_date: dueDate,
+      response_status: responseStatus || null,
+      linked_reference: linkedReference || null
+    }
+  };
+}
+
+/** Status updates from the register table. Only the status field for that entry kind is allowed. */
+function validateStatusUpdate(body = {}, kind) {
+  const hasApproval = Object.prototype.hasOwnProperty.call(body, 'approvalStatus');
+  const hasResponse = Object.prototype.hasOwnProperty.call(body, 'responseStatus');
+
+  if (kind === 'document') {
+    if (hasResponse) return { error: 'Response status applies to correspondence entries only.' };
+    if (!hasApproval) return { error: 'Choose an approval status to update.' };
+    const approvalStatus = text(body.approvalStatus);
+    if (!APPROVAL_STATUSES.includes(approvalStatus)) return { error: 'Choose a valid approval status.' };
+    return { updates: { approval_status: approvalStatus } };
+  }
+
+  if (hasApproval) return { error: 'Approval status applies to controlled documents only.' };
+  if (!hasResponse) return { error: 'Choose a response status to update.' };
+  const responseStatus = text(body.responseStatus);
+  if (!RESPONSE_STATUSES.includes(responseStatus)) return { error: 'Choose a valid response status.' };
+  return { updates: { response_status: responseStatus } };
+}
+
+function createDocumentRegisterModule({
+  app,
+  pool,
+  storage,
+  upload,
+  verifyToken,
+  requireProjectAccess,
+  serverError,
+  audit
+} = {}) {
+  if (!app) throw new Error('document-register: an express app is required');
+  if (!pool) throw new Error('document-register: a pool is required');
+  if (!storage) throw new Error('document-register: a storage instance is required');
+  if (!upload || typeof upload.single !== 'function') throw new Error('document-register: a multer upload instance is required');
+  if (typeof verifyToken !== 'function') throw new Error('document-register: verifyToken is required');
+  if (typeof requireProjectAccess !== 'function') throw new Error('document-register: requireProjectAccess is required');
+
+  const projectAccess = requireProjectAccess(req => req.params.projectId);
+
+  const auditEvent = async (req, event) => {
+    if (!audit || typeof audit.record !== 'function') return;
+    try {
+      await audit.record(pool, { ...event, req });
+    } catch (err) {
+      console.error('[document-register] audit write failed:', err && err.message);
+    }
+  };
+
+  // Turn multer's generic errors into JSON before the route handler runs.
+  function receiveAttachment(req, res, next) {
+    upload.single('file')(req, res, err => {
+      if (!err) return next();
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(413).json({
+          error: 'Attachments are limited to 100 MB.',
+          code: 'file_too_large'
+        });
+      }
+      return next(err);
+    });
+  }
+
+  const discardStaged = req => (req.file && req.file.path
+    ? fs.promises.unlink(req.file.path).catch(() => {})
+    : Promise.resolve());
+
+  // GET /api/projects/:projectId/documents
+  app.get('/api/projects/:projectId/documents', verifyToken, projectAccess, async (req, res) => {
+    try {
+      const projectId = Number(req.params.projectId);
+      const result = await pool.query(
+        `SELECT * FROM project_documents
+          WHERE project_id = $1
+          ORDER BY issue_date DESC NULLS LAST, id DESC`,
+        [projectId]
+      );
+      res.json({ documents: result.rows.map(shapeRow) });
+    } catch (err) {
+      serverError(res, 'GET project documents', err);
+    }
+  });
+
+  // POST /api/projects/:projectId/documents
+  // Multipart form: metadata fields plus an optional "file" attachment.
+  app.post('/api/projects/:projectId/documents', verifyToken, projectAccess, receiveAttachment, async (req, res) => {
+    let storedKey = null;
+    try {
+      const projectId = Number(req.params.projectId);
+      const parsed = validateDocumentInput(req.body || {});
+      if (parsed.error) {
+        await discardStaged(req);
+        return badRequest(res, parsed.error, 'invalid_document', parsed.errors ? { errors: parsed.errors } : undefined);
+      }
+
+      let file = { key: null, name: null, mime: null, size: null };
+      if (req.file) {
+        const originalName = String(req.file.originalname || 'attachment').slice(0, 255);
+        if (!isAllowedAttachment(originalName)) {
+          await discardStaged(req);
+          return res.status(415).json({
+            error: 'Attach a PDF, Office file, drawing (DWG, DXF or IFC), image, archive or text file.',
+            code: 'unsupported_attachment'
+          });
+        }
+        const key = storage.objectKey({ projectId, category: 'documents', filename: originalName });
+        await storage.putFromTemp(req.file.path, key, { contentType: req.file.mimetype });
+        storedKey = key;
+        file = {
+          key,
+          name: originalName,
+          mime: req.file.mimetype || 'application/octet-stream',
+          size: Number(req.file.size) || null
+        };
+      }
+
+      const v = parsed.values;
+      const result = await pool.query(
+        `INSERT INTO project_documents
+          (project_id, kind, discipline, doc_code, title, revision, issue_date, author_company,
+           approval_status, description, correspondence_type, sender, recipient, due_date,
+           response_status, linked_reference, file_key, file_name, file_mime, file_size, uploaded_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+         RETURNING *`,
+        [
+          projectId, v.kind, v.discipline, v.doc_code, v.title, v.revision, v.issue_date,
+          v.author_company || null, v.approval_status, v.description || null,
+          v.correspondence_type, v.sender, v.recipient, v.due_date, v.response_status,
+          v.linked_reference, file.key, file.name, file.mime, file.size, req.userId || null
+        ]
+      );
+      storedKey = null;
+
+      const row = result.rows[0];
+      await auditEvent(req, {
+        action: 'upload.document',
+        targetType: 'project',
+        targetId: projectId,
+        summary: `${v.kind === 'correspondence' ? 'Logged correspondence' : 'Logged document'} ${v.doc_code}`,
+        detail: { kind: v.kind, docCode: v.doc_code, title: v.title, hasAttachment: Boolean(file.key) }
+      });
+
+      res.status(201).json({ document: shapeRow(row) });
+    } catch (err) {
+      if (storedKey) await storage.remove(storedKey).catch(() => {});
+      await discardStaged(req);
+      serverError(res, 'POST project document', err);
+    }
+  });
+
+  // PATCH /api/projects/:projectId/documents/:documentId
+  // Inline approval or response status change from the register table.
+  app.patch('/api/projects/:projectId/documents/:documentId', verifyToken, projectAccess, async (req, res) => {
+    try {
+      const projectId = Number(req.params.projectId);
+      const documentId = positiveId(req.params.documentId);
+      if (!documentId) return badRequest(res, 'That register entry id is not valid.', 'invalid_document_id');
+
+      const existing = await pool.query(
+        'SELECT id, kind FROM project_documents WHERE id = $1 AND project_id = $2',
+        [documentId, projectId]
+      );
+      if (existing.rows.length === 0) return res.status(404).json({ error: 'Register entry not found.' });
+
+      const parsed = validateStatusUpdate(req.body || {}, existing.rows[0].kind);
+      if (parsed.error) return badRequest(res, parsed.error, 'invalid_status');
+
+      const keys = Object.keys(parsed.updates);
+      const values = keys.map(key => parsed.updates[key]);
+      const result = await pool.query(
+        `UPDATE project_documents
+            SET ${keys.map((key, index) => `${key} = $${index + 1}`).join(', ')}, updated_at = CURRENT_TIMESTAMP
+          WHERE id = $${keys.length + 1} AND project_id = $${keys.length + 2}
+          RETURNING *`,
+        [...values, documentId, projectId]
+      );
+
+      const row = result.rows[0];
+      await auditEvent(req, {
+        action: 'document.updated',
+        targetType: 'project',
+        targetId: projectId,
+        summary: `${row.doc_code} updated`,
+        detail: { documentId, changes: parsed.updates }
+      });
+      res.json({ document: shapeRow(row) });
+    } catch (err) {
+      serverError(res, 'PATCH project document', err);
+    }
+  });
+
+  // DELETE /api/projects/:projectId/documents/:documentId
+  app.delete('/api/projects/:projectId/documents/:documentId', verifyToken, projectAccess, async (req, res) => {
+    try {
+      const projectId = Number(req.params.projectId);
+      const documentId = positiveId(req.params.documentId);
+      if (!documentId) return badRequest(res, 'That register entry id is not valid.', 'invalid_document_id');
+
+      const result = await pool.query(
+        'DELETE FROM project_documents WHERE id = $1 AND project_id = $2 RETURNING id, doc_code, file_key',
+        [documentId, projectId]
+      );
+      if (result.rows.length === 0) return res.status(404).json({ error: 'Register entry not found.' });
+
+      const row = result.rows[0];
+      if (row.file_key) await storage.remove(row.file_key).catch(() => {});
+      await auditEvent(req, {
+        action: 'delete.document',
+        targetType: 'project',
+        targetId: projectId,
+        summary: `${row.doc_code} removed from the document register`,
+        detail: { documentId }
+      });
+      res.json({ success: true, id: documentId });
+    } catch (err) {
+      serverError(res, 'DELETE project document', err);
+    }
+  });
+
+  // GET /api/projects/:projectId/documents/:documentId/file
+  app.get('/api/projects/:projectId/documents/:documentId/file', verifyToken, projectAccess, async (req, res) => {
+    try {
+      const projectId = Number(req.params.projectId);
+      const documentId = positiveId(req.params.documentId);
+      if (!documentId) return badRequest(res, 'That register entry id is not valid.', 'invalid_document_id');
+
+      const result = await pool.query(
+        `SELECT file_key, file_name, file_mime
+           FROM project_documents
+          WHERE id = $1 AND project_id = $2`,
+        [documentId, projectId]
+      );
+      if (result.rows.length === 0) return res.status(404).json({ error: 'Register entry not found.' });
+      const row = result.rows[0];
+      if (!row.file_key) return res.status(404).json({ error: 'This register entry has no attachment.' });
+
+      res.setHeader('Cache-Control', 'private, no-store');
+      await storage.pipeTo(res, row.file_key, {
+        contentType: row.file_mime || 'application/octet-stream',
+        filename: row.file_name || 'attachment'
+      });
+    } catch (err) {
+      if (err && (err.code === 'ENOENT' || err.name === 'NoSuchKey' || err.notFound)) {
+        return res.status(404).json({ error: 'The stored attachment is missing.' });
+      }
+      serverError(res, 'GET project document file', err);
+    }
+  });
+
+  return {
+    validateDocumentInput,
+    validateStatusUpdate,
+    shapeRow,
+    DISCIPLINES,
+    APPROVAL_STATUSES,
+    CORRESPONDENCE_TYPES,
+    RESPONSE_STATUSES
+  };
+}
+
+module.exports = {
+  createDocumentRegisterModule,
+  validateDocumentInput,
+  validateStatusUpdate,
+  shapeRow,
+  isAllowedAttachment,
+  DISCIPLINES,
+  APPROVAL_STATUSES,
+  CORRESPONDENCE_TYPES,
+  RESPONSE_STATUSES,
+  MAX_ATTACHMENT_BYTES
+};

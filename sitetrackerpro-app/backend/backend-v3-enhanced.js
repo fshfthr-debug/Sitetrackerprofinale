@@ -766,6 +766,13 @@ const enterpriseIntegrations = createEnterpriseIntegrationsModule({
 const scheduleModule = require('./schedule');
 scheduleModule.createScheduleModule({ app, pool, verifyToken, requireProjectAccess, upload, serverError, audit });
 
+// Controlled Document & Correspondence Register: drawings, contract documents, RFIs, site
+// instructions, variation notices and transmittals, with optional stored attachments.
+const documentRegisterModule = require('./document-register');
+documentRegisterModule.createDocumentRegisterModule({
+  app, pool, storage, upload, verifyToken, requireProjectAccess, serverError, audit
+});
+
 // Payment certificates: the rated contract BOQ, and the draft certificate valuation that turns
 // measured quantities into a payable amount (retention, advance recovery, VAT, withholding).
 const paymentCertificatesModule = require('./payment-certificates');
@@ -4001,6 +4008,40 @@ async function ensureSchema() {
     )
   `);
   await pool.query('CREATE INDEX IF NOT EXISTS idx_schedule_project ON project_schedule_tasks(project_id, start_date)');
+
+  // Controlled document and correspondence register. Added on boot like the schedule table so
+  // an existing installation gets the register without a separate migration step.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS project_documents (
+      id SERIAL PRIMARY KEY,
+      project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+      kind VARCHAR(20) NOT NULL DEFAULT 'document',
+      discipline VARCHAR(40) NOT NULL,
+      doc_code VARCHAR(60) NOT NULL,
+      title VARCHAR(300) NOT NULL,
+      revision VARCHAR(40),
+      issue_date DATE,
+      author_company VARCHAR(200),
+      approval_status VARCHAR(30) NOT NULL DEFAULT 'draft',
+      description TEXT,
+      correspondence_type VARCHAR(30),
+      sender VARCHAR(200),
+      recipient VARCHAR(200),
+      due_date DATE,
+      response_status VARCHAR(30),
+      linked_reference VARCHAR(120),
+      file_key TEXT,
+      file_name VARCHAR(255),
+      file_mime VARCHAR(150),
+      file_size BIGINT,
+      uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      CHECK (kind IN ('document', 'correspondence'))
+    )
+  `);
+  await pool.query('CREATE INDEX IF NOT EXISTS project_documents_project_idx ON project_documents(project_id, issue_date DESC, id DESC)');
+  await pool.query('CREATE INDEX IF NOT EXISTS project_documents_kind_idx ON project_documents(project_id, kind, issue_date DESC)');
 
   // Existing installations predate named control points, vertical datums and
   // lifecycle statuses. Adding the columns here keeps upgrades safe without a

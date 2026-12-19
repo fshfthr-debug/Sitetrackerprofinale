@@ -29,6 +29,7 @@ import ScheduleScreen from './components/ScheduleScreen';
 import MeasurementScreen from './components/MeasurementScreen';
 import CertificatesScreen from './components/CertificatesScreen';
 import ProgressReportScreen from './components/ProgressReportScreen';
+import DocumentRegisterScreen from './components/DocumentRegisterScreen';
 import ContractTermsScreen from './components/ContractTermsScreen';
 import FieldEvidenceDrawer from './components/FieldEvidenceDrawer';
 import WebhooksScreen from './components/WebhooksScreen';
@@ -229,6 +230,7 @@ export default function SiteTrackerPro() {
       {currentScreen === 'measurements' && <MeasurementScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'certificates' && <CertificatesScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'progress-reports' && <ProgressReportScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
+      {currentScreen === 'document-register' && <DocumentRegisterScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'contract-terms' && <ContractTermsScreen token={token} activeProject={activeProject} setCurrentScreen={setCurrentScreen} />}
       {currentScreen === 'team' && <TeamScreen token={token} />}
       {currentScreen === 'audit' && <AuditScreen token={token} />}
@@ -2211,6 +2213,10 @@ const QUICK_ACTIONS = [
   {
     screen: 'progress-reports', icon: 'file', title: 'Progress Reports (Daily / Weekly / Monthly)',
     copy: 'One-click daily, weekly and monthly progress report packs with a black-on-white print and PDF view.'
+  },
+  {
+    screen: 'document-register', icon: 'file', title: 'Document & Correspondence Register',
+    copy: 'Log controlled drawings and contract documents, then track RFIs, site instructions, variation notices and transmittals with revisions, due dates and attachments.'
   },
   {
     screen: 'schedule', icon: 'clock', title: 'Schedule (MS Project XML)',
