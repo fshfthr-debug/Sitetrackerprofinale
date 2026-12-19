@@ -130,7 +130,6 @@ const BOQ_TOTAL = 26505000; // 7,875,000 + 12,390,000 + 2,610,000 + 3,630,000
 const DEMO_CERTIFICATES = Object.freeze([
   {
     periodStart: '2026-01-05', periodEnd: '2026-02-28', status: 'paid',
-    notes: 'Interim certificate 1 — mobilisation, excavation and substructure materials.',
     measurements: [
       { itemNo: '1.1', qty: 320, note: 'Foundation excavation to formation level' },
       { itemNo: '1.2', qty: 1200, note: 'Cement delivered to site' },
@@ -141,7 +140,6 @@ const DEMO_CERTIFICATES = Object.freeze([
   },
   {
     periodStart: '2026-03-01', periodEnd: '2026-03-31', status: 'approved',
-    notes: 'Interim certificate 2 — substructure concrete and start of superstructure.',
     measurements: [
       { itemNo: '1.1', qty: 260, note: 'Excavation for lift pit and service trenches' },
       { itemNo: '1.2', qty: 1000, note: 'Cement delivered to site' },
@@ -152,7 +150,6 @@ const DEMO_CERTIFICATES = Object.freeze([
   },
   {
     periodStart: '2026-04-01', periodEnd: '2026-04-30', status: 'draft',
-    notes: 'Interim certificate 3 — draft, awaiting measurement review.',
     measurements: [
       { itemNo: '2.1', qty: 240, note: 'Ready-mix concrete placed' },
       { itemNo: '2.2', qty: 380, note: 'Formwork erected and struck' },
@@ -160,6 +157,22 @@ const DEMO_CERTIFICATES = Object.freeze([
     ]
   }
 ]);
+
+// Measurements for the next period that no certificate has claimed yet, so the measurement
+// register has both certified work and work still to be valued.
+const DEMO_UNCLAIMED_MEASUREMENTS = Object.freeze({
+  periodStart: '2026-05-01',
+  periodEnd: '2026-05-31',
+  rows: [
+    { itemNo: '1.2', qty: 800, note: 'Cement delivered for superstructure' },
+    { itemNo: '1.3', qty: 15000, note: 'Rebar delivered for upper floors' },
+    { itemNo: '2.1', qty: 360, note: 'Ready-mix concrete placed on level 2' },
+    { itemNo: '3.1', qty: 500, note: 'Blockwork to second floor' },
+    { itemNo: '3.2', qty: 900, note: 'Cement plaster to internal walls' },
+    { itemNo: '4.1', qty: 120, note: 'Drainage pipe laid to rear elevation' },
+    { itemNo: '4.2', qty: 1400, note: 'Electrical conduit installed to first floor' }
+  ]
+});
 
 // Priced BOQ lines for the reference project. They give the payment certificates and the
 // document register's linked BOQ / WBS reference real items to point at.
@@ -1066,33 +1079,20 @@ async function seedNefasSilkDemo({ pool, userId, actor = {}, audit = null, stora
     }
 
     // Priced BOQ lines, so payment certificates and the document register's linked BOQ / WBS
-    // reference have real items. Lines already used by a payment certificate are kept and
-    // refreshed instead of deleted, because certificate lines reference them with RESTRICT.
+    // reference have real items. Certificates are cleared first because their lines block a
+    // BOQ delete with RESTRICT; deleting them also cascades their lines and payments.
     let boqSeeded = 0;
     try {
-      // Certificates reference BOQ lines with RESTRICT, so clear them before the lines.
       const hasCertificates = await client.query("SELECT to_regclass('public.payment_certificates') AS name");
       if (hasCertificates.rows[0].name) {
         await client.query('DELETE FROM payment_certificates WHERE project_id = $1', [project.id]);
       }
-      await client.query(
-        `DELETE FROM boq_items
-          WHERE project_id = $1
-            AND id NOT IN (SELECT boq_item_id FROM payment_certificate_lines)`,
-        [project.id]
-      );
+      await client.query('DELETE FROM boq_items WHERE project_id = $1', [project.id]);
       for (const item of DEMO_BOQ_ITEMS) {
         await client.query(
           `INSERT INTO boq_items
              (project_id, item_no, section, description, unit, contract_qty, rate)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)
-           ON CONFLICT (project_id, item_no) DO UPDATE
-             SET section = EXCLUDED.section,
-                 description = EXCLUDED.description,
-                 unit = EXCLUDED.unit,
-                 contract_qty = EXCLUDED.contract_qty,
-                 rate = EXCLUDED.rate,
-                 updated_at = CURRENT_TIMESTAMP`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
           [project.id, item.itemNo, item.section, item.description, item.unit, item.contractQty, item.rate]
         );
         boqSeeded += 1;
@@ -1134,6 +1134,7 @@ async function seedNefasSilkDemo({ pool, userId, actor = {}, audit = null, stora
     // the payment screen. This runs after the main transaction because the module opens its
     // own transactions on the pool.
     const certificatesSeeded = [];
+    let unclaimedSeeded = 0;
     try {
       const boqRows = await pool.query('SELECT id, item_no FROM boq_items WHERE project_id = $1', [project.id]);
       const itemIdByNo = new Map(boqRows.rows.map(row => [row.item_no, row.id]));
@@ -1164,20 +1165,38 @@ async function seedNefasSilkDemo({ pool, userId, actor = {}, audit = null, stora
           userId: ownerId
         });
         const certificateId = created.certificate.id;
-        await paymentCertificates.moveCertificate({
-          db: pool, projectId: project.id, certificateId, step: 'submit', userId: ownerId
-        });
-        if (spec.status === 'approved' || spec.status === 'paid') {
+        const steps = spec.status === 'paid'
+          ? ['submit', 'approve', 'pay']
+          : spec.status === 'approved'
+            ? ['submit', 'approve']
+            : [];
+        for (const step of steps) {
           await paymentCertificates.moveCertificate({
-            db: pool, projectId: project.id, certificateId, step: 'approve', userId: ownerId
-          });
-        }
-        if (spec.status === 'paid') {
-          await paymentCertificates.moveCertificate({
-            db: pool, projectId: project.id, certificateId, step: 'pay', userId: ownerId
+            db: pool, projectId: project.id, certificateId, step, userId: ownerId
           });
         }
         certificatesSeeded.push({ certificateNo: created.certificate.certificateNo, status: spec.status });
+      }
+
+      // Leave the next period's measurements unclaimed, so the measurement register shows work
+      // waiting to be certified as well as work already on a certificate.
+      for (const row of DEMO_UNCLAIMED_MEASUREMENTS.rows) {
+        const boqItemId = itemIdByNo.get(row.itemNo);
+        if (!boqItemId) continue;
+        await paymentCertificates.createMeasurement({
+          db: pool,
+          projectId: project.id,
+          body: {
+            boqItemId,
+            periodStart: DEMO_UNCLAIMED_MEASUREMENTS.periodStart,
+            periodEnd: DEMO_UNCLAIMED_MEASUREMENTS.periodEnd,
+            qty: row.qty,
+            note: row.note,
+            source: 'manual'
+          },
+          userId: ownerId
+        });
+        unclaimedSeeded += 1;
       }
     } catch (err) {
       // A database that has not run ensureSchema() since payment certificates shipped still
@@ -1219,6 +1238,10 @@ async function seedNefasSilkDemo({ pool, userId, actor = {}, audit = null, stora
       schedule: { tasks: scheduleSeeded },
       boq: { items: boqSeeded },
       certificates: { count: certificatesSeeded.length, entries: certificatesSeeded },
+      measurements: {
+        total: DEMO_CERTIFICATES.reduce((sum, cert) => sum + cert.measurements.length, 0) + unclaimedSeeded,
+        unclaimed: unclaimedSeeded
+      },
       documents: {
         total: documentsSeeded,
         controlled: DEMO_DOCUMENTS.filter(doc => doc.kind === 'document').length,
@@ -1380,6 +1403,7 @@ module.exports = {
   KOBO_QUOTES,
   DEMO_BOQ_ITEMS,
   DEMO_CERTIFICATES,
+  DEMO_UNCLAIMED_MEASUREMENTS,
   DEMO_DOCUMENTS,
   surveyedFootprint,
   demoBuildingGltf,
