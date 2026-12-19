@@ -214,6 +214,98 @@ const BUDGET_FORECAST = Object.freeze({ materials: 42500000, labor: 21250000, eq
 const PHYSICAL_PROGRESS = 18.0;
 const BUDGET_SPENT = 15300000; // 18% of 85,000,000
 
+// Controlled documents and formal correspondence for the reference project, so the Document &
+// Correspondence Register opens populated. Dates sit inside the first months of the programme.
+const DEMO_DOCUMENTS = Object.freeze([
+  {
+    kind: 'document', discipline: 'architectural', docCode: 'NSL-ARC-DR-001',
+    title: 'Architectural General Arrangement — Ground Floor', revision: 'Rev C',
+    issueDate: '2026-02-10', authorCompany: 'Lebu Design Studio',
+    approvalStatus: 'approved_ifc',
+    description: 'Issued for construction ground floor plan, 60 m × 40 m pad, G+6 mixed-use layout.'
+  },
+  {
+    kind: 'document', discipline: 'structural', docCode: 'NSL-STR-DR-004',
+    title: 'Foundation and Substructure Reinforcement Details', revision: 'Rev B',
+    issueDate: '2026-02-18', authorCompany: 'Abay Structural Engineers',
+    approvalStatus: 'approved_ifc',
+    description: 'Pad footing, grade beam and column starter bar details for the substructure package.'
+  },
+  {
+    kind: 'document', discipline: 'civil_road', docCode: 'NSL-CIV-DR-002',
+    title: 'Site Access and Drainage Layout', revision: 'Rev A',
+    issueDate: '2026-03-02', authorCompany: 'Nefas Civil Consultants',
+    approvalStatus: 'under_review',
+    description: 'Temporary access road, perimeter drain and silt trap arrangement for the site.'
+  },
+  {
+    kind: 'document', discipline: 'mep', docCode: 'NSL-MEP-DR-003',
+    title: 'Electrical Single Line Diagram — Main Distribution', revision: 'Rev A',
+    issueDate: '2026-03-12', authorCompany: 'Ethio MEP Partners',
+    approvalStatus: 'under_review',
+    description: 'Main distribution board, feeder schedule and earthing arrangement.'
+  },
+  {
+    kind: 'document', discipline: 'contractual', docCode: 'NSL-CON-DOC-001',
+    title: 'Conditions of Contract — Signed Agreement', revision: 'Rev 0',
+    issueDate: '2026-01-20', authorCompany: 'Nefas Silk Mixed-Use JV',
+    approvalStatus: 'approved_ifc',
+    description: 'Signed contract agreement, 85,000,000 ETB, 18-month programme.'
+  },
+  {
+    kind: 'document', discipline: 'architectural', docCode: 'NSL-ARC-DR-001',
+    title: 'Architectural General Arrangement — Ground Floor', revision: 'Rev B',
+    issueDate: '2026-01-28', authorCompany: 'Lebu Design Studio',
+    approvalStatus: 'superseded',
+    description: 'Previous issue, replaced by Rev C.'
+  },
+  {
+    kind: 'correspondence', discipline: 'correspondence_rfi', docCode: 'RFI-001',
+    title: 'Clarification on pad footing concrete cover', revision: 'Rev 0',
+    issueDate: '2026-02-22', authorCompany: 'Nefas Silk Mixed-Use JV',
+    correspondenceType: 'rfi', sender: 'Site Engineer — Nefas Silk JV',
+    recipient: 'Abay Structural Engineers', dueDate: '2026-02-27',
+    responseStatus: 'closed', linkedReference: 'NSL-STR-DR-004',
+    description: 'Confirm the required concrete cover for pad footings in contact with the ground.'
+  },
+  {
+    kind: 'correspondence', discipline: 'correspondence_rfi', docCode: 'RFI-002',
+    title: 'Drainage invert level at site entrance', revision: 'Rev 0',
+    issueDate: '2026-03-05', authorCompany: 'Nefas Silk Mixed-Use JV',
+    correspondenceType: 'rfi', sender: 'Site Engineer — Nefas Silk JV',
+    recipient: 'Nefas Civil Consultants', dueDate: '2026-03-12',
+    responseStatus: 'responded', linkedReference: 'NSL-CIV-DR-002',
+    description: 'Confirm the invert level where the perimeter drain meets the access road.'
+  },
+  {
+    kind: 'correspondence', discipline: 'correspondence_rfi', docCode: 'RFI-003',
+    title: 'Main distribution board clearance requirement', revision: 'Rev 0',
+    issueDate: '2026-03-15', authorCompany: 'Nefas Silk Mixed-Use JV',
+    correspondenceType: 'rfi', sender: 'Site Engineer — Nefas Silk JV',
+    recipient: 'Ethio MEP Partners', dueDate: '2026-03-22',
+    responseStatus: 'awaiting', linkedReference: 'NSL-MEP-DR-003',
+    description: 'Confirm the minimum working clearance in front of the main distribution board.'
+  },
+  {
+    kind: 'correspondence', discipline: 'correspondence_rfi', docCode: 'SI-001',
+    title: 'Site instruction — Protect excavated footing trenches', revision: 'Rev 0',
+    issueDate: '2026-02-25', authorCompany: 'Nefas Silk Mixed-Use JV',
+    correspondenceType: 'site_instruction', sender: 'Resident Engineer',
+    recipient: 'Main Contractor — Nefas Silk JV', dueDate: '2026-03-01',
+    responseStatus: 'closed', linkedReference: 'NSL-STR-DR-004',
+    description: 'Keep footing trenches dry and cover them before the next rainfall.'
+  },
+  {
+    kind: 'correspondence', discipline: 'correspondence_rfi', docCode: 'SI-002',
+    title: 'Site instruction — Temporary access road compaction', revision: 'Rev 0',
+    issueDate: '2026-03-08', authorCompany: 'Nefas Silk Mixed-Use JV',
+    correspondenceType: 'site_instruction', sender: 'Resident Engineer',
+    recipient: 'Main Contractor — Nefas Silk JV', dueDate: '2026-03-14',
+    responseStatus: 'responded', linkedReference: 'NSL-CIV-DR-002',
+    description: 'Compact the temporary access road in layers before delivery trucks use it.'
+  }
+]);
+
 // Tables that hang off a project, in an order the foreign keys accept. Tables an older database
 // has not created yet are skipped, exactly as DELETE /api/projects/:id does.
 const CHILD_TABLES = Object.freeze([
@@ -919,6 +1011,32 @@ async function seedNefasSilkDemo({ pool, userId, actor = {}, audit = null, stora
       if (err.code !== '42P01') throw err;
     }
 
+    // Controlled documents and correspondence, so the register opens populated. A database
+    // that has not run ensureSchema() since the register shipped still loads the rest.
+    let documentsSeeded = 0;
+    try {
+      for (const doc of DEMO_DOCUMENTS) {
+        await client.query(
+          `INSERT INTO project_documents
+             (project_id, kind, discipline, doc_code, title, revision, issue_date, author_company,
+              approval_status, description, correspondence_type, sender, recipient, due_date,
+              response_status, linked_reference, uploaded_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+          [
+            project.id, doc.kind, doc.discipline, doc.docCode, doc.title, doc.revision || 'Rev 0',
+            doc.issueDate, doc.authorCompany || null,
+            doc.kind === 'correspondence' ? 'draft' : doc.approvalStatus,
+            doc.description || null, doc.correspondenceType || null,
+            doc.sender || null, doc.recipient || null, doc.dueDate || null,
+            doc.responseStatus || null, doc.linkedReference || null, ownerId
+          ]
+        );
+        documentsSeeded += 1;
+      }
+    } catch (err) {
+      if (err.code !== '42P01') throw err;
+    }
+
     await client.query('COMMIT');
 
     if (audit && typeof audit.record === 'function') {
@@ -953,6 +1071,11 @@ async function seedNefasSilkDemo({ pool, userId, actor = {}, audit = null, stora
       progress,
       blockedPayment: blocked,
       schedule: { tasks: scheduleSeeded },
+      documents: {
+        total: documentsSeeded,
+        controlled: DEMO_DOCUMENTS.filter(doc => doc.kind === 'document').length,
+        correspondence: DEMO_DOCUMENTS.filter(doc => doc.kind === 'correspondence').length
+      },
       koboQuotes: {
         stored: marketStored.ids.length,
         zones: [...new Set(marketRows.map(row => row.regionZone))],
@@ -1107,6 +1230,7 @@ module.exports = {
   CONTROL_POINTS,
   SITE_POLYGON,
   KOBO_QUOTES,
+  DEMO_DOCUMENTS,
   surveyedFootprint,
   demoBuildingGltf,
   seedNefasSilkDemo,
