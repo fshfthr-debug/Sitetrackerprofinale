@@ -1170,10 +1170,20 @@ async function seedNefasSilkDemo({ pool, userId, actor = {}, audit = null, stora
           : spec.status === 'approved'
             ? ['submit', 'approve']
             : [];
-        for (const step of steps) {
-          await paymentCertificates.moveCertificate({
-            db: pool, projectId: project.id, certificateId, step, userId: ownerId
-          });
+        if (spec.status === 'draft') {
+          // Sample certificate 3 stays in draft so the review flow can be demonstrated.
+          await pool.query(
+            `UPDATE payment_certificates
+                SET status = 'draft', submitted_at = NULL, locked_at = NULL
+              WHERE id = $1 AND project_id = $2`,
+            [certificateId, project.id]
+          );
+        } else {
+          for (const step of steps) {
+            await paymentCertificates.moveCertificate({
+              db: pool, projectId: project.id, certificateId, step, userId: ownerId
+            });
+          }
         }
         certificatesSeeded.push({ certificateNo: created.certificate.certificateNo, status: spec.status });
       }
