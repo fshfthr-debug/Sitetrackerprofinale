@@ -18,6 +18,7 @@
 
 const { calculateEarthworksVolumes } = require('./earthworks');
 const market = require('./market-prices');
+const paymentCertificates = require('./payment-certificates');
 const { NEFAS_SILK_SCHEDULE } = require('./demo-schedule');
 // The twin's own level naming and elevations, so the demo's floors are the floors it draws.
 const { planStoreyRows } = require('./twin-progress');
@@ -122,6 +123,59 @@ const TAKEOFF = Object.freeze([
 ]);
 
 const BOQ_TOTAL = 26505000; // 7,875,000 + 12,390,000 + 2,610,000 + 3,630,000
+
+// Sample interim certificates for the reference project: one paid, one approved and one draft.
+// Quantities are measured against the seeded BOQ lines and valued through the real payment
+// module, so retention, VAT and withholding match what the payment screen computes.
+const DEMO_CERTIFICATES = Object.freeze([
+  {
+    periodStart: '2026-01-05', periodEnd: '2026-02-28', status: 'paid',
+    notes: 'Interim certificate 1 — mobilisation, excavation and substructure materials.',
+    measurements: [
+      { itemNo: '1.1', qty: 320, note: 'Foundation excavation to formation level' },
+      { itemNo: '1.2', qty: 1200, note: 'Cement delivered to site' },
+      { itemNo: '1.3', qty: 28000, note: 'Rebar delivered and fixed to raft' },
+      { itemNo: '1.4', qty: 480, note: 'Washed sand delivered' },
+      { itemNo: '1.5', qty: 600, note: 'Aggregate delivered' }
+    ]
+  },
+  {
+    periodStart: '2026-03-01', periodEnd: '2026-03-31', status: 'approved',
+    notes: 'Interim certificate 2 — substructure concrete and start of superstructure.',
+    measurements: [
+      { itemNo: '1.1', qty: 260, note: 'Excavation for lift pit and service trenches' },
+      { itemNo: '1.2', qty: 1000, note: 'Cement delivered to site' },
+      { itemNo: '1.3', qty: 22000, note: 'Rebar fixed to columns and beams' },
+      { itemNo: '2.1', qty: 300, note: 'Ready-mix concrete placed' },
+      { itemNo: '2.2', qty: 420, note: 'Formwork erected and struck' }
+    ]
+  },
+  {
+    periodStart: '2026-04-01', periodEnd: '2026-04-30', status: 'draft',
+    notes: 'Interim certificate 3 — draft, awaiting measurement review.',
+    measurements: [
+      { itemNo: '2.1', qty: 240, note: 'Ready-mix concrete placed' },
+      { itemNo: '2.2', qty: 380, note: 'Formwork erected and struck' },
+      { itemNo: '3.1', qty: 350, note: 'Blockwork to first floor' }
+    ]
+  }
+]);
+
+// Priced BOQ lines for the reference project. They give the payment certificates and the
+// document register's linked BOQ / WBS reference real items to point at.
+const DEMO_BOQ_ITEMS = Object.freeze([
+  { itemNo: '1.1', section: 'Substructure', description: 'Excavation for foundations in ordinary soil', unit: 'm3', contractQty: 1200, rate: 450 },
+  { itemNo: '1.2', section: 'Substructure', description: 'Supply of Dangote OPC 42.5R cement', unit: 'Quintal', contractQty: 4500, rate: 1750 },
+  { itemNo: '1.3', section: 'Substructure', description: 'Supply and fixing of 16 mm deformed rebar', unit: 'Kg', contractQty: 105000, rate: 118 },
+  { itemNo: '1.4', section: 'Substructure', description: 'Supply of washed river sand', unit: 'm3', contractQty: 1800, rate: 1450 },
+  { itemNo: '1.5', section: 'Substructure', description: 'Supply of crushed basalt aggregate 02', unit: 'm3', contractQty: 2200, rate: 1650 },
+  { itemNo: '2.1', section: 'Superstructure', description: 'C-30 ready-mix concrete to columns, beams and slabs', unit: 'm3', contractQty: 2400, rate: 6800 },
+  { itemNo: '2.2', section: 'Superstructure', description: 'Formwork to columns, beams and slabs', unit: 'm2', contractQty: 3200, rate: 850 },
+  { itemNo: '3.1', section: 'Finishes', description: '200 mm hollow concrete block wall', unit: 'm2', contractQty: 2800, rate: 620 },
+  { itemNo: '3.2', section: 'Finishes', description: 'Cement plaster 15 mm to internal walls', unit: 'm2', contractQty: 6400, rate: 280 },
+  { itemNo: '4.1', section: 'MEP', description: 'PVC drainage pipe 110 mm including fittings', unit: 'm', contractQty: 420, rate: 780 },
+  { itemNo: '4.2', section: 'MEP', description: 'Electrical conduit and wiring', unit: 'm', contractQty: 5600, rate: 210 }
+]);
 
 // KoboToolbox-style supplier quotes. They are written as complete submissions — the same field
 // names and choice codes the deployed form uses — and passed through the real webhook parser
@@ -265,7 +319,7 @@ const DEMO_DOCUMENTS = Object.freeze([
     issueDate: '2026-02-22', authorCompany: 'Nefas Silk Mixed-Use JV',
     correspondenceType: 'rfi', sender: 'Site Engineer — Nefas Silk JV',
     recipient: 'Abay Structural Engineers', dueDate: '2026-02-27',
-    responseStatus: 'closed', linkedReference: 'NSL-STR-DR-004',
+    responseStatus: 'closed', linkedReference: 'WBS 3.2',
     description: 'Confirm the required concrete cover for pad footings in contact with the ground.'
   },
   {
@@ -274,7 +328,7 @@ const DEMO_DOCUMENTS = Object.freeze([
     issueDate: '2026-03-05', authorCompany: 'Nefas Silk Mixed-Use JV',
     correspondenceType: 'rfi', sender: 'Site Engineer — Nefas Silk JV',
     recipient: 'Nefas Civil Consultants', dueDate: '2026-03-12',
-    responseStatus: 'responded', linkedReference: 'NSL-CIV-DR-002',
+    responseStatus: 'responded', linkedReference: 'BOQ 4.1',
     description: 'Confirm the invert level where the perimeter drain meets the access road.'
   },
   {
@@ -283,7 +337,7 @@ const DEMO_DOCUMENTS = Object.freeze([
     issueDate: '2026-03-15', authorCompany: 'Nefas Silk Mixed-Use JV',
     correspondenceType: 'rfi', sender: 'Site Engineer — Nefas Silk JV',
     recipient: 'Ethio MEP Partners', dueDate: '2026-03-22',
-    responseStatus: 'awaiting', linkedReference: 'NSL-MEP-DR-003',
+    responseStatus: 'awaiting', linkedReference: 'WBS 6.1',
     description: 'Confirm the minimum working clearance in front of the main distribution board.'
   },
   {
@@ -292,7 +346,7 @@ const DEMO_DOCUMENTS = Object.freeze([
     issueDate: '2026-02-25', authorCompany: 'Nefas Silk Mixed-Use JV',
     correspondenceType: 'site_instruction', sender: 'Resident Engineer',
     recipient: 'Main Contractor — Nefas Silk JV', dueDate: '2026-03-01',
-    responseStatus: 'closed', linkedReference: 'NSL-STR-DR-004',
+    responseStatus: 'closed', linkedReference: 'BOQ 1.1',
     description: 'Keep footing trenches dry and cover them before the next rainfall.'
   },
   {
@@ -301,7 +355,7 @@ const DEMO_DOCUMENTS = Object.freeze([
     issueDate: '2026-03-08', authorCompany: 'Nefas Silk Mixed-Use JV',
     correspondenceType: 'site_instruction', sender: 'Resident Engineer',
     recipient: 'Main Contractor — Nefas Silk JV', dueDate: '2026-03-14',
-    responseStatus: 'responded', linkedReference: 'NSL-CIV-DR-002',
+    responseStatus: 'responded', linkedReference: 'WBS 8.1',
     description: 'Compact the temporary access road in layers before delivery trucks use it.'
   }
 ]);
@@ -1011,6 +1065,43 @@ async function seedNefasSilkDemo({ pool, userId, actor = {}, audit = null, stora
       if (err.code !== '42P01') throw err;
     }
 
+    // Priced BOQ lines, so payment certificates and the document register's linked BOQ / WBS
+    // reference have real items. Lines already used by a payment certificate are kept and
+    // refreshed instead of deleted, because certificate lines reference them with RESTRICT.
+    let boqSeeded = 0;
+    try {
+      // Certificates reference BOQ lines with RESTRICT, so clear them before the lines.
+      const hasCertificates = await client.query("SELECT to_regclass('public.payment_certificates') AS name");
+      if (hasCertificates.rows[0].name) {
+        await client.query('DELETE FROM payment_certificates WHERE project_id = $1', [project.id]);
+      }
+      await client.query(
+        `DELETE FROM boq_items
+          WHERE project_id = $1
+            AND id NOT IN (SELECT boq_item_id FROM payment_certificate_lines)`,
+        [project.id]
+      );
+      for (const item of DEMO_BOQ_ITEMS) {
+        await client.query(
+          `INSERT INTO boq_items
+             (project_id, item_no, section, description, unit, contract_qty, rate)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           ON CONFLICT (project_id, item_no) DO UPDATE
+             SET section = EXCLUDED.section,
+                 description = EXCLUDED.description,
+                 unit = EXCLUDED.unit,
+                 contract_qty = EXCLUDED.contract_qty,
+                 rate = EXCLUDED.rate,
+                 updated_at = CURRENT_TIMESTAMP`,
+          [project.id, item.itemNo, item.section, item.description, item.unit, item.contractQty, item.rate]
+        );
+        boqSeeded += 1;
+      }
+    } catch (err) {
+      // A database that has not run ensureSchema() since the BOQ shipped still loads the rest.
+      if (err.code !== '42P01') throw err;
+    }
+
     // Controlled documents and correspondence, so the register opens populated. A database
     // that has not run ensureSchema() since the register shipped still loads the rest.
     let documentsSeeded = 0;
@@ -1038,6 +1129,61 @@ async function seedNefasSilkDemo({ pool, userId, actor = {}, audit = null, stora
     }
 
     await client.query('COMMIT');
+
+    // Payment certificates, valued through the real payment module so the arithmetic matches
+    // the payment screen. This runs after the main transaction because the module opens its
+    // own transactions on the pool.
+    const certificatesSeeded = [];
+    try {
+      const boqRows = await pool.query('SELECT id, item_no FROM boq_items WHERE project_id = $1', [project.id]);
+      const itemIdByNo = new Map(boqRows.rows.map(row => [row.item_no, row.id]));
+      await paymentCertificates.saveTerms(pool, project.id, { updatedBy: ownerId });
+      for (const spec of DEMO_CERTIFICATES) {
+        for (const measurement of spec.measurements) {
+          const boqItemId = itemIdByNo.get(measurement.itemNo);
+          if (!boqItemId) continue;
+          await paymentCertificates.createMeasurement({
+            db: pool,
+            projectId: project.id,
+            body: {
+              boqItemId,
+              periodStart: spec.periodStart,
+              periodEnd: spec.periodEnd,
+              qty: measurement.qty,
+              note: measurement.note,
+              source: 'manual'
+            },
+            userId: ownerId
+          });
+        }
+        const created = await paymentCertificates.createCertificate({
+          db: pool,
+          projectId: project.id,
+          periodStart: spec.periodStart,
+          periodEnd: spec.periodEnd,
+          userId: ownerId
+        });
+        const certificateId = created.certificate.id;
+        await paymentCertificates.moveCertificate({
+          db: pool, projectId: project.id, certificateId, step: 'submit', userId: ownerId
+        });
+        if (spec.status === 'approved' || spec.status === 'paid') {
+          await paymentCertificates.moveCertificate({
+            db: pool, projectId: project.id, certificateId, step: 'approve', userId: ownerId
+          });
+        }
+        if (spec.status === 'paid') {
+          await paymentCertificates.moveCertificate({
+            db: pool, projectId: project.id, certificateId, step: 'pay', userId: ownerId
+          });
+        }
+        certificatesSeeded.push({ certificateNo: created.certificate.certificateNo, status: spec.status });
+      }
+    } catch (err) {
+      // A database that has not run ensureSchema() since payment certificates shipped still
+      // loads the rest of the demo.
+      if (err.code !== '42P01') throw err;
+    }
 
     if (audit && typeof audit.record === 'function') {
       await audit.record(pool, {
@@ -1071,6 +1217,8 @@ async function seedNefasSilkDemo({ pool, userId, actor = {}, audit = null, stora
       progress,
       blockedPayment: blocked,
       schedule: { tasks: scheduleSeeded },
+      boq: { items: boqSeeded },
+      certificates: { count: certificatesSeeded.length, entries: certificatesSeeded },
       documents: {
         total: documentsSeeded,
         controlled: DEMO_DOCUMENTS.filter(doc => doc.kind === 'document').length,
@@ -1230,6 +1378,8 @@ module.exports = {
   CONTROL_POINTS,
   SITE_POLYGON,
   KOBO_QUOTES,
+  DEMO_BOQ_ITEMS,
+  DEMO_CERTIFICATES,
   DEMO_DOCUMENTS,
   surveyedFootprint,
   demoBuildingGltf,

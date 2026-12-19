@@ -127,6 +127,8 @@ export default function DocumentRegisterScreen({ token, activeProject, setCurren
   const [formError, setFormError] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [downloadingId, setDownloadingId] = useState(null);
+  const [linkOptions, setLinkOptions] = useState({ boq: [], wbs: [] });
+  const [linkLoading, setLinkLoading] = useState(false);
 
   const authHeaders = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token]);
 
@@ -166,6 +168,43 @@ export default function DocumentRegisterScreen({ token, activeProject, setCurren
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [formOpen, saving]);
+
+  // The linked reference is chosen from the project's real BOQ lines and WBS tasks, so a
+  // correspondence entry points at a record the rest of the project already uses.
+  useEffect(() => {
+    if (!formOpen || !projectId || !token) return undefined;
+    let cancelled = false;
+    setLinkLoading(true);
+    Promise.allSettled([
+      axios.get(`${API_URL}/api/projects/${projectId}/boq`, { headers: authHeaders }),
+      axios.get(`${API_URL}/api/projects/${projectId}/schedule`, { headers: authHeaders })
+    ]).then(([boqResult, scheduleResult]) => {
+      if (cancelled) return;
+      const boqItems = boqResult.status === 'fulfilled' && Array.isArray(boqResult.value.data?.items)
+        ? boqResult.value.data.items
+            .filter(item => item && item.itemNo && item.status !== 'cancelled')
+            .map(item => ({
+              value: `BOQ ${item.itemNo}`,
+              label: `BOQ ${item.itemNo} — ${item.description || ''}`.trim()
+            }))
+        : [];
+      const wbsTasks = scheduleResult.status === 'fulfilled' && Array.isArray(scheduleResult.value.data?.tasks)
+        ? scheduleResult.value.data.tasks
+            .filter(task => task && (task.wbs || task.taskId || task.id))
+            .map(task => {
+              const code = task.wbs || task.taskId || String(task.id);
+              return {
+                value: `WBS ${code}`,
+                label: `WBS ${code} — ${task.name || ''}`.trim()
+              };
+            })
+        : [];
+      setLinkOptions({ boq: boqItems, wbs: wbsTasks });
+    }).finally(() => {
+      if (!cancelled) setLinkLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [formOpen, projectId, token, authHeaders]);
 
   const documents = useMemo(() => entries.filter(entry => entry.kind === 'document'), [entries]);
   const correspondence = useMemo(() => entries.filter(entry => entry.kind === 'correspondence'), [entries]);
@@ -949,13 +988,36 @@ export default function DocumentRegisterScreen({ token, activeProject, setCurren
                     </label>
                     <label className="field">
                       <span>{tr('Linked BOQ / WBS reference')}</span>
-                      <input
+                      <select
                         className="input"
-                        type="text"
                         value={form.linkedReference}
                         onChange={event => updateField('linkedReference', event.target.value)}
-                        placeholder={tr('e.g. BOQ 4.2 · WBS 2.1')}
-                      />
+                        disabled={linkLoading}
+                      >
+                        <option value="">{linkLoading ? tr('Loading BOQ and WBS…') : tr('No link')}</option>
+                        {form.linkedReference
+                          && !linkOptions.boq.some(option => option.value === form.linkedReference)
+                          && !linkOptions.wbs.some(option => option.value === form.linkedReference) && (
+                          <option value={form.linkedReference}>{form.linkedReference}</option>
+                        )}
+                        {linkOptions.boq.length > 0 && (
+                          <optgroup label={tr('BOQ items')}>
+                            {linkOptions.boq.map((option, index) => (
+                              <option key={`boq-${option.value}-${index}`} value={option.value}>{option.label}</option>
+                            ))}
+                          </optgroup>
+                        )}
+                        {linkOptions.wbs.length > 0 && (
+                          <optgroup label={tr('WBS tasks')}>
+                            {linkOptions.wbs.map((option, index) => (
+                              <option key={`wbs-${option.value}-${index}`} value={option.value}>{option.label}</option>
+                            ))}
+                          </optgroup>
+                        )}
+                      </select>
+                      {!linkLoading && linkOptions.boq.length === 0 && linkOptions.wbs.length === 0 && (
+                        <small className="doc-link-hint">{tr('This project has no BOQ items or WBS tasks yet.')}</small>
+                      )}
                     </label>
                   </>
                 )}

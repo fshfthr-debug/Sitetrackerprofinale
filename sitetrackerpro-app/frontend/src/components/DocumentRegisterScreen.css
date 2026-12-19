@@ -478,6 +478,13 @@
 
 .doc-field-wide { grid-column: 1 / -1; }
 
+.doc-link-hint {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-muted, #6b7280);
+  font-size: 11px;
+}
+
 .doc-modal .field > span {
   display: flex;
   align-items: baseline;
