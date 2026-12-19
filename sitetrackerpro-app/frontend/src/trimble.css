@@ -2329,3 +2329,100 @@ html.workspace-fullscreen .twin-progress-panel > .twin-progress-body { height: a
 .twin-pills-row .twin-level-pills { flex-wrap: nowrap; flex: 0 0 auto; }
 .twin-pills-row .twin-trade-pills { padding-top: 0; padding-left: 8px; border-top: 0; border-left: 1px dashed var(--border-subtle); }
 .twin-progress-body { height: clamp(360px, calc(100vh - 372px), 620px); }
+
+/* ---------------------------------------------------------------------------
+   3D / 4D review pass
+   - 4D tool chips and the timeline sit around the canvas, never on top of it.
+   - Both viewers can collapse (Minimize) and the BIM/IFC viewer can fill the screen.
+   - Full-screen BIM keeps the stage flexing instead of collapsing to zero height.
+   --------------------------------------------------------------------------- */
+.twin-stage-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+.twin-stage-column > .twin-overlay { flex: 0 0 auto; pointer-events: auto; }
+.twin-stage-column > .twin-progress-stage {
+  position: relative;
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 280px;
+}
+.twin-progress-body { height: clamp(420px, calc(100vh - 420px), 680px); }
+.twin-progress-panel > .twin-timeline-dock {
+  position: static;
+  left: auto; right: auto; bottom: auto;
+  margin: 0;
+  z-index: auto;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  border-left: 0; border-right: 0; border-bottom: 0;
+  background: var(--surface-raised);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: none;
+}
+.twin-progress-panel.is-collapsed .twin-progress-body,
+.twin-progress-panel.is-collapsed .twin-timeline-dock,
+.twin-progress-panel.is-collapsed .twin-fallback-notice { display: none !important; }
+
+html.workspace-fullscreen .twin-progress-panel > .twin-progress-body {
+  flex: 1 1 auto;
+  min-height: 0 !important;
+  height: auto !important;
+}
+html.workspace-fullscreen .twin-progress-panel > .twin-progress-body > .twin-stage-column {
+  height: 100%;
+  min-height: 0;
+}
+html.workspace-fullscreen .twin-progress-panel > .twin-timeline-dock {
+  flex: 0 0 auto;
+  border-radius: 0;
+}
+
+html.workspace-fullscreen .bim-viewer {
+  display: flex;
+  flex-direction: column;
+  border-radius: 0 !important;
+}
+html.workspace-fullscreen .bim-viewer .bim-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0 !important;
+}
+html.workspace-fullscreen .bim-viewer .bim-stage {
+  height: auto !important;
+  flex: 1 1 auto;
+  min-height: 0 !important;
+}
+.bim-viewer.is-maximized {
+  position: fixed;
+  inset: 0;
+  z-index: 610;
+  display: flex;
+  flex-direction: column;
+  height: 100vh !important;
+  max-height: 100vh;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--surface-card);
+}
+.bim-viewer.is-maximized .bim-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0 !important;
+}
+.bim-viewer.is-maximized .bim-stage {
+  height: auto !important;
+  flex: 1 1 auto;
+  min-height: 0 !important;
+  border-radius: 0;
+}
+@media (max-width: 900px) {
+  .twin-progress-body { height: auto !important; }
+  .twin-progress-body > .twin-stage-column { height: auto; }
+  .twin-stage-column > .twin-progress-stage { height: 360px; min-height: 340px; }
+}
+@media (max-width: 620px) {
+  .twin-stage-column > .twin-overlay { padding: 7px 10px; }
+}

@@ -16,6 +16,7 @@ import { buildCsv, downloadCsv, safeFilePart, todayStamp } from './csv';
 import { CONTROL_POINT_STATUSES, INITIAL_CONTROL_POINT_STATUSES, parseControlPointText, statusLabel } from './controlPoints';
 import { loadTwinModelWithConversion, twinModelKind, twinModelUrl } from './bim/twinModel';
 import { addStageEnvironment } from './bim/stageEnvironment';
+import { sitePointFromTwin } from './bim/siteCoordinates';
 import TwinProgressStage from './bim/TwinProgressStage';
 import moduleGisPhoto from './assets/module-gis.jpg';
 import moduleBimPhoto from './assets/module-bim.jpg';
@@ -4354,6 +4355,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState(null);
+  const [sitePoint, setSitePoint] = useState(null);
   const mountRef = useRef(null);
 
   // The twin draws the project's linked building model when it has one; the
@@ -4403,6 +4405,18 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
     loadModel(projectId);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads only when this key changes; the loader is rebuilt every render.
   }, [projectId]);
+
+  // The project's saved site position, so the 3D ground can show real satellite tiles.
+  useEffect(() => {
+    let cancelled = false;
+    setSitePoint(null);
+    if (!projectId) return undefined;
+    axios.get(`${API_URL}/api/projects/${projectId}/twin`, { headers: authHeaders })
+      .then((response) => { if (!cancelled) setSitePoint(sitePointFromTwin(response.data)); })
+      .catch(() => { if (!cancelled) setSitePoint(null); });
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the project and token change the site.
+  }, [projectId, token]);
 
   const refreshTerrainSurveys = async (id = projectId) => {
     if (!id) { setTerrainSurveys([]); return; }
@@ -4558,7 +4572,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
 
     const scene = new THREE.Scene();
 
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 6000);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -4731,8 +4745,16 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
       const centre = bounds.getCenter(new THREE.Vector3());
       const size = bounds.getSize(new THREE.Vector3());
       const radius = Math.max(size.x, size.y, size.z, 1);
-      camera.position.set(centre.x + radius * 1.15, centre.y + radius * 0.9, centre.z + radius * 1.4);
+      // Lower camera angle so the sky dome and horizon show above the model.
+      camera.position.set(centre.x + radius * 1.15, centre.y + radius * 0.42, centre.z + radius * 1.4);
       camera.lookAt(centre);
+      if (sitePoint) {
+        stage.showSiteImagery({
+          lat: sitePoint.lat,
+          lng: sitePoint.lon,
+          spanM: Math.max(radius * 2.4, 140)
+        });
+      }
       controls.target.copy(centre);
       controls.update();
     };
@@ -4834,7 +4856,7 @@ function ChartViewerScreen({ token, projects, activeProject, embedded = false, s
       renderer.dispose();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads only when this key changes; the loader is rebuilt every render.
-  }, [modelData, terrainKey, twinView, projectId]);
+  }, [modelData, terrainKey, twinView, projectId, sitePoint]);
 
   useEffect(() => {
     if (terrainMeshRef.current) terrainMeshRef.current.scale.y = exaggeration;

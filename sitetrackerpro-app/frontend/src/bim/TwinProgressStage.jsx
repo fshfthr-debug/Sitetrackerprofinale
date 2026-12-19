@@ -95,7 +95,7 @@ const styles = {
   bodyStacked: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 0 },
   stageWrap: { position: 'relative', minHeight: 0, background: 'var(--surface-card)' },
   canvasHost: { position: 'absolute', inset: 0 },
-  overlay: { position: 'absolute', left: 10, top: 10, right: 10, display: 'flex', gap: 6, flexWrap: 'wrap', zIndex: 3 },
+  overlay: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', padding: '8px 12px', borderBottom: '1px solid var(--border-subtle)', background: 'var(--surface-raised)' },
   chip: { fontSize: 9.5, background: 'var(--surface-raised)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', padding: '5px 9px', borderRadius: 6, maxWidth: '100%' },
   chipButton: { fontSize: 9, fontFamily: 'inherit', background: 'transparent', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', borderRadius: 4, padding: '1px 5px', marginLeft: 6, cursor: 'pointer' },
   inspector: { borderLeft: '1px solid var(--border-subtle)', padding: 14, overflow: 'auto', maxHeight: 620, color: 'var(--text-primary)' },
@@ -250,6 +250,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
   const [sampleStoreys, setSampleStoreys] = useState(null);
   // Play state for the docked 4D timeline.
   const [playing, setPlaying] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const compassRef = useRef(null);
   const quantitiesRef = useRef([]);
   // A phone stacks the 4D stage and its inspector; every wider screen keeps them side by side.
@@ -912,22 +913,10 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       const centre = box.getCenter(new THREE.Vector3());
       const size = box.getSize(new THREE.Vector3());
       const baseDistance = Math.max(size.length() * 1.5, 18);
-      // Reserve the overlay chips at the top and the docked timeline at the bottom, so the
-      // building's footing is not hidden behind the dock.
-      const stageEl = host.parentElement;
-      const stageHeight = stageEl ? stageEl.clientHeight : 400;
-      const overlayEl = stageEl ? stageEl.querySelector('.twin-overlay') : null;
-      const dockEl = stageEl ? stageEl.querySelector('.twin-timeline-dock') : null;
-      const topReserve = (overlayEl ? overlayEl.offsetHeight : 56) + 18;
-      const bottomReserve = (dockEl ? dockEl.offsetHeight : 90) + 18;
-      const clearFraction = stageHeight > 0
-        ? THREE.MathUtils.clamp((stageHeight - topReserve - bottomReserve) / stageHeight, 0.35, 1)
-        : 0.7;
-      const fitFactor = THREE.MathUtils.clamp(1 / Math.sqrt(clearFraction), 1, 1.22);
-      const distance = baseDistance * fitFactor;
-      const camOffset = new THREE.Vector3(distance * 0.62, distance * 0.5, distance * 0.78);
-      const viewHeightWorld = 2 * camOffset.length() * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-      const verticalShift = ((bottomReserve - topReserve) / 2 / Math.max(stageHeight, 1)) * viewHeightWorld;
+      const distance = baseDistance;
+      // Lower camera angle so the horizon and sky show above the building, as they do on site.
+      const camOffset = new THREE.Vector3(distance * 0.62, distance * 0.32, distance * 0.78);
+      const verticalShift = 0;
       // A soft sun shadow grounds the building on the ground plane instead of letting it look
       // pasted on. The shadow camera covers the whole model plus some ground around it.
       root.traverse((child) => {
@@ -1358,7 +1347,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
   }
 
   return (
-    <div className="twin-progress-panel" style={styles.panel}>
+    <div className={`twin-progress-panel${collapsed ? ' is-collapsed' : ''}`} style={styles.panel}>
       <div style={styles.head}>
         <h3 style={styles.title}>{tr('4D progress — the building as it stands')}</h3>
         <span style={styles.badge(summary?.mode === 'ifc' || cadPlan ? 'model' : 'footprint')}>
@@ -1429,6 +1418,9 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
         <button type="button" className="btn-small twin-head-action" onClick={() => sceneRef.current?.frameScene()} style={{ background: 'var(--surface-card)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }}>
           {tr('Fit')}
         </button>
+        <button type="button" className="btn-small twin-head-action" onClick={() => setCollapsed(open => !open)} title={tr(collapsed ? 'Expand the 4D view' : 'Minimize the 4D view')} aria-expanded={!collapsed} style={{ background: 'var(--surface-card)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }}>
+          {collapsed ? tr('Expand') : tr('Minimize')}
+        </button>
         <FullScreenButton className="btn-small twin-head-action twin-head-action--fullscreen" />
         </div>
       </div>
@@ -1458,8 +1450,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
       {loading && <p style={{ ...styles.hint, padding: '0 16px' }}>{tr('Reading the levels and quantities…')}</p>}
 
       <div className={`twin-progress-body${stacked ? ' is-stacked' : ''}`} style={bodyStyle}>
-        <div className="twin-progress-stage" style={stageStyle}>
-          <div ref={hostRef} style={styles.canvasHost} />
+        <div className="twin-stage-column">
           <div className="twin-overlay" style={styles.overlay}>
             <span className="twin-chip" style={styles.chip}>
               {scrubLabel(levels, scrubIndex)}
@@ -1519,7 +1510,9 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
             )}
             {modelStatus && summary?.mode === 'ifc' && <span className="twin-chip" style={styles.chip}>{modelStatus}</span>}
           </div>
-          <div className="twin-compass" title={tr('North')} aria-label={tr('North compass')}>
+          <div className="twin-progress-stage" style={stageStyle}>
+            <div ref={hostRef} style={styles.canvasHost} />
+            <div className="twin-compass" title={tr('North')} aria-label={tr('North compass')}>
             <span className="twin-compass-needle" ref={compassRef}>
               <span className="twin-compass-n">N</span>
             </span>
@@ -1553,71 +1546,7 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
               </div>
             </div>
           )}
-          <div className="twin-timeline-dock" role="group" aria-label={tr('4D timeline scrubber')}>
-            <div className="twin-timeline-head">
-              <span className="twin-timeline-title">{tr('4D Timeline')}</span>
-              <button
-                type="button"
-                className="twin-play-btn"
-                onClick={togglePlay}
-                disabled={levels.length <= 1}
-                aria-label={tr(playing ? 'Pause 4D timeline' : 'Play 4D timeline')}
-              >
-                {playing ? tr('Pause') : tr('Play')}
-              </button>
-              <span className="twin-timeline-pct">{progressPercent}%</span>
-              <span className="twin-timeline-current">{scrubLabel(levels, scrubIndex)}</span>
-              <span className="twin-timeline-etb">
-                {formatEtb(cumulativeEtb(summary?.timeline || [], scrubIndex))} {tr('cumulative')}
-              </span>
-            </div>
-            <div className="twin-timeline-slider">
-              <span className="twin-timeline-end">0% · {tr('Foundation / ground')}</span>
-              <input
-                type="range"
-                className="twin-scrubber"
-                min={0}
-                max={100}
-                step={1}
-                value={progressPercent}
-                disabled={levels.length <= 1}
-                onChange={(event) => setProgressPercent(event.target.value)}
-                aria-label={tr('Scrub construction progress from 0 to 100 percent')}
-              />
-              <span className="twin-timeline-end">100% · {topLevelName} {tr('Roof')}</span>
-            </div>
-            <div className="twin-pills-row">
-            <div className="twin-level-pills">
-              {levels.map((level, index) => (
-                <button
-                  key={level.index}
-                  type="button"
-                  className={`twin-level-pill${index === scrubIndex ? ' is-current' : ''}${level.index === selectedIndex ? ' is-selected' : ''}`}
-                  data-state={sampleStoreys != null ? (index <= scrubIndex ? 'complete' : 'future') : storeyVisualState(level, scrubIndex)}
-                  onClick={() => { setPlaying(false); setSelectedIndex(level.index); setScrubIndex(index); }}
-                  title={tr('Show this level')}
-                >
-                  {level.name}
-                </button>
-              ))}
-            </div>
-            {summary?.mode !== 'ifc' && storeyQuantities.length > 0 && (
-              <div className="twin-level-pills twin-trade-pills">
-                {TRADE_STAGES.map((stage, index) => (
-                  <button
-                    key={stage.key}
-                    type="button"
-                    className={`twin-level-pill${index === tradeStage ? ' is-current' : ''}`}
-                    onClick={() => setTradeStage(index)}
-                    title={tr('Show the trades up to this stage on the level being worked on.')}
-                  >
-                    {tr(stage.name)}
-                  </button>
-                ))}
-              </div>
-            )}
-            </div>
-          </div>
+        </div>
         </div>
 
         <aside className="twin-progress-inspector" style={inspectorStyle}>
@@ -1835,6 +1764,72 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
             </>
           )}
         </aside>
+      </div>
+
+      <div className="twin-timeline-dock" role="group" aria-label={tr('4D timeline scrubber')}>
+        <div className="twin-timeline-head">
+          <span className="twin-timeline-title">{tr('4D Timeline')}</span>
+          <button
+            type="button"
+            className="twin-play-btn"
+            onClick={togglePlay}
+            disabled={levels.length <= 1}
+            aria-label={tr(playing ? 'Pause 4D timeline' : 'Play 4D timeline')}
+          >
+            {playing ? tr('Pause') : tr('Play')}
+          </button>
+          <span className="twin-timeline-pct">{progressPercent}%</span>
+          <span className="twin-timeline-current">{scrubLabel(levels, scrubIndex)}</span>
+          <span className="twin-timeline-etb">
+            {formatEtb(cumulativeEtb(summary?.timeline || [], scrubIndex))} {tr('cumulative')}
+          </span>
+        </div>
+        <div className="twin-timeline-slider">
+          <span className="twin-timeline-end">0% · {tr('Foundation / ground')}</span>
+          <input
+            type="range"
+            className="twin-scrubber"
+            min={0}
+            max={100}
+            step={1}
+            value={progressPercent}
+            disabled={levels.length <= 1}
+            onChange={(event) => setProgressPercent(event.target.value)}
+            aria-label={tr('Scrub construction progress from 0 to 100 percent')}
+          />
+          <span className="twin-timeline-end">100% · {topLevelName} {tr('Roof')}</span>
+        </div>
+        <div className="twin-pills-row">
+          <div className="twin-level-pills">
+            {levels.map((level, index) => (
+              <button
+                key={level.index}
+                type="button"
+                className={`twin-level-pill${index === scrubIndex ? ' is-current' : ''}${level.index === selectedIndex ? ' is-selected' : ''}`}
+                data-state={sampleStoreys != null ? (index <= scrubIndex ? 'complete' : 'future') : storeyVisualState(level, scrubIndex)}
+                onClick={() => { setPlaying(false); setSelectedIndex(level.index); setScrubIndex(index); }}
+                title={tr('Show this level')}
+              >
+                {level.name}
+              </button>
+            ))}
+          </div>
+          {summary?.mode !== 'ifc' && storeyQuantities.length > 0 && (
+            <div className="twin-level-pills twin-trade-pills">
+              {TRADE_STAGES.map((stage, index) => (
+                <button
+                  key={stage.key}
+                  type="button"
+                  className={`twin-level-pill${index === tradeStage ? ' is-current' : ''}`}
+                  onClick={() => setTradeStage(index)}
+                  title={tr('Show the trades up to this stage on the level being worked on.')}
+                >
+                  {tr(stage.name)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
     </div>

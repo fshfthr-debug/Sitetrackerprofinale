@@ -66,13 +66,13 @@ const styles = {
   tabOn: { padding: '7px 12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--copper)', background: 'var(--copper)', color: '#ffffff', fontWeight: 600, fontSize: '11px', cursor: 'pointer' },
   // The model is the work, so it owns the frame: the level and model panels are drawers
   // that slide over the canvas instead of taking two permanent columns beside it.
-  body: { position: 'relative', minHeight: '560px' },
+  body: { position: 'relative', minHeight: '600px' },
   // Both panels follow the active theme tokens, so they stay readable in Dark and Light.
   drawer: { position: 'absolute', top: '58px', bottom: '10px', width: '278px', zIndex: 6, padding: '14px', overflow: 'auto', minWidth: 0, borderRadius: '12px', border: '1px solid var(--border-subtle)', background: 'var(--surface-raised)', color: 'var(--text-primary)', boxShadow: '0 20px 44px rgba(0,0,0,0.35), 0 1px 0 var(--border-subtle) inset', transition: 'transform 220ms cubic-bezier(.2,.7,.3,1), opacity 160ms linear' },
   side: { left: '10px', transform: 'translateX(calc(-100% - 18px))', opacity: 0, pointerEvents: 'none' },
   sideRight: { right: '10px', transform: 'translateX(calc(100% + 18px))', opacity: 0, pointerEvents: 'none' },
   drawerOpen: { transform: 'none', opacity: 1, pointerEvents: 'auto' },
-  stage: { position: 'relative', minWidth: 0, height: 'clamp(560px, calc(100vh - 330px), 1200px)', minHeight: '560px', background: 'var(--surface-card)', borderRadius: 'var(--radius-md)', overflow: 'hidden' },
+  stage: { position: 'relative', minWidth: 0, height: 'clamp(600px, calc(100vh - 230px), 1400px)', minHeight: '600px', background: 'var(--surface-card)', borderRadius: 'var(--radius-md)', overflow: 'hidden' },
   canvasHost: { position: 'absolute', inset: 0 },
   toolbar: { position: 'absolute', top: '8px', left: '8px', right: '8px', display: 'flex', gap: '5px', flexWrap: 'wrap' },
   tool: { padding: '6px 9px', fontSize: '10px', fontWeight: 600, border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', background: 'var(--surface-raised)', color: 'var(--text-primary)', cursor: 'pointer' },
@@ -230,6 +230,8 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
   const [edges, setEdges] = useState(false);
   const [leftOpen, setLeftOpen] = useState(false);
   const [rightOpen, setRightOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [maximized, setMaximized] = useState(false);
   // One project for the whole app: the one selected in the command bar. The take-off follows it
   // instead of asking again here.
   const activeId = activeProject?.id ?? projectId;
@@ -293,6 +295,26 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
   }, []);
 
   useEffect(() => { sitePointRef.current = sitePoint; }, [sitePoint]);
+
+  // Leave viewer full screen with Esc, the same way the workspace full screen works.
+  useEffect(() => {
+    if (!maximized) return undefined;
+    const onKey = (event) => { if (event.key === 'Escape') setMaximized(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [maximized]);
+
+  // Lay real satellite tiles under the model whenever the project's site is known.
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine || !sitePoint) return;
+    const span = engine.lastBox ? engine.lastBox.getSize(new THREE.Vector3()).length() : 20;
+    engine.stage.showSiteImagery({
+      lat: sitePoint.lat,
+      lng: sitePoint.lon,
+      spanM: Math.max(span * 2.4, 140)
+    });
+  }, [sitePoint]);
 
   const copyGroundPick = () => {
     const text = formatLatLng(groundPick);
@@ -403,7 +425,8 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
     resize();
 
     const viewDirections = {
-      iso: new THREE.Vector3(1, 0.8, 1),
+      // Low enough that the horizon and sky show above the model on load.
+      iso: new THREE.Vector3(1, 0.45, 1),
       front: new THREE.Vector3(0, 0.18, 1),
       side: new THREE.Vector3(1, 0.18, 0),
       top: new THREE.Vector3(0, 1, 0.001)
@@ -435,12 +458,23 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
         depth = Math.max(depth, along + across / tanH, along + vertical / tanV);
       })));
       const distance = Math.max(depth * 1.08, 0.5);
-      stage.setTileSize(Math.max(0.25, box.getSize(new THREE.Vector3()).length() / 3));
+      const modelSpan = box.getSize(new THREE.Vector3()).length();
+      stage.setTileSize(Math.max(0.25, modelSpan / 3));
+      // Real satellite ground under the model, sized past its corners and fading into the
+      // generated land that carries the horizon.
+      const origin = sitePointRef.current;
+      if (origin) {
+        stage.showSiteImagery({
+          lat: origin.lat,
+          lng: origin.lon,
+          spanM: Math.max(modelSpan * 2.4, 140)
+        });
+      }
       camera.aspect = aspect;
       camera.near = Math.max(distance / 500, 0.01);
       // Keep the sky dome and the ground in view: framing a small fixture must not
       // clip the horizon away and leave the model floating in flat green.
-      camera.far = Math.max(distance + box.getSize(new THREE.Vector3()).length() * 6, 5200);
+      camera.far = Math.max(distance + modelSpan * 6, 5200);
       camera.position.copy(centre).add(dir.multiplyScalar(distance));
       camera.updateProjectionMatrix();
       controls.target.copy(centre);
@@ -1484,7 +1518,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
 
   // ------------------------------------------------------------------ UI -----
   return (
-    <div className="bim-viewer" style={styles.shell}>
+    <div className={`bim-viewer${maximized ? ' is-maximized' : ''}`} style={styles.shell}>
       <div className="bim-topbar" style={styles.topBar}>
         <label className="bim-open" style={{ ...styles.tab, display: 'inline-block' }}>
           Open IFC / GLB / glTF
@@ -1541,12 +1575,32 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
             ? (summary.source === 'ifc' ? 'imported from IFC' : summary.source === 'cad' ? 'built from the CAD layers' : 'imported from glTF')
             : 'nothing loaded'}
         </span>
+        <div style={{ display: 'flex', gap: '6px', marginLeft: 'auto', alignItems: 'center', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="bim-tool"
+            onClick={() => setCollapsed(open => !open)}
+            title={tr(collapsed ? 'Expand the model view' : 'Minimize the model view')}
+            aria-expanded={!collapsed}
+          >
+            {collapsed ? tr('Expand') : tr('Minimize')}
+          </button>
+          <button
+            type="button"
+            className={maximized ? 'bim-tool is-on' : 'bim-tool'}
+            onClick={() => { setCollapsed(false); setMaximized(open => !open); }}
+            title={tr(maximized ? 'Exit Full Screen' : 'Full Screen')}
+            aria-pressed={maximized}
+          >
+            {maximized ? tr('Exit Full Screen') : tr('Full Screen')}
+          </button>
+        </div>
       </div>
 
       {error && <div style={styles.error}>{error}</div>}
       {warning && <div style={styles.warning}>{warning}</div>}
 
-      <div className="bim-body" style={styles.body}>
+      <div className="bim-body" style={{ ...styles.body, ...(collapsed ? { display: 'none' } : {}) }}>
         <div className="bim-side" style={{ ...styles.drawer, ...styles.side, ...(leftOpen ? styles.drawerOpen : {}) }} aria-hidden={!leftOpen}>
           <button type="button" className="bim-sheet-close" onClick={() => setLeftOpen(false)} aria-label={tr('Close the levels and element filters')}>{tr('Close')}</button>
           <h4 style={styles.h4}>{tr("Levels")}</h4>
