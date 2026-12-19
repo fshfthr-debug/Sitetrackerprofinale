@@ -2204,10 +2204,18 @@ html.workspace-fullscreen .app-shell--command .app-main > .page {
 }
 
 /* 3D BIM / IFC fills the viewport instead of stopping at a fixed stage height. */
-html.workspace-fullscreen .page:has(.twin-progress-panel) { padding: 8px 12px 12px !important; }
+html.workspace-fullscreen .page:has(.twin-progress-panel) { padding: 56px 12px 12px !important; }
+html.workspace-fullscreen .page:has(.twin-progress-panel) .page-head { display: none !important; }
 html.workspace-fullscreen .twin-progress-panel {
-  display: flex; flex-direction: column; margin-top: 0; height: calc(100vh - 20px);
+  display: flex; flex-direction: column; margin-top: 0; height: calc(100vh - 68px);
 }
+html.workspace-fullscreen .twin-progress-panel.is-collapsed { height: auto; }
+html.workspace-fullscreen .twin-progress-panel > .twin-progress-body > .twin-stage-column > .twin-progress-stage {
+  height: auto !important;
+  min-height: 0 !important;
+}
+html.workspace-fullscreen .twin-progress-panel > div:first-child { padding-right: 170px !important; }
+html.workspace-fullscreen .twin-progress-panel .twin-head-action--fullscreen { display: none !important; }
 html.workspace-fullscreen .twin-progress-panel > .twin-progress-body {
   flex: 1 1 auto; min-height: 0 !important;
   grid-template-columns: minmax(0, 1fr) 320px !important;
@@ -2394,6 +2402,12 @@ html.workspace-fullscreen .bim-viewer .bim-stage {
   height: auto !important;
   flex: 1 1 auto;
   min-height: 0 !important;
+}
+/* The page entrance animation leaves a transform on .page, which would make a fixed
+   full-screen viewer position against the page instead of the viewport. */
+.page:has(.bim-viewer.is-maximized) {
+  transform: none !important;
+  animation: none !important;
 }
 .bim-viewer.is-maximized {
   position: fixed;

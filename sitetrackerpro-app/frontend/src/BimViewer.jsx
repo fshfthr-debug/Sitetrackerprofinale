@@ -1579,7 +1579,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
           <button
             type="button"
             className="bim-tool"
-            onClick={() => setCollapsed(open => !open)}
+            onClick={() => { if (!collapsed) setMaximized(false); setCollapsed(open => !open); }}
             title={tr(collapsed ? 'Expand the model view' : 'Minimize the model view')}
             aria-expanded={!collapsed}
           >
