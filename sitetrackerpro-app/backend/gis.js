@@ -42,14 +42,16 @@ const OSM_LICENCE = 'ODbL 1.0 (OpenStreetMap)';
 const OSM_SOURCE = 'OpenStreetMap (via Overpass API)';
 
 const DEFAULTS = {
-  overpassUrl: process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter',
-  // Public Overpass instances are individually overloaded at times; a query falls through
-  // this list rather than failing the user's import.
+  overpassUrl: process.env.OVERPASS_URL || 'https://overpass.openstreetmap.fr/api/interpreter',
+  // Public Overpass instances are individually overloaded or broken at times; a query
+  // falls through this list rather than failing the user's import. The French instance is
+  // the primary because the official German one frequently queues or refuses requests,
+  // and the kumi/private.coffee mirrors currently answer with a database error page.
   // An explicitly empty OVERPASS_FALLBACKS disables the public mirrors (useful when the
   // installation runs its own Overpass and must not call anyone else's).
   overpassFallbacks: (process.env.OVERPASS_FALLBACKS !== undefined
     ? process.env.OVERPASS_FALLBACKS
-    : 'https://overpass.kumi.systems/api/interpreter,https://overpass.private.coffee/api/interpreter')
+    : 'https://maps.mail.ru/osm/tools/overpass/api/interpreter,https://overpass-api.de/api/interpreter')
     .split(',').map(value => value.trim()).filter(Boolean),
   nominatimUrl: process.env.NOMINATIM_URL || 'https://nominatim.openstreetmap.org',
   userAgent: process.env.OSM_USER_AGENT || 'SiteTrackerPro/3.0 GIS (+https://sitetrackerpro.app)',
@@ -323,6 +325,27 @@ function scheduleOverpass(task) {
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+function overpassResponseSnippet(text) {
+  const plain = String(text || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const errorAt = plain.search(/Error\s*:/i);
+  return (errorAt >= 0 ? plain.slice(errorAt) : plain).slice(0, 160);
+}
+
+function fetchFailureDetail(err) {
+  const cause = err && err.cause;
+  const causeText = cause ? (cause.code || cause.message || '') : '';
+  return causeText ? `${err.message} (${causeText})` : String(err && err.message ? err.message : err);
+}
+
 async function fetchOverpassOnce(endpoint, query) {
   const response = await fetch(endpoint, {
     method: 'POST',
@@ -335,18 +358,35 @@ async function fetchOverpassOnce(endpoint, query) {
     signal: AbortSignal.timeout(DEFAULTS.requestTimeoutMs)
   });
 
+  const text = await response.text();
   if (!response.ok) {
-    const text = (await response.text()).replace(/\s+/g, ' ').slice(0, 200);
-    throw new Error(`Overpass answered ${response.status}. ${text}`);
+    throw new Error(`Overpass answered ${response.status}. ${overpassResponseSnippet(text)}`);
   }
 
-  return response.json();
+  // Some public mirrors return an XHTML error page with HTTP 200 when their database
+  // is down. Parse the text so the caller gets the real reason and moves to the next mirror.
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (err) {
+    const type = response.headers.get('content-type') || 'unknown content type';
+    throw new Error(`Overpass returned ${type} instead of JSON. ${overpassResponseSnippet(text)}`);
+  }
+
+  if (!data || !Array.isArray(data.elements)) {
+    throw new Error(`Overpass returned no element list. ${overpassResponseSnippet(text)}`);
+  }
+  if (data.remark && /error|timed out|out of memory/i.test(String(data.remark))) {
+    throw new Error(`Overpass reported: ${String(data.remark).slice(0, 160)}`);
+  }
+
+  return data;
 }
 
 // Try the configured endpoint, retry a busy one once, then fall through the mirrors. A 400
 // (bad query) is not retried: it would fail the same way everywhere.
 async function fetchOverpass(query, { attemptsPerEndpoint = 2 } = {}) {
-  const endpoints = [DEFAULTS.overpassUrl, ...DEFAULTS.overpassFallbacks];
+  const endpoints = [...new Set([DEFAULTS.overpassUrl, ...DEFAULTS.overpassFallbacks])];
   const failures = [];
 
   for (const endpoint of endpoints) {
@@ -354,10 +394,13 @@ async function fetchOverpass(query, { attemptsPerEndpoint = 2 } = {}) {
       try {
         return await fetchOverpassOnce(endpoint, query);
       } catch (err) {
-        failures.push(`${endpoint} (attempt ${attempt}): ${String(err.message).slice(0, 160)}`);
-        const retryable = err.name === 'TimeoutError'
-          || /fetch failed|ECONNRESET|ENOTFOUND|socket hang up/i.test(err.message)
-          || /Overpass answered (429|502|503|504)/.test(err.message);
+        const detail = fetchFailureDetail(err);
+        failures.push(`${endpoint} (attempt ${attempt}): ${detail.slice(0, 180)}`);
+        // Do not retry a timeout: move to the next mirror while the user is still waiting.
+        const retryable = err.name !== 'TimeoutError' && (
+          /fetch failed|ECONNRESET|ENOTFOUND|socket hang up/i.test(detail)
+          || /Overpass answered (429|502|503|504)/.test(detail)
+        );
         if (!retryable) break;
         await sleep(1000 * attempt);
       }
