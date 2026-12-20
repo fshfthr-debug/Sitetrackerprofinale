@@ -188,6 +188,7 @@ export default function IpcPrintView({ open, onClose, project, terms, certificat
 
   return (
     <div className="ipcp-overlay" role="dialog" aria-modal="true" aria-label={tr('Official IPC Certificate')}>
+      <style>{'@page { size: A4 landscape; margin: 9mm; }'}</style>
       <div className="ipcp-toolbar">
         <div className="ipcp-toolbar-copy">
           <strong>{tr('Official IPC Certificate Packet')}</strong>

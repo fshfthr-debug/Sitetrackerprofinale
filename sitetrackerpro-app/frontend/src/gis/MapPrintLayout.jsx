@@ -69,16 +69,19 @@ export default function MapPrintLayout({ snapshot, settings, setSettings, onClos
   const legend = snapshot.legend || [];
   const subtitle = settings.subtitle || `${project ? `${project.name} · ` : ''}${snapshot.workspaceName} · ${snapshot.crs}`;
 
+  // The shared print.css lays out the map sheet on paper. This rule sets the paper size
+  // chosen here while the layout dialog is open and sizes the sheet just under the page
+  // height, so rounding never pushes an empty second page after the map.
   const printCss = `
     @page { size: ${settings.paper} ${settings.orientation}; margin: 0; }
     @media print {
-      body * { visibility: hidden !important; }
-      #gis-print-sheet, #gis-print-sheet * { visibility: visible !important; }
       #gis-print-sheet {
-        position: fixed !important; inset: 0 !important; width: 100vw !important;
-        height: 100vh !important; aspect-ratio: auto !important; border-radius: 0 !important;
+        width: calc(99.5vh * ${sheetAspect}) !important;
+        max-width: 100% !important;
+        height: auto !important;
+        aspect-ratio: ${sheetAspect} !important;
+        margin: 0 auto !important;
       }
-      .gis-print-controls { display: none !important; }
     }
   `;
 

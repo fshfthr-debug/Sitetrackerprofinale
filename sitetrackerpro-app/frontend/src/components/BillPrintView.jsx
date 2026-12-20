@@ -75,6 +75,7 @@ export default function BillPrintView({ open, onClose, project, boq, items }) {
 
   return (
     <div className="billp-overlay" role="dialog" aria-modal="true" aria-label={tr('Bill of Quantities')}>
+      <style>{'@page { size: A4 landscape; margin: 10mm; }'}</style>
       <div className="billp-toolbar">
         <div className="billp-toolbar-copy">
           <strong>{tr('Bill of Quantities')}</strong>

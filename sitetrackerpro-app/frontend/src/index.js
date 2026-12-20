@@ -11,6 +11,8 @@ import './i18n/i18n.css';
 import './design.css';
 // Loaded last: the connected-construction theme that re-points the tokens.
 import './trimble.css';
+// Print rules for every screen and the paper-sheet views; loaded last so they win in print.
+import './print.css';
 
 // Name the device the app is on (phone, tablet or computer) before the first paint, and keep
 // the name current when the window is resized or the phone is turned.

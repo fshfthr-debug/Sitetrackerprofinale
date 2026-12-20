@@ -1,0 +1,285 @@
+/* Print styles for every screen and for the paper-sheet views.
+   Screen colours use the dark workspace theme; print always uses dark ink on white paper.
+   Only the print overlay that is open is laid out, so no hidden app content can add blank
+   pages or cut the sheet. */
+
+@media print {
+  @page {
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #0f172a !important;
+    color-scheme: light !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html.workspace-fullscreen,
+  html.workspace-fullscreen body {
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  /* Light tokens so ordinary screens stay readable without printing a dark background. */
+  html,
+  html[data-theme],
+  html[data-gis-theme] {
+    --bg-canvas: #fff !important;
+    --surface-card: #fff !important;
+    --surface-raised: #f1f5f9 !important;
+    --border-subtle: #cbd5e1 !important;
+    --text-primary: #0f172a !important;
+    --text-secondary: #475569 !important;
+    --canvas: #fff !important;
+    --canvas-deep: #fff !important;
+    --surface: #fff !important;
+    --surface-2: #f8fafc !important;
+    --surface-3: #f1f5f9 !important;
+    --surface-elevated: #fff !important;
+    --ink: #0f172a !important;
+    --ink-2: #334155 !important;
+    --ink-3: #475569 !important;
+    --muted: #475569 !important;
+    --line: #cbd5e1 !important;
+    --line-strong: #94a3b8 !important;
+    --chrome: #fff !important;
+    --chrome-2: #fff !important;
+    --chrome-3: #f1f5f9 !important;
+    --chrome-deep: #fff !important;
+    --chrome-ink: #0f172a !important;
+    --chrome-ink-2: #334155 !important;
+    --chrome-ink-3: #475569 !important;
+    --chrome-line: #cbd5e1 !important;
+    --copper: #c2410c !important;
+    --copper-strong: #9a3412 !important;
+    --copper-bright: #ea580c !important;
+    --copper-soft: #fff7ed !important;
+    --orange: #c2410c !important;
+    --orange-bright: #ea580c !important;
+    --orange-soft: #fff7ed !important;
+    --signal: #047857 !important;
+  }
+
+  /* App chrome and transient UI never print. */
+  .app-shell > *:not(.app-main),
+  .page-actions,
+  .no-print,
+  .drawer,
+  .overlay,
+  .coord-toast,
+  .workspace-fullscreen-exit {
+    display: none !important;
+  }
+
+  /* Collapse the shell and remove the entrance transform that clips fixed children. */
+  .app-shell,
+  .app-main,
+  .app-shell--command .app-main,
+  .app-shell--command .app-main.app-main--gis,
+  html.workspace-fullscreen .app-shell--command .app-main,
+  html.workspace-fullscreen .app-shell--command .app-main.app-main--gis {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    z-index: auto !important;
+  }
+
+  .app-main > *,
+  .page {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .page {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 14px !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .bg-contour-pattern,
+  .app-main,
+  .app-shell {
+    background-image: none !important;
+  }
+
+  .panel,
+  .card,
+  .kpi,
+  .table-wrap,
+  .empty,
+  .section-note,
+  .disclosure {
+    background: #fff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: none !important;
+  }
+
+  .table-wrap {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  table { width: 100% !important; }
+  thead { display: table-header-group !important; }
+
+  tr,
+  .panel,
+  .card,
+  .kpi,
+  .page-head {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  h1, h2, h3, h4, h5 { color: #0f172a !important; }
+
+  /* Paper-sheet views: hide everything except the active sheet. */
+  body:has(.billp-overlay) .page > *:not(.billp-overlay),
+  body:has(.ipcp-overlay) .page > *:not(.ipcp-overlay),
+  body:has(.prp-overlay) .page > *:not(.prp-overlay),
+  body:has(.gis-print-overlay) .app-main > *:not(.gis-studio),
+  body:has(.gis-print-overlay) .gis-studio > *:not(.gis-print-overlay) {
+    display: none !important;
+  }
+
+  body:has(.gis-print-overlay) .gis-studio {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .billp-overlay,
+  .ipcp-overlay,
+  .prp-overlay,
+  .gis-print-overlay {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #111 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    transform: none !important;
+    z-index: auto !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .billp-toolbar,
+  .ipcp-toolbar,
+  .prp-toolbar,
+  .gis-print-controls {
+    display: none !important;
+  }
+
+  .billp-scroll,
+  .ipcp-scroll,
+  .prp-scroll {
+    display: block !important;
+    flex: none !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .billp-sheet,
+  .ipcp-sheet,
+  .prp-sheet {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #111 !important;
+    box-shadow: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    font-size: 8pt;
+  }
+
+  .billp-table thead,
+  .ipcp-table thead,
+  .prp-table thead {
+    display: table-header-group !important;
+  }
+
+  .billp-table tr,
+  .ipcp-table tr,
+  .ipcp-summary tr,
+  .ipcp-meta tr,
+  .prp-table tr,
+  .prp-summary tr,
+  .prp-meta tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  #gis-print-sheet {
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    box-shadow: none !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  #gis-print-sheet img {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+}

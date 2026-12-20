@@ -72,6 +72,7 @@ export default function ProgressReportPrintView({ open, onClose, report }) {
 
   return (
     <div className="prp-overlay" role="dialog" aria-modal="true" aria-label={tr('Project Progress Report')}>
+      <style>{'@page { size: A4 portrait; margin: 10mm; }'}</style>
       <div className="prp-toolbar">
         <div className="prp-toolbar-copy">
           <strong>{tr('Project Progress Report Submittal')}</strong>

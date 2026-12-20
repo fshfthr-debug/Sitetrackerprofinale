@@ -426,81 +426,85 @@
   color: #6b7280;
 }
 
+/* Keep the paper sheet exact even when the global .app-main table rules apply. */
+.ipcp-overlay .ipcp-sheet table {
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.ipcp-overlay .ipcp-sheet th {
+  color: #111 !important;
+  background: #ececec !important;
+  border: 1px solid #808080 !important;
+  padding: 1.1mm 1.4mm !important;
+  font-size: 7.6pt !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.2px !important;
+  text-transform: uppercase !important;
+}
+.ipcp-overlay .ipcp-sheet td {
+  color: inherit !important;
+  padding: 1.1mm 1.4mm !important;
+  border: 0 !important;
+  border-bottom: 1px solid #d1d5db !important;
+  border-left: 1px solid #e5e7eb !important;
+  border-right: 1px solid #e5e7eb !important;
+  vertical-align: top !important;
+}
+.ipcp-overlay .ipcp-sheet .ipcp-meta th {
+  width: 24mm !important;
+  padding: 1.1mm 1.6mm !important;
+  font-size: 7.6pt !important;
+  white-space: nowrap !important;
+}
+.ipcp-overlay .ipcp-sheet .ipcp-meta td {
+  padding: 1.1mm 1.6mm !important;
+  border: 1px solid #808080 !important;
+}
+.ipcp-overlay .ipcp-sheet .ipcp-meta-compact th {
+  width: auto !important;
+  background: #f3f3f3 !important;
+}
+.ipcp-overlay .ipcp-sheet .ipcp-meta-strong th,
+.ipcp-overlay .ipcp-sheet .ipcp-meta-strong td {
+  background: #e5e5e5 !important;
+  font-weight: 700 !important;
+}
+.ipcp-overlay .ipcp-sheet .ipcp-table tfoot td {
+  background: #fff !important;
+  border: 1px solid #808080 !important;
+  font-weight: 700 !important;
+}
+.ipcp-overlay .ipcp-sheet .ipcp-table .ipcp-total td { background: #e5e5e5 !important; }
+.ipcp-overlay .ipcp-sheet .ipcp-table .ipcp-subtotal td {
+  background: #f3f3f3 !important;
+  font-weight: 600 !important;
+}
+.ipcp-overlay .ipcp-sheet .ipcp-summary td {
+  padding: 1.2mm 1.6mm !important;
+  border: 0 !important;
+  border-bottom: 1px solid #d1d5db !important;
+  vertical-align: top !important;
+}
+.ipcp-overlay .ipcp-sheet .ipcp-summary .ipcp-total td {
+  border-top: 1px solid #808080 !important;
+  border-bottom: 1px solid #808080 !important;
+  background: #f3f3f3 !important;
+  font-weight: 700 !important;
+}
+.ipcp-overlay .ipcp-sheet .ipcp-summary .ipcp-grand td {
+  border: 1px solid #808080 !important;
+  background: #d9d9d9 !important;
+  font-size: 9.6pt !important;
+  font-weight: 700 !important;
+}
+.ipcp-overlay .ipcp-sheet .ipcp-col-num { text-align: right !important; }
+.ipcp-overlay .ipcp-sheet .ipcp-col-unit { text-align: center !important; }
+
 /* ---- paper ---- */
 
 @media print {
-  @page {
-    size: A4 landscape;
-    margin: 9mm;
-  }
-
-  html,
-  body {
-    background: #fff !important;
-  }
-
-  body * {
-    visibility: hidden !important;
-  }
-
-  .ipcp-overlay,
-  .ipcp-overlay * {
-    visibility: visible !important;
-  }
-
-  /* Collapse the app layout behind the packet, so hidden page content cannot add blank
-     pages after the certificate. */
-  .app-shell > *:not(.app-main),
-  .page > *:not(.ipcp-overlay) {
-    display: none !important;
-  }
-
-  .app-shell,
-  .app-main,
-  .page {
-    display: block !important;
-    min-height: 0 !important;
-    height: auto !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-
-  .ipcp-overlay {
-    position: absolute !important;
-    inset: 0 !important;
-    display: block !important;
-    background: #fff !important;
-    backdrop-filter: none !important;
-  }
-
-  .ipcp-toolbar {
-    display: none !important;
-  }
-
-  .ipcp-scroll {
-    overflow: visible !important;
-    padding: 0 !important;
-    height: auto !important;
-  }
-
-  .ipcp-sheet {
-    width: 100% !important;
-    max-width: none !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    box-shadow: none !important;
-    font-size: 8pt;
-  }
-
-  .ipcp-table thead {
-    display: table-header-group;
-  }
-
+  .ipcp-table thead { display: table-header-group !important; }
   .ipcp-table tr,
   .ipcp-summary tr,
-  .ipcp-meta tr {
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
+  .ipcp-meta tr { page-break-inside: avoid; break-inside: avoid; }
 }

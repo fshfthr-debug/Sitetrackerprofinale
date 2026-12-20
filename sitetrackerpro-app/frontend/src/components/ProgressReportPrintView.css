@@ -662,79 +662,8 @@
 /* ---- paper ---- */
 
 @media print {
-  @page {
-    size: A4 portrait;
-    margin: 10mm;
-  }
-
-  html,
-  body {
-    background: #fff !important;
-  }
-
-  body * {
-    visibility: hidden !important;
-  }
-
-  .prp-overlay,
-  .prp-overlay * {
-    visibility: visible !important;
-  }
-
-  /* Collapse the app layout behind the report, so hidden content cannot add blank pages.
-     Scope the page rule to .prp-screen so the IPC packet print view is left untouched, and
-     give the overlay enough specificity to beat the IPC print rule that hides non-IPC overlays. */
-  .app-shell > *:not(.app-main),
-  .page.prp-screen > *:not(.prp-overlay) {
-    display: none !important;
-  }
-
-  .app-shell,
-  .app-main,
-  .page {
-    display: block !important;
-    min-height: 0 !important;
-    height: auto !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-
-  .app-shell .page.prp-screen > .prp-overlay {
-    position: absolute !important;
-    inset: 0 !important;
-    display: block !important;
-    background: #fff !important;
-    backdrop-filter: none !important;
-  }
-
-  .prp-toolbar {
-    display: none !important;
-  }
-
-  .prp-scroll {
-    overflow: visible !important;
-    padding: 0 !important;
-    height: auto !important;
-  }
-
-  .prp-sheet {
-    width: 100% !important;
-    max-width: none !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    box-shadow: none !important;
-    font-size: 8pt;
-  }
-
-  .prp-table thead {
-    display: table-header-group;
-  }
-
+  .prp-table thead { display: table-header-group !important; }
   .prp-table tr,
   .prp-summary tr,
-  .prp-meta tr {
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
+  .prp-meta tr { page-break-inside: avoid; break-inside: avoid; }
 }

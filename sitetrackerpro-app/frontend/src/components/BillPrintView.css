@@ -221,62 +221,71 @@
   color: #6b7280;
 }
 
+/* Keep the paper sheet exact even when the global .app-main table rules apply. */
+.billp-overlay .billp-sheet table {
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.billp-overlay .billp-sheet th {
+  color: #111 !important;
+  background: #d9d9d9 !important;
+  border: 1px solid #808080 !important;
+  padding: 1.1mm 1.4mm !important;
+  font-size: 8.2pt !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.3px !important;
+  text-transform: uppercase !important;
+}
+.billp-overlay .billp-sheet td {
+  color: inherit !important;
+  padding: 1.1mm 1.4mm !important;
+  border: 0 !important;
+  border-bottom: 1px solid #d1d5db !important;
+  vertical-align: top !important;
+}
+.billp-overlay .billp-sheet .billp-banner td {
+  background: #bfbfbf !important;
+  border: 1px solid #808080 !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.4px !important;
+}
+.billp-overlay .billp-sheet .billp-subtotal td {
+  border-top: 1px solid #808080 !important;
+  border-bottom: none !important;
+  font-weight: 700 !important;
+  padding-top: 1.4mm !important;
+}
+.billp-overlay .billp-sheet .billp-summary {
+  width: 100% !important;
+  margin-top: 6mm !important;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.billp-overlay .billp-sheet .billp-summary td {
+  border: 0 !important;
+  padding: 1.1mm 1.4mm !important;
+  vertical-align: top !important;
+}
+.billp-overlay .billp-sheet .billp-summary .billp-banner td {
+  background: #bfbfbf !important;
+  border: 1px solid #808080 !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.4px !important;
+}
+.billp-overlay .billp-sheet .billp-summary .billp-total td {
+  border-top: 1px solid #9ca3af !important;
+  font-weight: 700 !important;
+}
+.billp-overlay .billp-sheet .billp-summary .billp-grand td {
+  background: #d9d9d9 !important;
+  border: 1px solid #808080 !important;
+  font-size: 10pt !important;
+  font-weight: 700 !important;
+}
+
 /* ---- paper ---- */
 
 @media print {
-  @page {
-    size: A4 landscape;
-    margin: 10mm;
-  }
-
-  html,
-  body {
-    background: #fff !important;
-  }
-
-  body * {
-    visibility: hidden !important;
-  }
-
-  .billp-overlay,
-  .billp-overlay * {
-    visibility: visible !important;
-  }
-
-  .billp-overlay {
-    position: absolute !important;
-    inset: 0 !important;
-    display: block !important;
-    background: #fff !important;
-    backdrop-filter: none !important;
-  }
-
-  .billp-toolbar {
-    display: none !important;
-  }
-
-  .billp-scroll {
-    overflow: visible !important;
-    padding: 0 !important;
-    height: auto !important;
-  }
-
-  .billp-sheet {
-    width: 100% !important;
-    max-width: none !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    box-shadow: none !important;
-    font-size: 8.2pt;
-  }
-
-  .billp-table thead {
-    display: table-header-group;
-  }
-
-  .billp-table tr {
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
+  .billp-table thead { display: table-header-group !important; }
+  .billp-table tr { page-break-inside: avoid; break-inside: avoid; }
 }
