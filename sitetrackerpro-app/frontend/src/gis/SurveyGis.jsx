@@ -41,6 +41,9 @@ export default function SurveyGis({
   const [terrainId, setTerrainId] = useState('');
   const [review, setReview] = useState(null);
   const [reviewing, setReviewing] = useState(false);
+  const [exportFormat, setExportFormat] = useState('dxf');
+  const [exportCrs, setExportCrs] = useState('EPSG:4326');
+  const [exporting, setExporting] = useState(false);
 
   const features = survey?.features || [];
   const readyTerrains = (terrains || []).filter(terrain => terrain.status === 'ready');
@@ -84,6 +87,44 @@ export default function SurveyGis({
       setReview(null);
     } finally {
       setReviewing(false);
+    }
+  };
+
+  const exportSurvey = async () => {
+    if (features.length === 0) { onError('No survey control points to export.'); return; }
+    setExporting(true);
+    onError('');
+    try {
+      const format = exportFormat;
+      const targetCrs = format === 'kml' ? 'EPSG:4326' : exportCrs;
+      const params = new URLSearchParams({ format });
+      if (format !== 'kml' && targetCrs) params.set('crs', targetCrs);
+      const response = await axios.get(`${API_URL}/api/gis/survey-points/${projectId}/export?${params.toString()}`, {
+        headers: authHeaders,
+        responseType: 'blob'
+      });
+      const objectUrl = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = `control-points-${projectId}.${format}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+      onNotice(`Exported ${features.length} control point(s) as ${format.toUpperCase()} in ${targetCrs}.`);
+    } catch (err) {
+      let message = err.response?.data?.error || err.message;
+      if (err.response?.data instanceof Blob) {
+        try {
+          const parsed = JSON.parse(await err.response.data.text());
+          if (parsed.error) message = parsed.error;
+        } catch {
+          // Keep the request message when the error body is not JSON.
+        }
+      }
+      onError(message);
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -149,6 +190,57 @@ export default function SurveyGis({
             {tr('Add')} <code>{tr('benchmark')}</code> {tr('(yes/no) to mark benchmarks. Rows are converted to EPSG:4326; elevations are never converted.')}
           </p>
         </div>
+      </div>
+
+      <div style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: '8px', padding: '14px', marginTop: '12px' }}>
+        <h3 style={{ marginTop: 0 }}>{tr('Export control points')}</h3>
+        <p style={{ ...styles.helper, marginTop: 0 }}>
+          {tr('Download the stored control points as a CAD or map exchange file. KML is always WGS 84; DXF and CSV use the CRS you choose.')}
+        </p>
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <label style={{ flex: 1, minWidth: '110px' }}>
+            <span style={{ ...styles.helper, display: 'block' }}>{tr('Format')}</span>
+            <select
+              id="survey-export-format"
+              value={exportFormat}
+              onChange={event => setExportFormat(event.target.value)}
+              style={{ ...styles.input, width: '100%' }}
+            >
+              <option value="dxf">DXF (CAD)</option>
+              <option value="kml">KML</option>
+              <option value="csv">CSV</option>
+            </select>
+          </label>
+          <label style={{ flex: 1, minWidth: '150px' }}>
+            <span style={{ ...styles.helper, display: 'block' }}>{tr('CRS')}</span>
+            <select
+              id="survey-export-crs"
+              value={exportFormat === 'kml' ? 'EPSG:4326' : exportCrs}
+              disabled={exportFormat === 'kml'}
+              onChange={event => setExportCrs(event.target.value)}
+              style={{ ...styles.input, width: '100%' }}
+            >
+              {crsList.map(item => (
+                <option key={item.code} value={item.code}>{item.code} — {item.name}</option>
+              ))}
+              {!crsList.some(item => item.code === 'EPSG:4326') && (
+                <option value="EPSG:4326">EPSG:4326 — WGS 84</option>
+              )}
+            </select>
+          </label>
+          <button
+            id="survey-export"
+            type="button"
+            onClick={exportSurvey}
+            disabled={exporting || features.length === 0}
+            style={{ ...styles.button, opacity: features.length === 0 ? 0.5 : 1 }}
+          >
+            {exporting ? tr('Exporting…') : tr('Export')}
+          </button>
+        </div>
+        {features.length === 0 && (
+          <p style={{ ...styles.helper, fontSize: '11px' }}>{tr('Import control points before exporting.')}</p>
+        )}
       </div>
 
       <div style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: '8px', padding: '14px', marginTop: '12px' }}>
