@@ -202,7 +202,7 @@ function formatCursor(lngLat, crs, crsList) {
   }
 }
 
-export default function GisWorkspace({ token, projects, activeProject, onCreateProject }) {
+export default function GisWorkspace({ token, projects, activeProject, onCreateProject, onOpenEvidence }) {
   // The project is chosen once, in the command bar; every panel here follows it.
   const [projectId, setProjectId] = useState(() => (activeProject?.id ? String(activeProject.id) : ''));
   const [layersListRef] = useAutoAnimate({ duration: 200, easing: 'ease-out' });
@@ -3421,18 +3421,6 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               <Icon name="locate" size={16} />
             </button>
 
-            {/* The drawers slide fully off the canvas, so their handles live on the map, not inside them. */}
-            {!leftOpen && (
-              <button type="button" className="drawer-tab left" onClick={openLeftDrawer} aria-label={tr('Open the layer and asset drawer')}>
-                <Icon name="layers" size={13} /><span>{tr("Layers")}</span>
-              </button>
-            )}
-            {!inspectorOpen && (
-              <button type="button" className="drawer-tab right" onClick={openInspectorDrawer} aria-label={tr('Open the inspector drawer')}>
-                <Icon name="panel" size={13} /><span>{tr('Inspector')}</span>
-              </button>
-            )}
-
             <AnimatePresence>
               {cutFillOpen && (
                 <CutFillPanel
@@ -3665,6 +3653,11 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
         theme={theme}
         basemap={mapKey ? tr('MapTiler vector') : tr('Esri raster')}
         basemapNote={basemapNote}
+        leftOpen={leftOpen}
+        onToggleLeftDrawer={toggleLeftDrawer}
+        inspectorOpen={inspectorOpen}
+        onToggleInspectorDrawer={toggleInspectorDrawer}
+        onOpenEvidence={onOpenEvidence}
       />
 
 
