@@ -2970,7 +2970,11 @@ input[type="file"].input::file-selector-button {
 /* -------------------------------------------------- Step-by-step project guide */
 
 .drawer--tour {
+  top: var(--header-height, 88px);
+  bottom: auto;
   width: min(420px, calc(100vw - 24px));
+  height: calc(100vh - var(--header-height, 88px));
+  max-height: calc(100vh - var(--header-height, 88px));
   z-index: 460;
 }
 
@@ -3189,7 +3193,11 @@ input[type="file"].input::file-selector-button {
 .tour-empty p { margin: 0; color: var(--ink-3); font-size: var(--text-micro); line-height: 1.5; }
 
 @media (max-width: 720px) {
-  .drawer--tour { top: 8px; right: 8px; bottom: 8px; width: calc(100vw - 16px); border-radius: 16px; }
+  .drawer--tour {
+    top: var(--header-height, 88px); right: 8px; bottom: auto;
+    width: calc(100vw - 16px); height: calc(100vh - var(--header-height, 88px));
+    border-radius: 16px;
+  }
 }
 
 /* Completion badge on the header's Project guide button */
