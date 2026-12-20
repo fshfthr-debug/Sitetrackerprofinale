@@ -1263,6 +1263,14 @@ module.exports = function createTerrainModule({
       return res.status(400).json({ error: 'The polygon is outside this survey, so there is no elevation to measure.' });
     }
 
+    const nativeCell = surveyCrs.epsg === 4326
+      ? pixelSizesMetres(bounds, surveyCrs, survey.width, survey.height, pixelX, pixelY)
+      : { dx: pixelX, dy: pixelY };
+    const nativeCellAreaM2 = Math.abs(nativeCell.dx * nativeCell.dy);
+    if (inPolygonAreaM2 < nativeCellAreaM2) {
+      return res.status(400).json({ error: 'The polygon covers less than one DEM cell; it is too small to measure.' });
+    }
+
     const col0 = clampIndex(Math.floor((Math.max(minX, bounds[0]) - bounds[0]) / pixelX), survey.width);
     const col1 = clampIndex(Math.ceil((Math.min(maxX, bounds[2]) - bounds[0]) / pixelX), survey.width);
     const row0 = clampIndex(Math.floor((bounds[3] - Math.min(maxY, bounds[3])) / pixelY), survey.height);
@@ -1276,8 +1284,8 @@ module.exports = function createTerrainModule({
     const readBounds = [bounds[0] + col0 * pixelX, bounds[3] - row1 * pixelY, bounds[0] + col1 * pixelX, bounds[3] - row0 * pixelY];
     const totalCells = cols * rows;
     const factor = Math.min(1, Math.sqrt(MAX_CUTFILL_CELLS / Math.max(1, totalCells)));
-    const readWidth = Math.max(2, Math.round(cols * factor));
-    const readHeight = Math.max(2, Math.round(rows * factor));
+    const readWidth = Math.max(1, Math.round(cols * factor));
+    const readHeight = Math.max(1, Math.round(rows * factor));
     const sampled = readWidth !== cols || readHeight !== rows;
 
     let band;

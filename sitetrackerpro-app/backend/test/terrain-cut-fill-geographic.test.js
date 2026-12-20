@@ -137,3 +137,60 @@ test('cut and fill converts an EPSG:4326 cell from degrees to metres', async () 
   assert.ok(Math.abs(payload.cutVolumeM3 - payload.surfaceAreaM2 * 10) < 1,
     `cut volume matches 10 m over the surface area: ${payload.cutVolumeM3} vs ${payload.surfaceAreaM2 * 10}`);
 });
+
+test('cut and fill rejects a polygon smaller than one DEM cell', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stp-cutf-small-'));
+  const width = 40;
+  const height = 40;
+  const midLat = 8.98;
+  const pixelY = 30 / 110540;
+  const pixelX = 30 / (111320 * Math.cos((midLat * Math.PI) / 180));
+  const west = 38.75;
+  const north = 9.0;
+  const values = new Float32Array(width * height).fill(2300);
+  const tifPath = path.join(dir, 'dem.tif');
+  fs.writeFileSync(tifPath, encodeFloat32GeoTIFF(values, { width, height, west, north, pixelX, pixelY }));
+
+  const bounds = [west, north - height * pixelY, west + width * pixelX, north];
+  const survey = {
+    id: 10,
+    project_id: 1,
+    original_name: 'Test EPSG:4326 DEM',
+    storage_key: 'projects/1/terrain/test.tif',
+    preview_key: null,
+    status: 'ready',
+    epsg: 4326,
+    crs: 'EPSG:4326',
+    vertical_datum: null,
+    width,
+    height,
+    pixel_size_x: pixelX,
+    pixel_size_y: pixelY,
+    bounds,
+    no_data_value: null
+  };
+  const harness = buildHarness(survey, tifPath, dir);
+
+  // A 20 m × 20 m polygon around one cell quarter-centre: well under one 30 m cell.
+  const lon = west + 10.25 * pixelX;
+  const lat = north - 10.75 * pixelY;
+  const dLat = 10 / 110540;
+  const dLon = 10 / (111320 * Math.cos((lat * Math.PI) / 180));
+  const polygon = {
+    type: 'Polygon',
+    coordinates: [[
+      [lon - dLon, lat - dLat],
+      [lon + dLon, lat - dLat],
+      [lon + dLon, lat + dLat],
+      [lon - dLon, lat + dLat],
+      [lon - dLon, lat - dLat]
+    ]]
+  };
+
+  const { status, payload } = await harness.call({ surveyId: survey.id, targetElevation: 2290, polygon });
+  assert.equal(status, 400);
+  assert.match(payload.error, /less than one DEM cell/i);
+  assert.equal(payload.cutVolumeM3, undefined);
+  assert.equal(payload.fillVolumeM3, undefined);
+  assert.equal(payload.surfaceAreaM2, undefined);
+});
