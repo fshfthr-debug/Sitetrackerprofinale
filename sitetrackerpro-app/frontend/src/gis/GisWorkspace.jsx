@@ -1412,6 +1412,30 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
     }
   };
 
+  const deleteTerrain = async terrain => {
+    if (!terrain || !projectId || deletingTerrainId) return;
+    const referencing = (workspace?.layers || []).filter(layer => layer.kind === 'terrain' && String(layer.terrainId) === String(terrain.id));
+    const suffix = referencing.length
+      ? ` ${referencing.length} map layer${referencing.length === 1 ? '' : 's'} use it and will be removed too.`
+      : '';
+    if (!window.confirm(`Delete terrain survey “${terrain.originalName}”?${suffix} This cannot be undone.`)) return;
+    setDeletingTerrainId(String(terrain.id));
+    setError('');
+    setNotice('');
+    try {
+      // The terrain delete route removes the referencing map layers in the same transaction.
+      await axios.delete(`${API_URL}/api/terrain/${projectId}/${terrain.id}`, { headers: authHeaders });
+      await refreshTerrains();
+      if (workspaceId) await refreshWorkspace();
+      await refreshWorkspaceList();
+      setNotice(`Deleted terrain survey “${terrain.originalName}”.`);
+    } catch (err) {
+      setError(err.response?.data?.error || err.message);
+    } finally {
+      setDeletingTerrainId('');
+    }
+  };
+
   const addLayer = async (body) => {
     if (!workspaceId) return;
     setBusy('Adding layer…');
@@ -2471,13 +2495,25 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
               {terrains.length === 0 ? (
                 <p style={{ ...styles.helper, marginBottom: 0 }}>{tr('No DEM for this project yet.')}</p>
               ) : (
-                <ul style={{ margin: '4px 0 0', paddingLeft: '16px', fontSize: '11px', color: 'var(--ink-2)' }}>
-                  {terrains.slice(0, 4).map(item => (
-                    <li key={item.id}>
-                      {item.originalName} · {item.crs || `EPSG:${item.epsg}`} · {item.status}
-                      {item.statistics?.min !== null && item.statistics?.max !== null
-                        ? ` · ${Number(item.statistics.min).toFixed(1)}–${Number(item.statistics.max).toFixed(1)} m`
-                        : ''}
+                <ul style={{ margin: '4px 0 0', paddingLeft: 0, listStyle: 'none', fontSize: '11px', color: 'var(--ink-2)', maxHeight: '180px', overflowY: 'auto' }}>
+                  {terrains.map(item => (
+                    <li key={item.id} style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '6px', padding: '3px 0' }}>
+                      <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                        {item.originalName} · {item.crs || `EPSG:${item.epsg}`} · {item.status}
+                        {item.statistics && item.statistics.min !== null && item.statistics.max !== null
+                          ? ` · ${Number(item.statistics.min).toFixed(1)}–${Number(item.statistics.max).toFixed(1)} m`
+                          : ''}
+                      </span>
+                      <button
+                        id={`terrain-delete-${item.id}`}
+                        type="button"
+                        onClick={() => deleteTerrain(item)}
+                        disabled={String(deletingTerrainId) === String(item.id)}
+                        style={{ ...styles.buttonSmall, color: 'var(--danger)', flex: '0 0 auto' }}
+                        title={tr('Delete terrain survey')}
+                      >
+                        {String(deletingTerrainId) === String(item.id) ? '…' : tr('Delete')}
+                      </button>
                     </li>
                   ))}
                 </ul>

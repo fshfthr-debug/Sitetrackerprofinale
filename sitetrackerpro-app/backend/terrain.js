@@ -1353,7 +1353,28 @@ module.exports = function createTerrainModule({
 
     await storage.remove(row.storage_key);
     if (row.preview_key) await storage.remove(row.preview_key);
-    await pool.query('DELETE FROM terrain_surveys WHERE id = $1 AND project_id = $2', [row.id, req.projectId]);
+
+    // Remove the map layers that point at this survey before the survey row goes. Otherwise the
+    // foreign key sets terrain_id to NULL and leaves the workspace with a layer it cannot draw.
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `DELETE FROM gis_layers l
+          USING gis_projects w
+          WHERE l.gis_project_id = w.id
+            AND w.project_id = $1
+            AND l.terrain_id = $2`,
+        [req.projectId, row.id]
+      );
+      await client.query('DELETE FROM terrain_surveys WHERE id = $1 AND project_id = $2', [row.id, req.projectId]);
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
 
     res.json({ success: true, deleted: 1 });
   }));
