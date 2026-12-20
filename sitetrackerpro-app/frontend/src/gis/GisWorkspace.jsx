@@ -214,6 +214,10 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
   const [terrainUploadBusy, setTerrainUploadBusy] = useState('');
   const [terrainUploadError, setTerrainUploadError] = useState('');
   const [terrainUploadPercent, setTerrainUploadPercent] = useState(0);
+  const [deletingTerrainId, setDeletingTerrainId] = useState('');
+  const [datasetChoiceId, setDatasetChoiceId] = useState('');
+  const [refreshingDatasetId, setRefreshingDatasetId] = useState('');
+  const [reordering, setReordering] = useState(false);
   const [surveyCount, setSurveyCount] = useState(0);
   const [survey, setSurvey] = useState(null);
   const [view, setView] = useState('workspace');
@@ -800,6 +804,13 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
       inputId: current.inputId || String(datasets[0].id),
       overlayId: current.overlayId || (datasets[1] ? String(datasets[1].id) : '')
     }));
+  }, [datasets]);
+
+  useEffect(() => {
+    setDatasetChoiceId(current => {
+      if (current && datasets.some(dataset => String(dataset.id) === String(current))) return current;
+      return datasets[0] ? String(datasets[0].id) : '';
+    });
   }, [datasets]);
 
   const loadWorkspace = async id => {
@@ -1577,6 +1588,27 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
     return response.data;
   };
 
+  const refreshDataset = async dataset => {
+    if (!dataset || refreshingDatasetId) return;
+    if (!String(dataset.source || '').includes('OpenStreetMap')) {
+      setError('Only OpenStreetMap datasets can be refreshed from the source. Import this file again to update it.');
+      return;
+    }
+    setRefreshingDatasetId(String(dataset.id));
+    setError('');
+    setNotice('');
+    try {
+      const response = await axios.post(`${API_URL}/api/gis/datasets/${projectId}/${dataset.id}/refresh`, {}, { headers: authHeaders });
+      await refreshDatasets();
+      setDataVersion(version => version + 1);
+      setNotice(`Refreshed “${response.data.name}” from OpenStreetMap: ${response.data.featureCount} feature${response.data.featureCount === 1 ? '' : 's'} (was ${dataset.featureCount}).`);
+    } catch (err) {
+      setError(err.response?.data?.error || err.message);
+    } finally {
+      setRefreshingDatasetId('');
+    }
+  };
+
   useEffect(() => {
     const working = workspace && workspace.workingCrs;
     if (working && importCrsAuto) setImportCrs(working);
@@ -1763,6 +1795,7 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
   }, [payloads]);
   const readyTerrains = terrains.filter(item => item.status === 'ready');
   const layers = useMemo(() => workspace?.layers || [], [workspace]);
+  const selectedDataset = datasets.find(item => String(item.id) === String(datasetChoiceId)) || null;
 
   const workingCrs = workspace?.workingCrs || 'EPSG:4326';
   const workingCrsDef = crsList.find(item => item.code === workingCrs);
@@ -3022,29 +3055,44 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                 {datasets.length === 0 ? (
                   <p style={styles.helper}>{tr('No saved GIS datasets for this project yet.')}</p>
                 ) : (
-                  <div style={{ display: 'flex', gap: '6px' }}>
-                    <select
-                      id="gis-dataset-choice"
-                      style={{ ...styles.input, flex: 1 }}
-                      defaultValue={datasets[0]?.id}
-                    >
-                      {datasets.map(dataset => (
-                        <option key={dataset.id} value={dataset.id}>
-                          {dataset.name} · {dataset.featureCount} features · {dataset.crs}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      style={styles.button}
-                      onClick={() => {
-                        const select = document.getElementById('gis-dataset-choice');
-                        const dataset = datasets.find(item => String(item.id) === String(select?.value));
-                        if (dataset) addLayer({ kind: 'dataset', datasetId: dataset.id, name: dataset.name });
-                      }}
-                    >
-                      {tr("Add")}
-                    </button>
-                  </div>
+                  <>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <select
+                        id="gis-dataset-choice"
+                        value={datasetChoiceId}
+                        onChange={event => setDatasetChoiceId(event.target.value)}
+                        style={{ ...styles.input, flex: 1 }}
+                      >
+                        {datasets.map(dataset => (
+                          <option key={dataset.id} value={dataset.id}>
+                            {dataset.name} · {dataset.featureCount} features · {dataset.crs}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        style={styles.button}
+                        onClick={() => {
+                          if (selectedDataset) addLayer({ kind: 'dataset', datasetId: selectedDataset.id, name: selectedDataset.name });
+                        }}
+                      >
+                        {tr("Add")}
+                      </button>
+                    </div>
+                    {selectedDataset && String(selectedDataset.source || '').includes('OpenStreetMap') && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
+                        <button
+                          id="gis-dataset-refresh"
+                          type="button"
+                          onClick={() => refreshDataset(selectedDataset)}
+                          disabled={String(refreshingDatasetId) === String(selectedDataset.id)}
+                          style={styles.buttonSmall}
+                        >
+                          {String(refreshingDatasetId) === String(selectedDataset.id) ? tr('Refreshing…') : tr('Refresh from OpenStreetMap')}
+                        </button>
+                        <span style={{ ...styles.helper, margin: 0 }}>{tr('Re-reads the saved area and categories from OpenStreetMap.')}</span>
+                      </div>
+                    )}
+                  </>
                 )}
 
                 <div style={{ borderTop: '1px solid var(--line)', marginTop: '12px', paddingTop: '10px' }}>
