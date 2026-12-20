@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { tr } from '../i18n/ui';
 import axios from 'axios';
@@ -65,6 +65,14 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
   const [collapsed, setCollapsed] = useState(false);
   // On a phone the panel is a bottom sheet, so it slides up from the bottom edge.
   const [isPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
+
+  // The panel can open before the terrain list finishes loading; pick the first ready
+  // survey as soon as one arrives, and recover if the selected survey disappears.
+  useEffect(() => {
+    if (ready.length === 0) return;
+    if (ready.some(item => String(item.id) === String(surveyId))) return;
+    setSurveyId(String(ready[0].id));
+  }, [ready, surveyId]);
 
   const survey = ready.find(item => String(item.id) === String(surveyId)) || null;
   const cut = Number(result?.cutVolumeM3) || 0;
