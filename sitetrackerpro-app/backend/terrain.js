@@ -1131,6 +1131,25 @@ module.exports = function createTerrainModule({
 
   const clampIndex = (value, max) => Math.max(0, Math.min(max, value));
 
+  // Shoelace area in square metres. A geographic ring is in degrees, so scale each axis at the
+  // ring's mid-latitude. Over a 600 m terrain clip this is well within a centimetre of the
+  // ellipsoidal area, and it keeps polygon area consistent with the cell area used below.
+  function polygonAreaMetres(polygon, crs) {
+    const raw = polygonArea(polygon);
+    if (!(raw > 0) || crs.epsg !== 4326) return raw;
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+    (polygon || []).forEach(ring => (ring || []).forEach(point => {
+      const lat = Number(Array.isArray(point) ? point[1] : NaN);
+      if (!Number.isFinite(lat)) return;
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+    }));
+    if (!Number.isFinite(minLat) || !Number.isFinite(maxLat)) return 0;
+    const midLat = (minLat + maxLat) / 2;
+    return raw * METRES_PER_DEGREE_LON * Math.cos((midLat * Math.PI) / 180) * METRES_PER_DEGREE_LAT;
+  }
+
   async function readGridWindow(storageKey, window, width, height, resampleMethod) {
     const original = await storage.materialise(storageKey);
     try {
@@ -1194,7 +1213,7 @@ module.exports = function createTerrainModule({
       return res.status(400).json({ error: 'The polygon has coordinates that do not transform into the survey CRS.' });
     }
 
-    const inPolygonAreaM2 = projectedPolygons.reduce((sum, polygon) => sum + polygonArea(polygon), 0);
+    const inPolygonAreaM2 = projectedPolygons.reduce((sum, polygon) => sum + polygonAreaMetres(polygon, surveyCrs), 0);
     if (!(inPolygonAreaM2 > 0)) {
       return res.status(400).json({ error: 'The polygon encloses no area in the survey CRS.' });
     }
@@ -1292,7 +1311,12 @@ module.exports = function createTerrainModule({
 
     const cellWidth = (readBounds[2] - readBounds[0]) / readWidth;
     const cellHeight = (readBounds[3] - readBounds[1]) / readHeight;
-    const cellArea = cellWidth * cellHeight;
+    // A geographic grid is in degrees. Convert both cell axes to metres at the site latitude so
+    // volumes and surface area are in m³ and m² instead of being multiplied by square degrees.
+    const cellMetrics = surveyCrs.epsg === 4326
+      ? pixelSizesMetres(readBounds, surveyCrs, readWidth, readHeight, cellWidth, cellHeight)
+      : { dx: Math.abs(cellWidth), dy: Math.abs(cellHeight) };
+    const cellArea = cellMetrics.dx * cellMetrics.dy;
     const surveyNoData = survey.no_data_value === null ? null : Number(survey.no_data_value);
     const baselineNoData = baseline && baseline.no_data_value !== null ? Number(baseline.no_data_value) : null;
 
@@ -1340,7 +1364,7 @@ module.exports = function createTerrainModule({
       baselineSurveyId: designBand ? baseline.id : null,
       polygonAreaM2: Number(inPolygonAreaM2.toFixed(2)),
       cellCount: result.cellCount,
-      cellSizeMetres: { x: Number(cellWidth.toFixed(4)), y: Number(cellHeight.toFixed(4)) },
+      cellSizeMetres: { x: Number(cellMetrics.dx.toFixed(4)), y: Number(cellMetrics.dy.toFixed(4)) },
       sampled,
       resolution: sampled
         ? `downsampled to ${readWidth} × ${readHeight} cells (limit ${MAX_CUTFILL_CELLS}); the volume is an estimate at this spacing`
@@ -1352,7 +1376,9 @@ module.exports = function createTerrainModule({
       minElevation: result.minElevation,
       maxElevation: result.maxElevation,
       meanElevation: result.meanElevation,
-      note: 'Volumes are summed per DEM cell inside the polygon in ' + survey.crs + '; cut is existing above design, fill is existing below design. No datum grid shift or bulking factor is applied.'
+      note: surveyCrs.epsg === 4326
+        ? 'Volumes are summed per DEM cell inside the polygon in EPSG:4326; cell sizes are converted from degrees to metres at the site latitude (approximate). Cut is existing above design, fill is existing below design. No datum grid shift or bulking factor is applied.'
+        : 'Volumes are summed per DEM cell inside the polygon in ' + survey.crs + '; cut is existing above design, fill is existing below design. No datum grid shift or bulking factor is applied.'
     });
   }));
 
