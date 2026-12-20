@@ -127,6 +127,9 @@ export default function Georeferencing({
   const [placement, setPlacement] = useState(null);
   const [placementLoading, setPlacementLoading] = useState(false);
   const [placementError, setPlacementError] = useState('');
+  const [report, setReport] = useState(null);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState('');
   const [pair, setPair] = useState({ controlPointId: '', modelEast: '', modelNorth: '', modelUp: '' });
   const [form, setForm] = useState(() => ({ ...EMPTY_GEOREF_FORM }));
 
@@ -178,6 +181,8 @@ export default function Georeferencing({
     setPreview(null);
     setPlacement(null);
     setPlacementError('');
+    setReport(null);
+    setReportError('');
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, authHeaders]);
@@ -374,6 +379,21 @@ export default function Georeferencing({
     }
   };
 
+  const loadReport = async () => {
+    if (!projectId) return;
+    setReportLoading(true);
+    setReportError('');
+    try {
+      const response = await axios.get(`${API_URL}/api/gis/alignment/${projectId}`, { headers: authHeaders });
+      setReport(response.data);
+    } catch (err) {
+      setReportError(err.response?.data?.error || err.message);
+      setReport(null);
+    } finally {
+      setReportLoading(false);
+    }
+  };
+
   if (!projectId) {
     return <p style={styles.helper}>{tr('Select a project to manage survey georeferencing.')}</p>;
   }
@@ -459,6 +479,72 @@ export default function Georeferencing({
           </button>
           <button onClick={load} disabled={loading} style={styles.buttonSmall}>{tr('Reload')}</button>
         </div>
+      </div>
+
+      <div style={styles.card} id="alignment-report">
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
+          <h3 style={{ margin: 0, flex: 1 }}>{tr('Alignment summary report')}</h3>
+          <button
+            id="alignment-report-run"
+            type="button"
+            onClick={loadReport}
+            disabled={reportLoading}
+            style={styles.buttonSmall}
+          >
+            {reportLoading ? tr('Checking…') : report ? tr('Refresh report') : tr('Run report')}
+          </button>
+        </div>
+        <p style={{ ...styles.helper, marginTop: 4 }}>
+          {tr('Checks saved georeferencing, survey control points and imported datasets, then lists every gap. It does not change any data.')}
+        </p>
+        {reportError && <div role="alert" style={styles.error}>{reportError}</div>}
+        {report && (
+          <div id="alignment-report-result">
+            {report.findings && report.findings.length > 0 ? (
+              <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                {report.findings.map((finding, index) => {
+                  const tone = finding.severity === 'error' ? styles.error
+                    : finding.severity === 'ok' ? styles.success
+                      : styles.warning;
+                  return (
+                    <li key={index} style={{ ...tone, margin: 0 }}>
+                      <strong style={{ textTransform: 'uppercase', fontSize: '10px', letterSpacing: '.04em', marginRight: '6px' }}>
+                        {finding.severity}
+                      </strong>
+                      {finding.message}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p style={styles.helper}>{tr('No gaps were found in the alignment record.')}</p>
+            )}
+            {report.georeferencing && (
+              <div style={{ marginTop: '10px' }}>
+                <div style={styles.fitRow}><span>{tr('Model CRS')}</span><strong>{report.georeferencing.crs || '—'}</strong></div>
+                <div style={styles.fitRow}>
+                  <span>{tr('Anchor')}</span>
+                  <strong>
+                    {report.georeferencing.anchor
+                      ? `${show(report.georeferencing.anchor.lat, 8)}, ${show(report.georeferencing.anchor.lon, 8)}`
+                      : tr('Not set')}
+                  </strong>
+                </div>
+                <div style={styles.fitRow}><span>{tr('Vertical datum')}</span><strong>{report.georeferencing.verticalDatum || tr('Not recorded')}</strong></div>
+                <div style={styles.fitRow}>
+                  <span>{tr('Rotation / scale')}</span>
+                  <strong>{show(report.georeferencing.rotationDeg, 6)}° · {show(report.georeferencing.scale, 9)}</strong>
+                </div>
+                <div style={styles.fitRow}>
+                  <span>{tr('Height offset')}</span>
+                  <strong>{report.georeferencing.zOffset === null ? tr('Not set') : `${show(report.georeferencing.zOffset, 4)} m`}</strong>
+                </div>
+                <div style={styles.fitRow}><span>{tr('Verified by')}</span><strong>{report.georeferencing.verifiedBy || tr('Not recorded')}</strong></div>
+              </div>
+            )}
+            {report.note && <p style={{ ...styles.helper, fontSize: '11px', marginBottom: 0 }}>{report.note}</p>}
+          </div>
+        )}
       </div>
 
       <div style={styles.card} id="alignment-preview">
