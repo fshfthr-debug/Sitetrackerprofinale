@@ -588,7 +588,14 @@
 
 /* ---- Revision history ---- */
 
-.doc-history-modal { width: min(860px, 100%); }
+.doc-history-modal {
+  width: min(860px, 100%);
+  max-height: calc(100vh - 68px);
+  display: flex;
+  flex-direction: column;
+}
+
+.doc-history-modal .doc-modal-head { flex: 0 0 auto; }
 
 .doc-history-sub {
   margin: 5px 0 0;
@@ -599,8 +606,9 @@
 .doc-history-sub strong { color: var(--ink); font-weight: 600; }
 
 .doc-history-body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 16px 18px 14px;
-  max-height: calc(100vh - 190px);
   overflow-y: auto;
 }
 
