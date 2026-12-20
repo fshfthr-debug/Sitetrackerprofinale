@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { tr } from '../i18n/ui';
 import Icon from '../ui/Icon';
 import GisHudRnd, {
+  GIS_HUD_MARGIN,
   getGisLayout,
   resetGisToolbarLayout,
   subscribeGisLayout,
@@ -11,14 +12,13 @@ import './dockable-toolbar.css';
 
 export { resetGisToolbarLayout };
 
-// Default rectangles sit on a strict 12px grid: left tools top-left, navigation
+// Default rectangles sit on an 8px rail margin: left tools top-left, navigation
 // top-right, bottom actions bottom-centre of the safe canvas. Cut & fill lives
-// in CutFillPanel at x: 64, y: 56 so the bottom-left Layers handle and the
-// bottom view bar stay uncovered.
+// in CutFillPanel so the bottom view bar stays uncovered.
 const TOOLBAR_SIZES = {
-  tools: { width: 46, height: 304, minWidth: 38, minHeight: 110 },
-  nav: { width: 42, height: 142, minWidth: 36, minHeight: 96 },
-  actions: { width: 304, height: 36, minWidth: 180, minHeight: 34 }
+  tools: { width: 44, height: 292, minWidth: 38, minHeight: 110 },
+  nav: { width: 40, height: 132, minWidth: 36, minHeight: 96 },
+  actions: { width: 320, height: 38, minWidth: 220, minHeight: 36 }
 };
 
 /**
@@ -46,6 +46,7 @@ export default function DockableToolbar({
   const state = layout[id] || {};
   const collapsed = Boolean(state.collapsed);
   const meta = TOOLBAR_SIZES[id] || TOOLBAR_SIZES.tools;
+  const margin = GIS_HUD_MARGIN;
 
   // The bottom map action bar is sized to its content (w-auto / max-content) so "Ethiopia"
   // and future actions are never clipped inside a fixed pixel width. React-Rnd needs a number,
@@ -90,14 +91,13 @@ export default function DockableToolbar({
   }, [id, collapsed]);
 
   const contentWidth = id === 'actions' && actionsWidth ? actionsWidth : meta.width;
-
   const defaults = ({ width: parentWidth, height: parentHeight }) => {
     if (defaultDock === 'right') {
       return {
         width: contentWidth,
         height: meta.height,
-        x: Math.max(12, parentWidth - rightInset - contentWidth - 12),
-        y: 12
+        x: Math.max(margin, parentWidth - rightInset - contentWidth - margin),
+        y: margin
       };
     }
     if (defaultDock === 'bottom') {
@@ -105,15 +105,15 @@ export default function DockableToolbar({
       return {
         width: contentWidth,
         height: meta.height,
-        x: Math.max(12, Math.round(leftInset + (free - contentWidth) / 2)),
-        y: Math.max(12, parentHeight - meta.height - 12)
+        x: Math.max(margin, Math.round(leftInset + (free - contentWidth) / 2)),
+        y: Math.max(margin, parentHeight - meta.height - margin)
       };
     }
     return {
       width: contentWidth,
       height: meta.height,
-      x: Math.max(12, 12 + leftInset),
-      y: 12
+      x: Math.max(margin, margin + leftInset),
+      y: margin
     };
   };
 

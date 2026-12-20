@@ -66,8 +66,8 @@
 .dockable-toolbar {
   /* Every colour the toolbar paints comes from one of these tokens, so the light GIS theme
      re-points them once and each part (grip, pill, resize corner) stays crisp. */
-  --dt-bg: rgb(var(--navy-rgb) / 0.82);
-  --dt-border: rgba(255, 255, 255, 0.12);
+  --dt-bg: rgb(var(--navy-rgb) / 0.84);
+  --dt-border: var(--border-subtle, rgba(255, 255, 255, 0.12));
   --dt-ink: var(--chrome-ink-2);
   --dt-ink-strong: #ffffff;
   --dt-hover: rgba(255, 255, 255, 0.1);
@@ -75,7 +75,7 @@
   --dt-pill-bg: rgb(var(--accent-rgb) / 0.16);
   --dt-pill-border: rgb(var(--accent-rgb) / 0.45);
   --dt-pill-ink: var(--cerulean-100);
-  --dt-shadow: 0 14px 32px rgba(0, 0, 0, 0.4);
+  --dt-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
 
   position: relative;
   z-index: 1;
@@ -88,11 +88,11 @@
   height: 100%;
   box-sizing: border-box;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: 6px;
   border: 1px solid var(--dt-border);
   background: var(--dt-bg);
-  -webkit-backdrop-filter: blur(12px) saturate(1.2);
-  backdrop-filter: blur(12px) saturate(1.2);
+  -webkit-backdrop-filter: blur(8px) saturate(1.15);
+  backdrop-filter: blur(8px) saturate(1.15);
   box-shadow: var(--dt-shadow);
   color: var(--dt-ink);
   transition: box-shadow 140ms linear, opacity 140ms linear;
@@ -113,6 +113,34 @@
 }
 .dockable-toolbar[data-toolbar='actions'] .map-hud { max-width: none; }
 .dockable-rnd--actions .gis-rnd-handle { display: none; }
+
+/* Snap guide: 2px emerald rails on top/bottom, orange on left/right. */
+.gis-snap-guide {
+  position: absolute;
+  z-index: 45;
+  pointer-events: none;
+  border-radius: 1px;
+}
+.gis-snap-guide--top,
+.gis-snap-guide--bottom {
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  background: #10B981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.75);
+}
+.gis-snap-guide--top { top: 8px; }
+.gis-snap-guide--bottom { bottom: 8px; }
+.gis-snap-guide--left,
+.gis-snap-guide--right {
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  background: #F97316;
+  box-shadow: 0 0 8px rgba(249, 115, 22, 0.75);
+}
+.gis-snap-guide--left { left: 8px; }
+.gis-snap-guide--right { right: 8px; }
 
 /* The grip: six dots, the only part that starts a drag. */
 .dt-grip {
@@ -241,7 +269,7 @@
 /* Light GIS theme: the same glass, on a pale ground, with every token re-pointed once. */
 html[data-gis-theme='light'] .dockable-toolbar {
   --dt-bg: rgba(255, 255, 255, 0.94);
-  --dt-border: var(--line-strong);
+  --dt-border: var(--border-subtle, var(--line-strong));
   --dt-ink: var(--ink-2);
   --dt-ink-strong: var(--ink);
   --dt-hover: var(--surface-3);
@@ -249,6 +277,6 @@ html[data-gis-theme='light'] .dockable-toolbar {
   --dt-pill-bg: var(--copper-soft);
   --dt-pill-border: var(--copper);
   --dt-pill-ink: var(--copper-strong);
-  --dt-shadow: 0 12px 28px rgba(10, 42, 64, 0.16);
+  --dt-shadow: 0 6px 16px rgba(10, 42, 64, 0.14);
 }
 html[data-gis-theme='light'] .gis-rnd-handle--bottom-right::after { color: var(--ink-3); }

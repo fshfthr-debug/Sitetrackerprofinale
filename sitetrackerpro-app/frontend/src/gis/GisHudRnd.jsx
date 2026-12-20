@@ -4,7 +4,7 @@ import { Rnd } from 'react-rnd';
 // Shared layout store for the GIS HUD: dockable toolbars and the Cut & fill card.
 // Every movable group stores (x, y, width, height) under one key so Reset is one removal.
 export const GIS_LAYOUT_KEY = 'sitetracker_gis_layout';
-export const GIS_HUD_MARGIN = 12;
+export const GIS_HUD_MARGIN = 8;
 const LAYOUT_IDS = ['tools', 'nav', 'actions', 'cutfill'];
 
 let cache = null;
@@ -102,6 +102,7 @@ export default function GisHudRnd({
 }) {
   const [layout, setLayout] = useState(getGisLayout);
   const [parentSize, setParentSize] = useState({ width: 0, height: 0 });
+  const [snapEdge, setSnapEdge] = useState(null);
 
   useEffect(() => subscribeGisLayout(setLayout), []);
 
@@ -160,15 +161,37 @@ export default function GisHudRnd({
     updateGisLayoutEntry(id, next);
   }, [id, parentSize.width, parentSize.height, x, y, fullWidth, fullHeight, sizeOverride, heightOverride]);
 
+  const maxRight = Math.max(GIS_HUD_MARGIN, parentWidth - displayWidth - GIS_HUD_MARGIN);
+  const maxBottom = Math.max(GIS_HUD_MARGIN, parentHeight - displayHeight - GIS_HUD_MARGIN);
+  const SNAP_DISTANCE = 26;
+
+  // Magnetic dock rails: top, left, right and bottom keep an 8px margin from the stage edge.
+  // The closest rail inside the snap distance wins; the drag guide shows which edge will catch.
+  const snapToRail = (rawX, rawY) => {
+    const margin = GIS_HUD_MARGIN;
+    const candidates = [
+      { edge: 'left', distance: Math.abs(rawX - margin), x: margin, y: clamp(rawY, margin, maxBottom) },
+      { edge: 'right', distance: Math.abs(rawX - maxRight), x: maxRight, y: clamp(rawY, margin, maxBottom) },
+      { edge: 'top', distance: Math.abs(rawY - margin), x: clamp(rawX, margin, maxRight), y: margin },
+      { edge: 'bottom', distance: Math.abs(rawY - maxBottom), x: clamp(rawX, margin, maxRight), y: maxBottom }
+    ];
+    candidates.sort((a, b) => a.distance - b.distance);
+    return candidates[0].distance <= SNAP_DISTANCE ? candidates[0] : null;
+  };
+
   const persistMove = (event, data) => {
     if (event && event.stopPropagation) event.stopPropagation();
-    const nextX = clamp(Math.round(data.x), GIS_HUD_MARGIN, Math.max(GIS_HUD_MARGIN, parentWidth - displayWidth - GIS_HUD_MARGIN));
-    const nextY = clamp(Math.round(data.y), GIS_HUD_MARGIN, Math.max(GIS_HUD_MARGIN, parentHeight - displayHeight - GIS_HUD_MARGIN));
+    const snapped = snapToRail(data.x, data.y);
+    const rawX = snapped ? snapped.x : data.x;
+    const rawY = snapped ? snapped.y : data.y;
+    const nextX = clamp(Math.round(rawX), GIS_HUD_MARGIN, maxRight);
+    const nextY = clamp(Math.round(rawY), GIS_HUD_MARGIN, maxBottom);
     const entry = { x: nextX, y: nextY };
     if (!sizeOverride && heightOverride == null) {
       entry.width = Math.round(fullWidth);
       entry.height = Math.round(fullHeight);
     }
+    setSnapEdge(null);
     updateGisLayoutEntry(id, entry);
   };
 
@@ -194,31 +217,42 @@ export default function GisHudRnd({
   };
 
   return (
-    <Rnd
-      bounds="parent"
-      dragHandleClassName="dockable-grip"
-      cancel=".dt-chevron, .dt-body button, .dt-pill, .float-head-actions button, input, select, textarea, a, .dockable-nodrag"
-      enableResizing={{ right: true, bottom: true, bottomRight: true }}
-      size={{ width: Math.round(displayWidth), height: Math.round(displayHeight) }}
-      position={{ x: Math.round(x), y: Math.round(y) }}
-      minWidth={sizeOverride ? sizeOverride.width : minWidth}
-      minHeight={sizeOverride ? sizeOverride.height : Math.min(minHeight, displayHeight)}
-      onDragStop={persistMove}
-      onResizeStop={persistResize}
-      className={`gis-rnd ${className}`.trim()}
-      style={{ pointerEvents: 'auto', zIndex }}
-      resizeHandleClasses={{
-        right: 'gis-rnd-handle gis-rnd-handle--right',
-        bottom: 'gis-rnd-handle gis-rnd-handle--bottom',
-        bottomRight: 'gis-rnd-handle gis-rnd-handle--bottom-right'
-      }}
-    >
-      <div
-        className="gis-rnd-inner"
-        onPointerDown={stop}
+    <>
+      <Rnd
+        bounds="parent"
+        dragHandleClassName="dockable-grip"
+        cancel=".dt-chevron, .dt-body button, .dt-pill, .float-head-actions button, input, select, textarea, a, .dockable-nodrag"
+        enableResizing={{ right: true, bottom: true, bottomRight: true }}
+        size={{ width: Math.round(displayWidth), height: Math.round(displayHeight) }}
+        position={{ x: Math.round(x), y: Math.round(y) }}
+        minWidth={sizeOverride ? sizeOverride.width : minWidth}
+        minHeight={sizeOverride ? sizeOverride.height : Math.min(minHeight, displayHeight)}
+        onDragStart={() => setSnapEdge(null)}
+        onDrag={(event, data) => {
+          if (event && event.stopPropagation) event.stopPropagation();
+          const snapped = snapToRail(data.x, data.y);
+          setSnapEdge(previous => (previous === (snapped ? snapped.edge : null) ? previous : (snapped ? snapped.edge : null)));
+        }}
+        onDragStop={persistMove}
+        onResizeStop={persistResize}
+        className={`gis-rnd ${className}`.trim()}
+        style={{ pointerEvents: 'auto', zIndex }}
+        resizeHandleClasses={{
+          right: 'gis-rnd-handle gis-rnd-handle--right',
+          bottom: 'gis-rnd-handle gis-rnd-handle--bottom',
+          bottomRight: 'gis-rnd-handle gis-rnd-handle--bottom-right'
+        }}
       >
-        {children}
-      </div>
-    </Rnd>
+        <div
+          className="gis-rnd-inner"
+          onPointerDown={stop}
+        >
+          {children}
+        </div>
+      </Rnd>
+      {snapEdge && (
+        <div className={`gis-snap-guide gis-snap-guide--${snapEdge}`} aria-hidden="true" />
+      )}
+    </>
   );
 }
