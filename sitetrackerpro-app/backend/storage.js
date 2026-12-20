@@ -522,7 +522,13 @@ function createS3Storage({ config, sdk, client } = {}) {
     async materialise(key) {
       const tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'stp-storage-'));
       const target = path.join(tempDir, safeFileName(path.basename(String(key))));
-      const stream = await this.createReadStream(key);
+      let stream;
+      try {
+        stream = await this.createReadStream(key);
+      } catch (err) {
+        await fs.promises.rm(tempDir, { recursive: true, force: true }).catch(() => {});
+        throw markNotFound(err);
+      }
       await new Promise((resolve, reject) => {
         const output = fs.createWriteStream(target);
         stream.once('error', reject);
