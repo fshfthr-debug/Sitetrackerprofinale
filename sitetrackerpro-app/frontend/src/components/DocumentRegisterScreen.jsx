@@ -73,6 +73,8 @@ const formatBytes = bytes => {
   return `${size} B`;
 };
 
+const isHttpLink = value => /^https?:\/\//i.test(String(value || ''));
+
 export function isOverdue(entry, today = todayIso()) {
   if (!entry || entry.kind !== 'correspondence') return false;
   if (entry.responseStatus !== 'awaiting') return false;
@@ -102,6 +104,7 @@ const makeForm = kind => ({
   dueDate: '',
   responseStatus: 'awaiting',
   linkedReference: '',
+  externalLink: '',
   file: null
 });
 
@@ -313,6 +316,7 @@ export default function DocumentRegisterScreen({ token, activeProject, setCurren
     payload.append('discipline', form.discipline);
     payload.append('issueDate', form.issueDate || todayIso());
     payload.append('description', form.description.trim());
+    payload.append('externalLink', form.externalLink.trim());
 
     if (form.kind === 'document') {
       payload.append('revision', form.revision);
@@ -698,17 +702,33 @@ export default function DocumentRegisterScreen({ token, activeProject, setCurren
                       </select>
                     </td>
                     <td data-label={tr('Attachment')}>
-                      {doc.hasAttachment ? (
-                        <button
-                          type="button"
-                          className="doc-file-btn"
-                          onClick={() => downloadAttachment(doc)}
-                          disabled={downloadingId === doc.id}
-                          title={`${doc.fileName}${doc.fileSize ? ` · ${formatBytes(doc.fileSize)}` : ''}`}
-                        >
-                          <Icon name="download" size={12} />
-                          <span>{doc.fileName}</span>
-                        </button>
+                      {doc.hasAttachment || isHttpLink(doc.externalLink) ? (
+                        <div className="doc-attachments">
+                          {doc.hasAttachment && (
+                            <button
+                              type="button"
+                              className="doc-file-btn"
+                              onClick={() => downloadAttachment(doc)}
+                              disabled={downloadingId === doc.id}
+                              title={`${doc.fileName}${doc.fileSize ? ` · ${formatBytes(doc.fileSize)}` : ''}`}
+                            >
+                              <Icon name="download" size={12} />
+                              <span>{doc.fileName}</span>
+                            </button>
+                          )}
+                          {isHttpLink(doc.externalLink) && (
+                            <a
+                              className="doc-file-btn doc-link-btn"
+                              href={doc.externalLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={doc.externalLink}
+                            >
+                              <Icon name="globe" size={12} />
+                              <span>{tr('Open link')}</span>
+                            </a>
+                          )}
+                        </div>
                       ) : (
                         <span className="doc-muted">{tr('None')}</span>
                       )}
@@ -800,17 +820,33 @@ export default function DocumentRegisterScreen({ token, activeProject, setCurren
                         </select>
                       </td>
                       <td data-label={tr('Attachment')}>
-                        {entry.hasAttachment ? (
-                          <button
-                            type="button"
-                            className="doc-file-btn"
-                            onClick={() => downloadAttachment(entry)}
-                            disabled={downloadingId === entry.id}
-                            title={`${entry.fileName}${entry.fileSize ? ` · ${formatBytes(entry.fileSize)}` : ''}`}
-                          >
-                            <Icon name="download" size={12} />
-                            <span>{entry.fileName}</span>
-                          </button>
+                        {entry.hasAttachment || isHttpLink(entry.externalLink) ? (
+                          <div className="doc-attachments">
+                            {entry.hasAttachment && (
+                              <button
+                                type="button"
+                                className="doc-file-btn"
+                                onClick={() => downloadAttachment(entry)}
+                                disabled={downloadingId === entry.id}
+                                title={`${entry.fileName}${entry.fileSize ? ` · ${formatBytes(entry.fileSize)}` : ''}`}
+                              >
+                                <Icon name="download" size={12} />
+                                <span>{entry.fileName}</span>
+                              </button>
+                            )}
+                            {isHttpLink(entry.externalLink) && (
+                              <a
+                                className="doc-file-btn doc-link-btn"
+                                href={entry.externalLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={entry.externalLink}
+                              >
+                                <Icon name="globe" size={12} />
+                                <span>{tr('Open link')}</span>
+                              </a>
+                            )}
+                          </div>
                         ) : (
                           <span className="doc-muted">{tr('None')}</span>
                         )}
@@ -1030,6 +1066,18 @@ export default function DocumentRegisterScreen({ token, activeProject, setCurren
                     value={form.description}
                     onChange={event => updateField('description', event.target.value)}
                     placeholder={tr('Purpose, scope or response details')}
+                  />
+                </label>
+
+                <label className="field doc-field-wide">
+                  <span>{tr('External link')} <small>{tr('Optional · link to a document stored elsewhere')}</small></span>
+                  <input
+                    className="input"
+                    type="text"
+                    inputMode="url"
+                    value={form.externalLink}
+                    onChange={event => updateField('externalLink', event.target.value)}
+                    placeholder="https://example.com/documents/ARC-001"
                   />
                 </label>
 

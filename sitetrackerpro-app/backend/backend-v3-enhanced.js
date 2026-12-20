@@ -4030,6 +4030,7 @@ async function ensureSchema() {
       due_date DATE,
       response_status VARCHAR(30),
       linked_reference VARCHAR(120),
+      external_link TEXT,
       file_key TEXT,
       file_name VARCHAR(255),
       file_mime VARCHAR(150),
@@ -4040,6 +4041,7 @@ async function ensureSchema() {
       CHECK (kind IN ('document', 'correspondence'))
     )
   `);
+  await pool.query('ALTER TABLE IF EXISTS project_documents ADD COLUMN IF NOT EXISTS external_link TEXT');
   await pool.query('CREATE INDEX IF NOT EXISTS project_documents_project_idx ON project_documents(project_id, issue_date DESC, id DESC)');
   await pool.query('CREATE INDEX IF NOT EXISTS project_documents_kind_idx ON project_documents(project_id, kind, issue_date DESC)');
 

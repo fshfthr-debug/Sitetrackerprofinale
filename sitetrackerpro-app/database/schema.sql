@@ -877,6 +877,7 @@ CREATE TABLE IF NOT EXISTS project_documents (
   due_date             DATE,
   response_status      VARCHAR(30),
   linked_reference     VARCHAR(120),
+  external_link        TEXT,
   file_key             TEXT,
   file_name            VARCHAR(255),
   file_mime            VARCHAR(150),

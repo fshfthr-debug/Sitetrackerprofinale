@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS project_documents (
   due_date             DATE,
   response_status      VARCHAR(30),                              -- awaiting | responded | closed
   linked_reference     VARCHAR(120),
+  external_link        TEXT,                                    -- optional http(s) link to a document stored elsewhere
   file_key             TEXT,
   file_name            VARCHAR(255),
   file_mime            VARCHAR(150),
@@ -35,6 +36,8 @@ CREATE TABLE IF NOT EXISTS project_documents (
   updated_at           TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CHECK (kind IN ('document', 'correspondence'))
 );
+
+ALTER TABLE project_documents ADD COLUMN IF NOT EXISTS external_link TEXT;
 
 CREATE INDEX IF NOT EXISTS project_documents_project_idx
   ON project_documents (project_id, issue_date DESC, id DESC);

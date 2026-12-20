@@ -92,6 +92,21 @@ function isAllowedAttachment(filename) {
   return ATTACHMENT_EXTENSIONS.has(path.extname(String(filename || '')).toLowerCase());
 }
 
+/** Accepts an http(s) link, with a bare domain upgraded to https. */
+function parseExternalLink(value) {
+  const raw = text(value);
+  if (!raw) return '';
+  if (raw.length > 2000) return undefined;
+  const candidate = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`;
+  try {
+    const url = new URL(candidate);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined;
+    return url.toString();
+  } catch (err) {
+    return undefined;
+  }
+}
+
 function shapeRow(row) {
   return {
     id: row.id,
@@ -111,6 +126,7 @@ function shapeRow(row) {
     dueDate: dateOnly(row.due_date),
     responseStatus: row.response_status || '',
     linkedReference: row.linked_reference || '',
+    externalLink: row.external_link || '',
     fileName: row.file_name || '',
     fileMime: row.file_mime || '',
     fileSize: Number(row.file_size) || 0,
@@ -146,6 +162,8 @@ function validateDocumentInput(body = {}) {
   const revision = (text(body.revision) || 'Rev 0').slice(0, 40);
   const authorCompany = text(body.authorCompany).slice(0, 200);
   const description = text(body.description).slice(0, 4000);
+  const externalLink = parseExternalLink(body.externalLink);
+  if (externalLink === undefined) errors.push('Enter a valid http or https link.');
 
   let approvalStatus = text(body.approvalStatus) || 'draft';
   if (kind === 'correspondence') approvalStatus = 'draft';
@@ -191,7 +209,8 @@ function validateDocumentInput(body = {}) {
       recipient: recipient || null,
       due_date: dueDate,
       response_status: responseStatus || null,
-      linked_reference: linkedReference || null
+      linked_reference: linkedReference || null,
+      external_link: externalLink || null
     }
   };
 }
@@ -316,14 +335,14 @@ function createDocumentRegisterModule({
         `INSERT INTO project_documents
           (project_id, kind, discipline, doc_code, title, revision, issue_date, author_company,
            approval_status, description, correspondence_type, sender, recipient, due_date,
-           response_status, linked_reference, file_key, file_name, file_mime, file_size, uploaded_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+           response_status, linked_reference, external_link, file_key, file_name, file_mime, file_size, uploaded_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
          RETURNING *`,
         [
           projectId, v.kind, v.discipline, v.doc_code, v.title, v.revision, v.issue_date,
           v.author_company || null, v.approval_status, v.description || null,
           v.correspondence_type, v.sender, v.recipient, v.due_date, v.response_status,
-          v.linked_reference, file.key, file.name, file.mime, file.size, req.userId || null
+          v.linked_reference, v.external_link, file.key, file.name, file.mime, file.size, req.userId || null
         ]
       );
       storedKey = null;
@@ -334,7 +353,7 @@ function createDocumentRegisterModule({
         targetType: 'project',
         targetId: projectId,
         summary: `${v.kind === 'correspondence' ? 'Logged correspondence' : 'Logged document'} ${v.doc_code}`,
-        detail: { kind: v.kind, docCode: v.doc_code, title: v.title, hasAttachment: Boolean(file.key) }
+        detail: { kind: v.kind, docCode: v.doc_code, title: v.title, hasAttachment: Boolean(file.key), hasExternalLink: Boolean(v.external_link) }
       });
 
       res.status(201).json({ document: shapeRow(row) });
