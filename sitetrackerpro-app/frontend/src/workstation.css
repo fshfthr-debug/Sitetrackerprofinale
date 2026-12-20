@@ -1368,6 +1368,8 @@ body:has(.gis-georef-overlay) .ai-launcher-wrap { display: none; }
 .gis-fullscreen-toggle:hover { border-color: var(--copper); color: var(--copper-strong); }
 .gis-fullscreen-toggle.is-active { border-color: var(--copper); color: var(--copper-strong); }
 .gis-fullscreen-toggle svg { flex: 0 0 auto; }
+/* The old map-edge drawer handles are hidden in full screen; the header toggles replace them. */
+html.workspace-fullscreen .gis-studio .drawer-tab { display: none; }
 
 html.workspace-fullscreen .gis-studio .dockable-rnd:has(.dockable-toolbar[data-toolbar='tools']),
 html.workspace-fullscreen .gis-studio .dockable-rnd:has(.dockable-toolbar[data-toolbar='nav']) {
