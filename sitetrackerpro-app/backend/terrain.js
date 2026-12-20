@@ -21,7 +21,8 @@ const crypto = require('crypto');
 const multer = require('multer');
 const { PNG } = require('pngjs');
 const proj4 = require('proj4');
-const { fromFile, writeArrayBuffer } = require('geotiff');
+const { fromFile } = require('geotiff');
+const { encodeFloat32GeoTIFF } = require('./geotiff-write');
 const { polygonsFrom, anyPolygonContains, polygonArea, computeCutFill } = require('./cut-fill');
 const { createStorage, createLocalStorage } = require('./storage');
 
@@ -804,13 +805,14 @@ module.exports = function createTerrainModule({
         imageBounds[0] + col1 * pixelX,
         imageBounds[3] - row0 * pixelY
       ];
-      const clipBuffer = Buffer.from(await writeArrayBuffer(values, {
-        height: clipHeight,
+      const clipBuffer = encodeFloat32GeoTIFF(values, {
         width: clipWidth,
-        ModelPixelScale: [pixelX, pixelY, 0],
-        ModelTiepoint: [0, 0, 0, clipBounds[0], clipBounds[3], 0],
-        GeographicTypeGeoKey: 4326
-      }));
+        height: clipHeight,
+        west: clipBounds[0],
+        north: clipBounds[3],
+        pixelX,
+        pixelY
+      });
 
       const key = storage.objectKey({ projectId, category: 'terrain', filename: 'addis-ababa-baseline-600m.tif' });
       const previewKey = `${key}.preview.f32`;

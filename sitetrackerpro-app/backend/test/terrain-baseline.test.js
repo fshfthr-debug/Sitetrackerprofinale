@@ -13,7 +13,8 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { writeArrayBuffer, fromFile } = require('geotiff');
+const { fromFile } = require('geotiff');
+const { encodeFloat32GeoTIFF } = require('../geotiff-write');
 
 const createTerrainModule = require('../terrain');
 
@@ -27,13 +28,14 @@ async function syntheticBaseline(dir) {
   for (let y = 0; y < SIZE; y += 1) {
     for (let x = 0; x < SIZE; x += 1) values[y * SIZE + x] = 2200 + (y * 0.2) + (x * 0.1);
   }
-  const buffer = Buffer.from(await writeArrayBuffer(values, {
-    height: SIZE,
+  const buffer = encodeFloat32GeoTIFF(values, {
     width: SIZE,
-    ModelPixelScale: [CELL_DEG, CELL_DEG, 0],
-    ModelTiepoint: [0, 0, 0, WEST, NORTH, 0],
-    GeographicTypeGeoKey: 4326
-  }));
+    height: SIZE,
+    west: WEST,
+    north: NORTH,
+    pixelX: CELL_DEG,
+    pixelY: CELL_DEG
+  });
   const file = path.join(dir, 'addis_ababa_cop30.tif');
   fs.writeFileSync(file, buffer);
   return file;
@@ -185,6 +187,9 @@ test('a clip around the project is written, registered and georeferenced', async
   assert.ok(Math.abs(clipBounds[0] - payload.survey.bounds[0]) < 1e-6, 'the TIFF west edge matches the row');
   assert.ok(Math.abs(clipBounds[3] - payload.survey.bounds[3]) < 1e-6, 'the TIFF north edge matches the row');
   assert.equal(image.getGeoKeys().GeographicTypeGeoKey, 4326);
+  const [storedBand] = await image.readRasters({ samples: [0], interleave: false });
+  assert.ok(Math.min(...storedBand) > 2000, 'stored clip keeps metre values instead of 8-bit clamping');
+  assert.ok(Math.max(...storedBand) < 3000, 'stored clip keeps metre values in range');
 
   const previewKey = harness.inserted[0].preview_key;
   assert.ok(harness.writes.get(previewKey), 'the preview grid was written');
