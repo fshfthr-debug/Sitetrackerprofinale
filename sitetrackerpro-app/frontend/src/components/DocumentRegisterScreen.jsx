@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import axios from 'axios';
 import Icon from '../ui/Icon';
 import { tr } from '../i18n/ui';
@@ -1279,7 +1280,7 @@ export default function DocumentRegisterScreen({ token, activeProject, setCurren
         </div>
       )}
 
-      {historyDoc && (
+      {historyDoc && createPortal(
         <div
           className="overlay doc-modal-overlay"
           onMouseDown={event => { if (event.target === event.currentTarget) closeHistory(); }}
@@ -1449,7 +1450,8 @@ export default function DocumentRegisterScreen({ token, activeProject, setCurren
               </form>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
