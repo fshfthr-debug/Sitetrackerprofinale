@@ -483,9 +483,9 @@ html[data-gis-theme='light'] .map-hud-btn.active {
 .gis-studio .maplibregl-ctrl-attrib { background: rgb(var(--navy-rgb) / 0.72) !important; }
 .gis-studio .maplibregl-ctrl-attrib a { color: var(--chrome-ink-3); }
 
-/* Toasts */
+/* Toasts: below the drawing bar so Undo, Clear and the tool hint stay usable. */
 .gis-toasts {
-  position: absolute; top: 54px; left: 50%; transform: translateX(-50%); z-index: 32;
+  position: absolute; top: 96px; left: 50%; transform: translateX(-50%); z-index: 32;
   display: flex; flex-direction: column; gap: 6px; max-width: min(560px, 60vw);
 }
 .gis-toast {
@@ -558,7 +558,7 @@ html[data-gis-theme='light'] .map-hud-btn.active {
 
 /* -------------------------------------------------------- contextual toolbar */
 .map-subbar {
-  position: absolute; top: 46px; left: calc(var(--dock-w) + 20px); right: calc(var(--inspector-w) + 24px);
+  position: absolute; top: 46px; left: calc(var(--dock-w) + 20px); right: calc(var(--inspector-w) + 64px);
   z-index: 24; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px;
   border-radius: 9px; background: rgb(var(--navy-rgb) / 0.84);
   -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2);
@@ -591,7 +591,7 @@ html[data-gis-theme='light'] .map-hud-btn.active {
 .subbar-action:disabled { opacity: 0.42; cursor: default; }
 .subbar-action:disabled:hover { background: rgba(255, 255, 255, 0.05); }
 .subbar-action.primary { background: var(--copper); border-color: var(--copper); color: #ffffff; font-weight: 600; }
-.subbar-hint { font-size: var(--text-micro); color: var(--chrome-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.subbar-hint { flex: 1 1 0; min-width: 0; font-size: var(--text-micro); color: var(--chrome-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
 
 /* ---------------------------------------------------------------- telemetry */
 .telemetry {
@@ -1134,9 +1134,9 @@ html[data-gis-theme='light'] .gis-studio {
   .gis-studio .map-top { left: calc(var(--rail-w) + var(--dock-w) + 24px); right: calc(var(--inspector-w) + 68px); }
   .gis-studio:has(.gis-rail.collapsed) .map-top { left: calc(var(--dock-w) + 24px); }
   .gis-studio:has(.gis-inspector.collapsed) .map-top { right: 68px; }
-  .gis-studio .map-subbar { left: calc(var(--rail-w) + var(--dock-w) + 20px); right: calc(var(--inspector-w) + 24px); }
+  .gis-studio .map-subbar { left: calc(var(--rail-w) + var(--dock-w) + 20px); right: calc(var(--inspector-w) + 64px); }
   .gis-studio:has(.gis-rail.collapsed) .map-subbar { left: calc(var(--dock-w) + 20px); }
-  .gis-studio:has(.gis-inspector.collapsed) .map-subbar { right: 12px; }
+  .gis-studio:has(.gis-inspector.collapsed) .map-subbar { right: 64px; }
   .gis-stage:has(.gis-inspector:not(.collapsed)) .maplibregl-ctrl-top-right { right: calc(var(--inspector-w) + 16px); }
 
   /* View bar anchored to the bottom edge, just above the telemetry bar, and centred in the
@@ -1346,3 +1346,72 @@ html[data-gis-theme='light'] .gis-studio {
 /* The floating assistant button steps aside while the georeferencing slide-over is open,
    so it never sits on top of its fields. */
 body:has(.gis-georef-overlay) .ai-launcher-wrap { display: none; }
+
+/* ---------------------------------------------------------------------------
+   Full-screen Map & GIS header
+
+   The Layers toggle anchors the top-left and the Inspector toggle sits directly
+   left of Exit Full Screen on the top-right. The search row stays on the same
+   header line, the drawing bar starts below it and the toast clears both.
+   --------------------------------------------------------------------------- */
+.gis-fullscreen-toggle {
+  position: fixed; top: 10px; z-index: 630;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 10px; border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-raised); color: var(--text-primary);
+  font-family: inherit; font-size: 11px; font-weight: 650; cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+}
+.gis-fullscreen-toggle--layers { left: 12px; }
+.gis-fullscreen-toggle--inspector { right: 148px; transform: translateX(-30px); }
+.gis-fullscreen-toggle:hover { border-color: var(--copper); color: var(--copper-strong); }
+.gis-fullscreen-toggle.is-active { border-color: var(--copper); color: var(--copper-strong); }
+.gis-fullscreen-toggle svg { flex: 0 0 auto; }
+
+html.workspace-fullscreen .gis-studio .dockable-rnd:has(.dockable-toolbar[data-toolbar='tools']),
+html.workspace-fullscreen .gis-studio .dockable-rnd:has(.dockable-toolbar[data-toolbar='nav']) {
+  margin-top: 44px;
+}
+html.workspace-fullscreen .gis-studio .map-top {
+  top: 10px !important;
+  left: calc(var(--rail-w) + var(--dock-w) + 24px) !important;
+  right: 300px !important;
+}
+html.workspace-fullscreen .gis-studio:has(.gis-rail.collapsed) .map-top { left: 112px !important; }
+html.workspace-fullscreen .gis-studio:has(.map-subbar) .map-top { top: 10px !important; }
+html.workspace-fullscreen .gis-studio .map-subbar {
+  top: 50px !important;
+  right: 64px !important;
+}
+html.workspace-fullscreen .gis-studio:has(.gis-inspector:not(.collapsed)) .map-subbar {
+  right: calc(var(--inspector-w) + 64px) !important;
+}
+html.workspace-fullscreen .gis-studio .gis-toasts { top: 96px !important; }
+
+@media (max-width: 1023px) {
+  html.workspace-fullscreen .gis-studio .map-top,
+  html.workspace-fullscreen .gis-studio:has(.gis-rail.collapsed) .map-top,
+  html.workspace-fullscreen .gis-studio:has(.map-subbar) .map-top {
+    top: 54px !important;
+    left: 64px !important;
+    right: 64px !important;
+    flex-wrap: nowrap;
+  }
+  html.workspace-fullscreen .gis-studio .map-top .map-badge { display: none; }
+  html.workspace-fullscreen .gis-studio .map-subbar {
+    top: 96px !important;
+    left: 64px !important;
+    right: 64px !important;
+  }
+  html.workspace-fullscreen .gis-studio:has(.map-subbar) .gis-toasts { top: 138px !important; }
+}
+
+/* Outside full-screen, the search row drops below an active drawing bar; the toast follows it. */
+.gis-studio:has(.map-subbar) .gis-toasts { top: 132px; }
+@media (max-width: 1000px) {
+  .gis-studio:has(.map-subbar) .gis-toasts { top: 166px; }
+}
+@media (max-width: 760px) {
+  .gis-studio:has(.map-subbar) .gis-toasts { top: 96px; }
+}

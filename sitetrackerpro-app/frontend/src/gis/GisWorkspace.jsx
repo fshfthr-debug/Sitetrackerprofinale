@@ -3630,6 +3630,31 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
         )}
       </div>
 
+      {fullscreen && (
+        <>
+          <button
+            type="button"
+            className={`gis-fullscreen-toggle gis-fullscreen-toggle--layers${leftOpen ? ' is-active' : ''}`}
+            onClick={toggleLeftDrawer}
+            aria-pressed={Boolean(leftOpen)}
+            title={tr('Layers')}
+            aria-label={tr('Layers')}
+          >
+            <Icon name="layers" size={14} /><span>{tr('Layers')}</span>
+          </button>
+          <button
+            type="button"
+            className={`gis-fullscreen-toggle gis-fullscreen-toggle--inspector${inspectorOpen ? ' is-active' : ''}`}
+            onClick={toggleInspectorDrawer}
+            aria-pressed={Boolean(inspectorOpen)}
+            title={tr('Inspector')}
+            aria-label={tr('Inspector')}
+          >
+            <Icon name="panel" size={14} /><span>{tr('Inspector')}</span>
+          </button>
+        </>
+      )}
+
       <StatusBar
         cursor={cursor}
         zoom={zoom}

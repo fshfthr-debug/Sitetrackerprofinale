@@ -98,7 +98,21 @@
   transition: box-shadow 140ms linear, opacity 140ms linear;
 }
 
-.dockable-toolbar[data-toolbar='actions'] { flex-direction: row; }
+/* The bottom action rail sizes to its content so every action label stays whole. */
+.dockable-toolbar[data-toolbar='actions'] {
+  flex-direction: row;
+  width: fit-content;
+  min-width: 0;
+  max-width: none;
+}
+.dockable-rnd--actions { overflow: visible; }
+.dockable-rnd--actions .dockable-toolbar[data-toolbar='actions'] { min-width: max-content; }
+.dockable-toolbar[data-toolbar='actions'] .dt-body {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+.dockable-toolbar[data-toolbar='actions'] .map-hud { max-width: none; }
+.dockable-rnd--actions .gis-rnd-handle { display: none; }
 
 /* The grip: six dots, the only part that starts a drag. */
 .dt-grip {

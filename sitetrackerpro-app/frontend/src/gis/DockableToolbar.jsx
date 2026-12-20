@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { tr } from '../i18n/ui';
 import Icon from '../ui/Icon';
 import GisHudRnd, {
@@ -40,30 +40,77 @@ export default function DockableToolbar({
   const [layout, setLayout] = useState(getGisLayout);
   useEffect(() => subscribeGisLayout(setLayout), []);
 
+  const toolbarRef = useRef(null);
+  const [actionsWidth, setActionsWidth] = useState(null);
+
   const state = layout[id] || {};
   const collapsed = Boolean(state.collapsed);
   const meta = TOOLBAR_SIZES[id] || TOOLBAR_SIZES.tools;
 
+  // The bottom map action bar is sized to its content (w-auto / max-content) so "Ethiopia"
+  // and future actions are never clipped inside a fixed pixel width. React-Rnd needs a number,
+  // so measure the visible buttons plus the grip, chevron, gaps and border once after render.
+  useEffect(() => {
+    if (id !== 'actions') return undefined;
+    const node = toolbarRef.current;
+    if (!node) return undefined;
+    const measure = () => {
+      if (collapsed) { setActionsWidth(null); return; }
+      const style = window.getComputedStyle(node);
+      const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+      const gap = parseFloat(style.columnGap || style.gap) || 0;
+      const body = node.querySelector('.dt-body');
+      const hud = node.querySelector('.map-hud');
+      const fixedChildren = Array.from(node.children).filter(child => child !== body);
+      const fixedWidth = fixedChildren.reduce((sum, child) => sum + child.offsetWidth, 0);
+      const gapCount = Math.max(0, node.children.length - 1);
+      const buttons = hud ? Array.from(hud.children).filter(child => child.offsetWidth > 0) : [];
+      const hudStyle = hud ? window.getComputedStyle(hud) : null;
+      const hudGap = hudStyle ? (parseFloat(hudStyle.columnGap || hudStyle.gap) || 0) : 0;
+      const contentWidth = hud
+        ? buttons.reduce((sum, child) => sum + child.offsetWidth, 0) + hudGap * Math.max(0, buttons.length - 1)
+        : (body ? body.scrollWidth : 0);
+      const next = Math.ceil(padX + gap * gapCount + fixedWidth + contentWidth + 2);
+      setActionsWidth(current => (current === next ? current : next));
+    };
+    measure();
+    const timer = window.setTimeout(measure, 140);
+    window.addEventListener('resize', measure);
+    let observer = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(measure);
+      observer.observe(node);
+      node.querySelectorAll('button').forEach(button => observer.observe(button));
+    }
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', measure);
+      if (observer) observer.disconnect();
+    };
+  }, [id, collapsed]);
+
+  const contentWidth = id === 'actions' && actionsWidth ? actionsWidth : meta.width;
+
   const defaults = ({ width: parentWidth, height: parentHeight }) => {
     if (defaultDock === 'right') {
       return {
-        width: meta.width,
+        width: contentWidth,
         height: meta.height,
-        x: Math.max(12, parentWidth - rightInset - meta.width - 12),
+        x: Math.max(12, parentWidth - rightInset - contentWidth - 12),
         y: 12
       };
     }
     if (defaultDock === 'bottom') {
-      const free = Math.max(meta.width, parentWidth - leftInset - rightInset);
+      const free = Math.max(contentWidth, parentWidth - leftInset - rightInset);
       return {
-        width: meta.width,
+        width: contentWidth,
         height: meta.height,
-        x: Math.max(12, Math.round(leftInset + (free - meta.width) / 2)),
+        x: Math.max(12, Math.round(leftInset + (free - contentWidth) / 2)),
         y: Math.max(12, parentHeight - meta.height - 12)
       };
     }
     return {
-      width: meta.width,
+      width: contentWidth,
       height: meta.height,
       x: Math.max(12, 12 + leftInset),
       y: 12
@@ -71,6 +118,9 @@ export default function DockableToolbar({
   };
 
   const toggleCollapsed = () => updateGisLayoutEntry(id, { collapsed: !collapsed });
+  const fixedSize = collapsed
+    ? { width: 42, height: 36 }
+    : (id === 'actions' && actionsWidth ? { width: actionsWidth, height: meta.height } : null);
 
   return (
     <GisHudRnd
@@ -79,11 +129,12 @@ export default function DockableToolbar({
       defaults={defaults}
       minWidth={meta.minWidth}
       minHeight={meta.minHeight}
-      sizeOverride={collapsed ? { width: 42, height: 36 } : null}
+      sizeOverride={fixedSize}
       zIndex={29}
-      className={`dockable-rnd${collapsed ? ' is-collapsed' : ''}${className ? ` ${className}` : ''}`}
+      className={`dockable-rnd${collapsed ? ' is-collapsed' : ''}${id === 'actions' ? ' dockable-rnd--actions' : ''}${className ? ` ${className}` : ''}`}
     >
       <div
+        ref={toolbarRef}
         className={`dockable-toolbar${collapsed ? ' is-collapsed' : ''}`}
         data-toolbar={id}
         role="toolbar"
