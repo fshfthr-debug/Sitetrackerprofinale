@@ -2,11 +2,28 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { tr } from '../i18n/ui';
 import axios from 'axios';
+import proj4 from 'proj4';
 import { getWorkspaceSettings } from '../shell/workspaceSettings';
 import { clearPendingEdit, registerPendingEdit } from '../shell/syncStatus';
 import AlignmentPreviewMap from './AlignmentPreviewMap';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
+const WGS84_DEF = '+proj=longlat +datum=WGS84 +no_defs';
+const UTM37N_DEF = '+proj=utm +zone=37 +datum=WGS84 +units=m +no_defs';
+
+// Pair rows show the survey point in lon/lat and in projected EPSG:32637 metres.
+function utm37Point(longitude, latitude) {
+  if (longitude === null || longitude === undefined || latitude === null || latitude === undefined) return null;
+  const lon = Number(longitude);
+  const lat = Number(latitude);
+  if (!Number.isFinite(lon) || !Number.isFinite(lat)) return null;
+  try {
+    const [easting, northing] = proj4(WGS84_DEF, UTM37N_DEF, [lon, lat]);
+    return Number.isFinite(easting) && Number.isFinite(northing) ? { easting, northing } : null;
+  } catch (err) {
+    return null;
+  }
+}
 
 const styles = {
   card: { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: '8px', padding: '14px', marginTop: '12px' },
@@ -35,7 +52,8 @@ const styles = {
   success: { background: '#eef7ee', border: '1px solid #b7d9b7', color: '#235b2c', padding: '7px 9px', borderRadius: '5px', fontSize: '12px', margin: '5px 0' },
   error: { background: 'var(--danger-soft)', border: '1px solid var(--danger-soft)', color: 'var(--danger)', padding: '7px 9px', borderRadius: '5px', fontSize: '12px', margin: '5px 0' },
   row: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' },
-  fitRow: { display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '12px', padding: '3px 0', borderBottom: '1px solid var(--line)' }
+  fitRow: { display: 'flex', justifyContent: 'space-between', gap: '6px', fontSize: '12px', padding: '3px 0', borderBottom: '1px solid var(--line)' },
+  fitRowWarning: { color: 'var(--amber)', background: 'var(--amber-soft)', fontWeight: 600, paddingLeft: '6px', paddingRight: '6px', borderRadius: '4px' }
 };
 
 const valueOrNull = value => (value === '' || value === null || value === undefined ? null : Number(value));
@@ -123,6 +141,10 @@ export default function Georeferencing({
 
   const availableControls = controls.filter(control => !points.some(item => item.controlPointId === control.id));
   const projectedCrs = (crsList || []).filter(item => item.units === 'metres');
+  const pairRows = useMemo(() => points.map(item => ({
+    ...item,
+    utm37: utm37Point(item.longitude, item.latitude)
+  })), [points]);
 
   const applyGeoref = data => {
     setGeoref(data);
@@ -467,7 +489,10 @@ export default function Georeferencing({
           <>
             <div style={styles.fitRow}><span>{tr('Saved fit')}</span><strong>{show(preview.rotationDeg, 6)}° · scale {show(preview.scale, 9)}</strong></div>
             <div style={styles.fitRow}><span>{tr('Footprint on the ground')}</span><strong>{show(preview.sample.groundWidthMetres, 1)} × {show(preview.sample.groundDepthMetres, 1)} m</strong></div>
-            <div style={styles.fitRow}><span>{tr('Pair check')}</span><strong>{preview.pairCount} pairs · max {show(preview.maxResidual, 4)} m</strong></div>
+            <div style={{ ...styles.fitRow, ...(Number(preview.maxResidual) > 0.05 ? styles.fitRowWarning : null) }}>
+              <span>{tr('Pair check')}</span>
+              <strong>{preview.pairCount} pairs · max {show(preview.maxResidual, 4)} m</strong>
+            </div>
 
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', margin: '8px 0' }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: 'var(--ink-3)' }}>
@@ -611,23 +636,27 @@ export default function Georeferencing({
                   <th style={styles.th}>{tr('Point')}</th>
                   <th style={styles.th}>{tr('Model E / N / H')}</th>
                   <th style={styles.th}>{tr('Survey lon / lat')}</th>
+                  <th style={styles.th}>{tr('Projected EPSG:32637 E / N (m)')}</th>
                   <th style={styles.th} />
                 </tr>
               </thead>
               <tbody ref={pairsListRef}>
-                {points.map(item => (
-                  <tr key={item.id}>
-                    <td style={styles.td}>{item.pointName}</td>
+                {pairRows.map(pair => (
+                  <tr key={pair.id}>
+                    <td style={styles.td}>{pair.pointName}</td>
                     <td style={styles.td}>
-                      {show(item.modelEast, 3)} / {show(item.modelNorth, 3)} / {show(item.modelUp, 3)}
+                      {show(pair.modelEast, 3)} / {show(pair.modelNorth, 3)} / {show(pair.modelUp, 3)}
                     </td>
-                    <td style={styles.td}>{show(item.longitude, 6)} / {show(item.latitude, 6)}</td>
+                    <td style={styles.td}>{show(pair.longitude, 6)} / {show(pair.latitude, 6)}</td>
+                    <td style={styles.td}>
+                      {pair.utm37 ? `${show(pair.utm37.easting, 3)} / ${show(pair.utm37.northing, 3)}` : '—'}
+                    </td>
                     <td style={styles.td}>
                       <button
-                        id={`alignment-delete-${item.id}`}
-                        onClick={() => removePair(item.id)}
+                        id={`alignment-delete-${pair.id}`}
+                        onClick={() => removePair(pair.id)}
                         style={{ ...styles.buttonSmall, color: 'var(--danger)' }}
-                        aria-label={`Remove alignment pair for ${item.pointName}`}
+                        aria-label={`Remove alignment pair for ${pair.pointName}`}
                       >
                         Remove
                       </button>
