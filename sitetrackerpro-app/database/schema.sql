@@ -895,4 +895,27 @@ CREATE INDEX IF NOT EXISTS project_documents_due_idx
   ON project_documents (project_id, kind, due_date)
   WHERE kind = 'correspondence';
 
+-- One row per issue of a controlled document (Rev 0, Rev 1, IFC...), kept over time.
+CREATE TABLE IF NOT EXISTS project_document_revisions (
+  id                 SERIAL PRIMARY KEY,
+  project_id         INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  document_id        INTEGER NOT NULL REFERENCES project_documents(id) ON DELETE CASCADE,
+  revision           VARCHAR(40) NOT NULL,
+  issue_date         DATE,
+  approval_status    VARCHAR(30) NOT NULL DEFAULT 'draft',
+  author_company     VARCHAR(200),
+  description        TEXT,
+  external_link      TEXT,
+  file_key           TEXT,
+  file_name          VARCHAR(255),
+  file_mime          VARCHAR(150),
+  file_size          BIGINT,
+  recorded_by        INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at         TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS project_document_revisions_doc_idx
+  ON project_document_revisions (document_id, issue_date ASC NULLS LAST, id ASC);
+CREATE INDEX IF NOT EXISTS project_document_revisions_project_idx
+  ON project_document_revisions (project_id);
+
 -- ==================== END OF SCHEMA ====================

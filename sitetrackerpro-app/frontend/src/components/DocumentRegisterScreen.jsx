@@ -75,6 +75,34 @@ const formatBytes = bytes => {
 
 const isHttpLink = value => /^https?:\/\//i.test(String(value || ''));
 
+const nextRevision = (current, used = []) => {
+  const usedSet = new Set(used);
+  const order = current === 'Rev 0'
+    ? ['Rev 1', 'IFC', 'Rev 2']
+    : current === 'Rev 1'
+      ? ['IFC', 'Rev 2']
+      : current === 'IFC'
+        ? ['Rev 2']
+        : ['IFC', 'Rev 1', 'Rev 0'];
+  return order.find(value => !usedSet.has(value))
+    || REVISIONS.find(value => !usedSet.has(value))
+    || REVISIONS[0];
+};
+
+const makeRevisionForm = doc => {
+  const used = (doc.revisionHistory || []).map(item => item.revision);
+  const revision = nextRevision(doc.revision, used);
+  return {
+    revision,
+    issueDate: todayIso(),
+    approvalStatus: revision === 'IFC' ? 'approved_ifc' : 'under_review',
+    authorCompany: doc.authorCompany || '',
+    description: '',
+    externalLink: '',
+    file: null
+  };
+};
+
 export function isOverdue(entry, today = todayIso()) {
   if (!entry || entry.kind !== 'correspondence') return false;
   if (entry.responseStatus !== 'awaiting') return false;
@@ -132,6 +160,10 @@ export default function DocumentRegisterScreen({ token, activeProject, setCurren
   const [downloadingId, setDownloadingId] = useState(null);
   const [linkOptions, setLinkOptions] = useState({ boq: [], wbs: [] });
   const [linkLoading, setLinkLoading] = useState(false);
+  const [historyDocId, setHistoryDocId] = useState(null);
+  const [revisionForm, setRevisionForm] = useState(() => makeRevisionForm({ revision: 'Rev 0', revisionHistory: [] }));
+  const [revisionSaving, setRevisionSaving] = useState(false);
+  const [revisionError, setRevisionError] = useState('');
 
   const authHeaders = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token]);
 
@@ -159,6 +191,8 @@ export default function DocumentRegisterScreen({ token, activeProject, setCurren
     setNotice('');
     setError('');
     setFormOpen(false);
+    setHistoryDocId(null);
+    setRevisionError('');
     setFilters({ ...EMPTY_FILTERS });
     setActiveTab('documents');
   }, [projectId]);
@@ -171,6 +205,18 @@ export default function DocumentRegisterScreen({ token, activeProject, setCurren
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [formOpen, saving]);
+
+  useEffect(() => {
+    if (!historyDocId) return undefined;
+    const onKey = event => {
+      if (event.key === 'Escape' && !revisionSaving) {
+        setHistoryDocId(null);
+        setRevisionError('');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [historyDocId, revisionSaving]);
 
   // The linked reference is chosen from the project's real BOQ lines and WBS tasks, so a
   // correspondence entry points at a record the rest of the project already uses.
@@ -211,6 +257,7 @@ export default function DocumentRegisterScreen({ token, activeProject, setCurren
 
   const documents = useMemo(() => entries.filter(entry => entry.kind === 'document'), [entries]);
   const correspondence = useMemo(() => entries.filter(entry => entry.kind === 'correspondence'), [entries]);
+  const historyDoc = useMemo(() => documents.find(doc => doc.id === historyDocId) || null, [documents, historyDocId]);
 
   const approvedDocuments = useMemo(
     () => documents.filter(entry => entry.approvalStatus === 'approved_ifc').length,
@@ -234,11 +281,13 @@ export default function DocumentRegisterScreen({ token, activeProject, setCurren
     const code = filters.code.trim().toLowerCase();
     const author = filters.author.trim().toLowerCase();
     return documents.filter(doc => {
-      if (search && !`${doc.title || ''} ${doc.description || ''} ${doc.revision || ''}`.toLowerCase().includes(search)) return false;
+      const history = doc.revisionHistory || [];
+      const historyText = history.map(item => `${item.revision || ''} ${item.description || ''}`).join(' ');
+      if (search && !`${doc.title || ''} ${doc.description || ''} ${doc.revision || ''} ${historyText}`.toLowerCase().includes(search)) return false;
       if (code && !String(doc.docCode || '').toLowerCase().includes(code)) return false;
       if (author && !String(doc.authorCompany || '').toLowerCase().includes(author)) return false;
       if (filters.discipline !== 'all' && doc.discipline !== filters.discipline) return false;
-      if (filters.revision !== 'all' && doc.revision !== filters.revision) return false;
+      if (filters.revision !== 'all' && doc.revision !== filters.revision && !history.some(item => item.revision === filters.revision)) return false;
       if (filters.status !== 'all' && doc.approvalStatus !== filters.status) return false;
       const issued = String(doc.issueDate || '').slice(0, 10);
       if (filters.from && (!issued || issued < filters.from)) return false;
@@ -411,6 +460,92 @@ export default function DocumentRegisterScreen({ token, activeProject, setCurren
     }
   };
 
+  const openHistory = doc => {
+    setHistoryDocId(doc.id);
+    setRevisionForm(makeRevisionForm(doc));
+    setRevisionError('');
+    setNotice('');
+    setError('');
+  };
+
+  const closeHistory = () => {
+    if (revisionSaving) return;
+    setHistoryDocId(null);
+    setRevisionError('');
+  };
+
+  const updateRevisionField = (key, value) => setRevisionForm(prev => {
+    const next = { ...prev, [key]: value };
+    if (key === 'revision') {
+      if (value === 'IFC') next.approvalStatus = 'approved_ifc';
+      else if (prev.approvalStatus === 'approved_ifc') next.approvalStatus = 'under_review';
+    }
+    return next;
+  });
+
+  const submitRevision = async event => {
+    event.preventDefault();
+    if (revisionSaving || !historyDoc || !projectId) return;
+    setRevisionError('');
+    if (!revisionForm.revision) {
+      setRevisionError(tr('Choose a revision.'));
+      return;
+    }
+
+    const payload = new FormData();
+    payload.append('revision', revisionForm.revision);
+    payload.append('issueDate', revisionForm.issueDate || todayIso());
+    payload.append('approvalStatus', revisionForm.approvalStatus);
+    payload.append('authorCompany', revisionForm.authorCompany.trim());
+    payload.append('description', revisionForm.description.trim());
+    payload.append('externalLink', revisionForm.externalLink.trim());
+    if (revisionForm.file) payload.append('file', revisionForm.file);
+
+    setRevisionSaving(true);
+    try {
+      const response = await axios.post(
+        `${API_URL}/api/projects/${projectId}/documents/${historyDoc.id}/revisions`,
+        payload,
+        { headers: authHeaders }
+      );
+      const updated = response.data?.document;
+      if (updated) {
+        setEntries(prev => prev.map(item => (item.id === updated.id ? updated : item)));
+        setRevisionForm(makeRevisionForm(updated));
+        setNotice(`${tr('Revision')} ${updated.revision} ${tr('added to')} ${updated.docCode}.`);
+      }
+    } catch (err) {
+      setRevisionError(err.response?.data?.error || tr('The revision could not be saved. Try again.'));
+    } finally {
+      setRevisionSaving(false);
+    }
+  };
+
+  const downloadRevisionAttachment = async (doc, revision) => {
+    if (!projectId || !revision.hasAttachment || downloadingId) return;
+    const key = `rev-${revision.id}`;
+    setDownloadingId(key);
+    setError('');
+    try {
+      const response = await axios.get(
+        `${API_URL}/api/projects/${projectId}/documents/${doc.id}/revisions/${revision.id}/file`,
+        { headers: authHeaders, responseType: 'blob' }
+      );
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = revision.fileName || `${doc.docCode || 'attachment'}-${revision.revision}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setError(err.response?.data?.error || tr('The revision attachment could not be downloaded.'));
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
   if (!activeProject) {
     return (
       <div className="page doc-reg-page">
@@ -438,6 +573,7 @@ export default function DocumentRegisterScreen({ token, activeProject, setCurren
   const isDocumentsTab = activeTab === 'documents';
   const visibleCount = isDocumentsTab ? filteredDocuments.length : filteredCorrespondence.length;
   const totalCount = isDocumentsTab ? documents.length : correspondence.length;
+  const historyEntries = historyDoc ? (historyDoc.revisionHistory || []) : [];
 
   return (
     <div className="page doc-reg-page">
@@ -686,7 +822,34 @@ export default function DocumentRegisterScreen({ token, activeProject, setCurren
                     </td>
                     <td data-label={tr('Discipline')}><span className="doc-discipline">{labelFor(DISCIPLINES, doc.discipline)}</span></td>
                     <td data-label={tr('Revision')}>
-                      <span className={`doc-revision${doc.revision === 'IFC' ? ' is-ifc' : ''}`}>{doc.revision || '—'}</span>
+                      <div className="doc-revision-cell">
+                        <span className={`doc-revision${doc.revision === 'IFC' ? ' is-ifc' : ''}`}>{doc.revision || '—'}</span>
+                        {(doc.revisionHistory || []).length > 0 && (
+                          <div className="doc-revision-track" aria-label={`${tr('Revision history')} ${doc.docCode}`}>
+                            {(doc.revisionHistory || []).map((rev, index) => (
+                              <React.Fragment key={rev.id}>
+                                {index > 0 && <span className="doc-revision-arrow" aria-hidden="true">→</span>}
+                                <button
+                                  type="button"
+                                  className={`doc-rev-chip${rev.revision === 'IFC' ? ' is-ifc' : ''}${rev.revision === doc.revision ? ' is-current' : ''}`}
+                                  onClick={() => openHistory(doc)}
+                                  title={`${rev.revision} · ${formatDate(rev.issueDate)} · ${labelFor(APPROVAL_STATUSES, rev.approvalStatus)}`}
+                                >
+                                  {rev.revision}
+                                </button>
+                              </React.Fragment>
+                            ))}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          className="doc-history-btn"
+                          onClick={() => openHistory(doc)}
+                          aria-label={`${tr('Revision history')} ${doc.docCode}`}
+                        >
+                          <Icon name="clock" size={11} /> {tr('History')}{(doc.revisionHistory || []).length ? ` (${doc.revisionHistory.length})` : ''}
+                        </button>
+                      </div>
                     </td>
                     <td data-label={tr('Issue date')}>{formatDate(doc.issueDate)}</td>
                     <td data-label={tr('Author / company')}><span className="doc-muted">{doc.authorCompany || '—'}</span></td>
@@ -1112,6 +1275,179 @@ export default function DocumentRegisterScreen({ token, activeProject, setCurren
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {historyDoc && (
+        <div
+          className="overlay doc-modal-overlay"
+          onMouseDown={event => { if (event.target === event.currentTarget) closeHistory(); }}
+        >
+          <div className="doc-modal doc-history-modal" role="dialog" aria-modal="true" aria-labelledby="doc-history-title">
+            <div className="doc-modal-head">
+              <div>
+                <div className="eyebrow">{tr('Revision history')}</div>
+                <h3 id="doc-history-title">{historyDoc.docCode} · {historyDoc.title}</h3>
+                <p className="doc-history-sub">
+                  {labelFor(DISCIPLINES, historyDoc.discipline)} · {tr('Current revision')} <strong>{historyDoc.revision || '—'}</strong>
+                </p>
+              </div>
+              <button type="button" className="doc-icon-btn" onClick={closeHistory} disabled={revisionSaving} aria-label={tr('Close')}>
+                <Icon name="x" size={15} />
+              </button>
+            </div>
+
+            <div className="doc-history-body">
+              <div className="doc-history-section-head">
+                <h4>{tr('Issues over time')}</h4>
+                <span>{historyEntries.length} {tr(historyEntries.length === 1 ? 'issue' : 'issues')}</span>
+              </div>
+
+              {historyEntries.length > 0 ? (
+                <ol className="doc-rev-timeline">
+                  {historyEntries.map(rev => {
+                    const isCurrent = rev.revision === historyDoc.revision;
+                    return (
+                      <li key={rev.id} className={`doc-rev-item${isCurrent ? ' is-current' : ''}`}>
+                        <span className="doc-rev-dot" aria-hidden="true" />
+                        <div className="doc-rev-card">
+                          <div className="doc-rev-card-head">
+                            <span className={`doc-revision${rev.revision === 'IFC' ? ' is-ifc' : ''}`}>{rev.revision}</span>
+                            <span className={`doc-rev-status is-${rev.approvalStatus}`}>{labelFor(APPROVAL_STATUSES, rev.approvalStatus)}</span>
+                            {isCurrent && <span className="doc-rev-current">{tr('Current')}</span>}
+                            <span className="doc-rev-date">{formatDate(rev.issueDate)}</span>
+                          </div>
+                          {rev.authorCompany && <div className="doc-rev-author">{rev.authorCompany}</div>}
+                          {rev.description && <p className="doc-rev-notes">{rev.description}</p>}
+                          {(rev.hasAttachment || isHttpLink(rev.externalLink)) && (
+                            <div className="doc-attachments doc-rev-files">
+                              {rev.hasAttachment && (
+                                <button
+                                  type="button"
+                                  className="doc-file-btn"
+                                  onClick={() => downloadRevisionAttachment(historyDoc, rev)}
+                                  disabled={downloadingId === `rev-${rev.id}`}
+                                  title={`${rev.fileName}${rev.fileSize ? ` · ${formatBytes(rev.fileSize)}` : ''}`}
+                                >
+                                  <Icon name="download" size={12} />
+                                  <span>{rev.fileName}</span>
+                                </button>
+                              )}
+                              {isHttpLink(rev.externalLink) && (
+                                <a
+                                  className="doc-file-btn doc-link-btn"
+                                  href={rev.externalLink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={rev.externalLink}
+                                >
+                                  <Icon name="globe" size={12} />
+                                  <span>{tr('Open link')}</span>
+                                </a>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : (
+                <div className="doc-history-empty">{tr('No revision history is recorded yet.')}</div>
+              )}
+
+              <form className="doc-revision-form" onSubmit={submitRevision}>
+                <div className="doc-history-section-head">
+                  <h4>{tr('Add a new revision')}</h4>
+                  <span>{tr('Log the next issue and keep the earlier issues in the timeline.')}</span>
+                </div>
+                <div className="doc-form-grid">
+                  <label className="field">
+                    <span>{tr('Revision')}</span>
+                    <select className="input" value={revisionForm.revision} onChange={event => updateRevisionField('revision', event.target.value)}>
+                      {REVISIONS.map(value => <option key={value} value={value}>{value}</option>)}
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span>{tr('Issue date')}</span>
+                    <input
+                      className="input"
+                      type="date"
+                      value={revisionForm.issueDate}
+                      onChange={event => updateRevisionField('issueDate', event.target.value)}
+                      required
+                    />
+                  </label>
+                  <label className="field">
+                    <span>{tr('Approval status')}</span>
+                    <select className="input" value={revisionForm.approvalStatus} onChange={event => updateRevisionField('approvalStatus', event.target.value)}>
+                      {APPROVAL_STATUSES.map(item => <option key={item.value} value={item.value}>{tr(item.label)}</option>)}
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span>{tr('Author / company')}</span>
+                    <input
+                      className="input"
+                      type="text"
+                      value={revisionForm.authorCompany}
+                      onChange={event => updateRevisionField('authorCompany', event.target.value)}
+                      placeholder={tr('e.g. Mesfin Engineering PLC')}
+                    />
+                  </label>
+                  <label className="field doc-field-wide">
+                    <span>{tr('Notes')} <small>{tr('What changed in this revision')}</small></span>
+                    <textarea
+                      className="input doc-textarea"
+                      rows={2}
+                      value={revisionForm.description}
+                      onChange={event => updateRevisionField('description', event.target.value)}
+                      placeholder={tr('Changes, comments or approval conditions')}
+                    />
+                  </label>
+                  <label className="field doc-field-wide">
+                    <span>{tr('External link')} <small>{tr('Optional · link to a document stored elsewhere')}</small></span>
+                    <input
+                      className="input"
+                      type="text"
+                      inputMode="url"
+                      value={revisionForm.externalLink}
+                      onChange={event => updateRevisionField('externalLink', event.target.value)}
+                      placeholder="https://example.com/documents/ARC-001-rev1"
+                    />
+                  </label>
+                  <label className="field doc-field-wide doc-file-field">
+                    <span>{tr('File attachment')} <small>{tr('Optional · max 100 MB · PDF, Office, DWG, DXF, IFC, images or ZIP')}</small></span>
+                    <input
+                      className="input"
+                      type="file"
+                      onChange={event => updateRevisionField('file', event.target.files && event.target.files[0] ? event.target.files[0] : null)}
+                    />
+                    {revisionForm.file && (
+                      <span className="doc-file-picked">
+                        <Icon name="file" size={12} /> {revisionForm.file.name} · {formatBytes(revisionForm.file.size)}
+                      </span>
+                    )}
+                  </label>
+                </div>
+
+                {revisionError && (
+                  <div className="doc-banner is-danger doc-form-error" role="alert">
+                    <Icon name="alert" size={14} /> <span>{revisionError}</span>
+                  </div>
+                )}
+
+                <div className="doc-modal-actions">
+                  <button type="button" className="btn btn-sm" onClick={closeHistory} disabled={revisionSaving}>
+                    {tr('Close')}
+                  </button>
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={revisionSaving}>
+                    <Icon name={revisionSaving ? 'clock' : 'plus'} size={13} />
+                    {revisionSaving ? tr('Saving…') : tr('Add revision')}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}
