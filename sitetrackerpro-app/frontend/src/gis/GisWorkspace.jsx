@@ -1521,6 +1521,29 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
     }
   };
 
+  const moveLayer = async (layer, direction) => {
+    if (!workspace || !workspaceId || reordering) return;
+    const ascending = [...workspace.layers].sort((a, b) => a.zIndex - b.zIndex);
+    const index = ascending.findIndex(item => String(item.id) === String(layer.id));
+    const target = direction === 'up' ? index + 1 : index - 1;
+    if (index < 0 || target < 0 || target >= ascending.length) return;
+    const reordered = [...ascending];
+    [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
+    setReordering(true);
+    setError('');
+    try {
+      const response = await axios.put(`${API_URL}/api/gis/workspaces/${projectId}/${workspaceId}/layers/order`, {
+        ids: reordered.map(item => item.id)
+      }, { headers: authHeaders });
+      setWorkspace(response.data);
+      setNotice('Layer order saved. The top layer draws over the others.');
+    } catch (err) {
+      setError(err.response?.data?.error || err.message);
+    } finally {
+      setReordering(false);
+    }
+  };
+
   const zoomToLayer = layer => {
     const payload = payloads[layer.id];
     if (!payload || !mapRef.current) return;
@@ -2699,8 +2722,11 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
 
               <div ref={layersListRef} style={{ ...styles.card, marginTop: '12px' }}>
                 <h3 style={{ marginTop: 0 }}>{tr("Layers")}</h3>
+                {layers.length > 1 && (
+                  <p style={{ ...styles.helper, marginTop: 0 }}>{tr('Use ↑ and ↓ to change the draw order. The top layer draws over the others.')}</p>
+                )}
                 {layers.length === 0 && <p style={styles.helper}>{tr('No layers yet. Add a dataset, DEM hillshade or the survey points below.')}</p>}
-                {[...layers].sort((a, b) => b.zIndex - a.zIndex).map(layer => (
+                {[...layers].sort((a, b) => b.zIndex - a.zIndex).map((layer, displayIndex, ordered) => (
                   <div key={layer.id} style={styles.layerRow}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <input
@@ -2709,7 +2735,29 @@ export default function GisWorkspace({ token, projects, activeProject, onCreateP
                         onChange={event => patchLayer(layer, { visible: event.target.checked })}
                         title={tr("Show or hide this layer")}
                       />
-                      <span style={{ flex: 1, fontSize: '13px' }}>{layer.name}</span>
+                      <span style={{ flex: 1, minWidth: 0, fontSize: '13px' }}>{layer.name}</span>
+                      <button
+                        id={`layer-up-${layer.id}`}
+                        type="button"
+                        onClick={() => moveLayer(layer, 'up')}
+                        disabled={reordering || displayIndex === 0}
+                        style={{ ...styles.buttonSmall, padding: '2px 5px', lineHeight: 1, opacity: displayIndex === 0 ? 0.4 : 1 }}
+                        title={tr('Move layer up')}
+                        aria-label={`${tr('Move layer up')}: ${layer.name}`}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        id={`layer-down-${layer.id}`}
+                        type="button"
+                        onClick={() => moveLayer(layer, 'down')}
+                        disabled={reordering || displayIndex === ordered.length - 1}
+                        style={{ ...styles.buttonSmall, padding: '2px 5px', lineHeight: 1, opacity: displayIndex === ordered.length - 1 ? 0.4 : 1 }}
+                        title={tr('Move layer down')}
+                        aria-label={`${tr('Move layer down')}: ${layer.name}`}
+                      >
+                        ↓
+                      </button>
                       <span style={styles.badge}>{layer.kind}</span>
                     </div>
                     {payloads[layer.id]?.error && (
