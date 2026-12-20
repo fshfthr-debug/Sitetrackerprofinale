@@ -296,6 +296,7 @@ module.exports = function createTerrainModule({
   requireProjectAccess,
   uploadDir,
   storage: providedStorage,
+  baselineFallbackPath = path.join(__dirname, 'basemaps', 'terrain', 'addis_ababa_cop30.tif'),
   serverError = (res, where, err) => {
     console.error(`${where} failed:`, err.message || err);
     if (!res.headersSent) res.status(500).json({ error: 'Something went wrong on our side. Please try again.' });
@@ -708,12 +709,18 @@ module.exports = function createTerrainModule({
     try {
       source = await storage.materialise(ADDIS_BASELINE.key);
     } catch (err) {
-      const missing = err.notFound || err.code === 'ENOENT';
+      const missing = err.notFound || err.code === 'ENOENT' || err.name === 'NoSuchKey' || (err.$metadata && err.$metadata.httpStatusCode === 404);
       if (!missing) throw err;
-      return res.status(503).json({
-        error: `The Addis Ababa baseline DEM is not stored yet. Upload the Copernicus GLO-30 GeoTIFF to the bucket at ${ADDIS_BASELINE.key}, then try again.`,
-        baselineKey: ADDIS_BASELINE.key
-      });
+      // The baseline also ships with the backend so the button works when the bucket copy
+      // has not been uploaded yet. A configured bucket object still takes precedence.
+      if (baselineFallbackPath && fs.existsSync(baselineFallbackPath)) {
+        source = { path: baselineFallbackPath, cleanup: async () => {} };
+      } else {
+        return res.status(503).json({
+          error: `The Addis Ababa baseline DEM is not stored yet. Upload the Copernicus GLO-30 GeoTIFF to the bucket at ${ADDIS_BASELINE.key}, then try again.`,
+          baselineKey: ADDIS_BASELINE.key
+        });
+      }
     }
 
     try {

@@ -39,7 +39,7 @@ async function syntheticBaseline(dir) {
   return file;
 }
 
-function buildHarness({ baselineFile, position = { lon: 38.7578, lat: 8.9806 } }) {
+function buildHarness({ baselineFile, position = { lon: 38.7578, lat: 8.9806 }, baselineFallbackPath = null }) {
   const routes = {};
   const writes = new Map();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stp-baseline-'));
@@ -124,7 +124,8 @@ function buildHarness({ baselineFile, position = { lon: 38.7578, lat: 8.9806 } }
     verifyToken: (req, res, next) => next && next(),
     requireProjectAccess: () => (req, res, next) => next && next(),
     uploadDir: dir,
-    storage
+    storage,
+    baselineFallbackPath
   });
 
   async function call(route, { body = {}, projectId = 7 } = {}) {
@@ -195,6 +196,16 @@ test('a missing baseline object is a clear 503 naming the bucket key', async () 
   assert.equal(status, 503);
   assert.match(payload.error, /basemaps\/terrain\/addis_ababa_cop30\.tif/);
   assert.equal(payload.baselineKey, 'basemaps/terrain/addis_ababa_cop30.tif');
+});
+
+test('the bundled baseline is used when the bucket copy is absent', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stp-cog-bundled-'));
+  const baselineFile = await syntheticBaseline(dir);
+  const harness = buildHarness({ baselineFile: null, baselineFallbackPath: baselineFile });
+  const { status, payload } = await harness.call('/api/terrain/:projectId/baseline');
+  assert.equal(status, 201, JSON.stringify(payload));
+  assert.equal(payload.survey.source, 'Addis Ababa baseline (Copernicus GLO-30)');
+  assert.ok(payload.survey.statistics.max > payload.survey.statistics.min);
 });
 
 test('a project outside Addis Ababa is refused with the extent', async () => {
