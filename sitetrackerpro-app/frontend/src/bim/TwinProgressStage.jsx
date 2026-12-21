@@ -30,7 +30,7 @@ import {
   sitePointFromTwin,
   stagePointToMetres
 } from './siteCoordinates';
-import { loadTwinModelWithConversion, twinModelUrl } from './twinModel';
+import { loadTwinModelWithConversion, TWIN_MODEL_SPAN, twinModelUrl } from './twinModel';
 import {
   applyInspectMode,
   applyTradeStage,
@@ -999,11 +999,16 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
         if (disposed) { loaded.dispose(); return; }
         modelHandle = loaded;
 
-        // The loader frames the model at TWIN_MODEL_SPAN; scale back to the real footprint so a
-        // 40 m building looks 40 m wide next to the drawn shape.
+        // The loader scales the model's longer side to TWIN_MODEL_SPAN. Undo that display
+        // scaling and set the model's width to the drawn footprint, so the building covers its
+        // real pad instead of a smaller box at the middle of it.
         const realWidth = Number(loaded.sizeMetres?.width) || 0;
+        const realDepth = Number(loaded.sizeMetres?.depth) || 0;
+        const realSpan = Math.max(realWidth, realDepth);
         const widthTarget = footprint.valid ? Math.max(footprint.widthM, 4) : 24;
-        const extra = realWidth > 0.5 ? widthTarget / realWidth : 1;
+        const extra = realWidth > 0.5 && realSpan > 0.5
+          ? (widthTarget * realSpan) / (realWidth * TWIN_MODEL_SPAN)
+          : 1;
         const holder = loaded.group;
         holder.scale.multiplyScalar(extra);
         // Turned by the saved survey rotation when there is one; the longest-edge bearing is
@@ -1035,6 +1040,9 @@ export default function TwinProgressStage({ token, projectId, projectName }) {
         grouped.forEach((list, index) => list.forEach((mesh) => register(index, mesh)));
         meshes.forEach(({ mesh, original }) => { mesh.userData.originalMaterial = original; });
 
+        // The model arrives after the scene was first built, so apply the current progress
+        // state now; otherwise every floor stays solid concrete until the scrubber moves.
+        applyVisualState(lastScrub, lastStage);
         frameScene();
         setModelStatus(`Model: ${summary.model.fileName}`);
       }).catch((err) => {

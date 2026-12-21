@@ -171,7 +171,9 @@ export function addStageEnvironment(scene, { renderer, tileSize = 60 } = {}) {
   const land = new THREE.Mesh(geometry, material);
   land.name = 'stage-land';
   land.rotation.x = -Math.PI / 2;
-  land.position.y = -0.02;
+  // Keep the generated land below the satellite patch and the model base so the two
+  // ground planes never z-fight and blink at a distance.
+  land.position.y = -0.25;
   land.scale.set(MIN_LAND, MIN_LAND, 1);
   land.receiveShadow = true;
   scene.add(land);
@@ -269,16 +271,22 @@ export function addStageEnvironment(scene, { renderer, tileSize = 60 } = {}) {
           transparent: true,
           roughness: 0.95,
           metalness: 0,
-          depthWrite: false
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2
         });
         const mesh = new THREE.Mesh(patchGeometry, patchMaterial);
         mesh.name = 'stage-ground-imagery';
         mesh.rotation.x = -Math.PI / 2;
         // The mosaic lands on whole tiles, so its middle is offset from the site by a part of a
         // tile; imagery.offsetM is that offset in metres, north positive.
-        mesh.position.set(imagery.offsetM[0], -0.01, -imagery.offsetM[1]);
+        mesh.position.set(imagery.offsetM[0], -0.02, -imagery.offsetM[1]);
         mesh.scale.set(imagery.extentM, imagery.extentM, 1);
-        mesh.renderOrder = 1;
+        // Ground is transparent at its faded edge, so it is drawn in the transparent pass. Draw
+        // it before the building's translucent active and wireframe levels; otherwise it paints
+        // over those levels because they do not write depth.
+        mesh.renderOrder = -2;
         mesh.receiveShadow = true;
         scene.add(mesh);
         imageryLayer = { mesh, imagery };
