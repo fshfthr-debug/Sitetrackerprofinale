@@ -295,11 +295,15 @@ jest.mock('./bim/twinModel', () => ({
 jest.mock('./bim/gltfFile', () => ({
   GLB_BROWSER_LIMIT_BYTES: 1000000,
   isGltfFileName: (name) => /\.(glb|gltf)$/i.test(String(name || '')),
-  tooLargeMessage: () => ''
+  tooLargeMessage: (fileName, sizeBytes) =>
+    `${fileName} is over the 100 MB a model may be. (${Math.round(Number(sizeBytes) / 1000000)} MB)`
 }));
 jest.mock('./bim/gltfLoader', () => ({
   gltfTextureWarning: () => Promise.resolve(''),
-  parseGltfBuffer: () => Promise.resolve({ scene: globalThis.__bimViewerSavedScene })
+  parseGltfBuffer: (buffer, fileName) => {
+    if (globalThis.__bimGltfParsedNames) globalThis.__bimGltfParsedNames.push(fileName);
+    return Promise.resolve({ scene: globalThis.__bimViewerSavedScene });
+  }
 }));
 jest.mock('./bim/ifcGeometry', () => ({
   colourForType: () => ({ color: '#94A3B8' }),
@@ -332,9 +336,17 @@ function makeSavedScene() {
   return scene;
 }
 
+async function flush(times = 8) {
+  for (let i = 0; i < times; i += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  }
+}
+
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   globalThis.__bimViewerSavedScene = makeSavedScene();
+  globalThis.__bimGltfParsedNames = [];
   modelFetchCalls = [];
 
   realFetch = global.fetch;
@@ -371,6 +383,7 @@ afterEach(async () => {
   container.remove();
   global.fetch = realFetch;
   delete globalThis.__bimViewerSavedScene;
+  delete globalThis.__bimGltfParsedNames;
 });
 
 test('project levels set the storey count, with the title as fallback', () => {
@@ -405,4 +418,194 @@ test('the active project model loads by itself and fills the storey count', asyn
   // The storey field follows the project's 7 levels, not the old fixed 3.
   const storeyInput = container.querySelector('input[type="number"]');
   expect(storeyInput.value).toBe('7');
+});
+
+test('switching project stops the pending download and loads the new project model', async () => {
+  const secondTwin = {
+    mode: 'ifc',
+    project: { id: 2, name: 'Depot G+2', totalStoreys: 3, typicalStoreyHeightM: 3.2 },
+    model: { id: 20, fileName: 'depot-tower.gltf' },
+    totals: { storeys: 3 },
+    storeys: [0, 1, 2].map((index) => ({ storeyIndex: index, name: index === 0 ? 'G' : `G+${index}` }))
+  };
+  let firstSignal = null;
+  let resolveFirst = null;
+  const okResponse = () => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => null },
+    arrayBuffer: () => Promise.resolve(new ArrayBuffer(32)),
+    json: () => Promise.resolve({})
+  });
+
+  global.fetch = (url, options = {}) => {
+    const href = String(url);
+    if (href.includes('/api/projects/1/twin')) {
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(TWIN_PAYLOAD) });
+    }
+    if (href.includes('/api/projects/2/twin')) {
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(secondTwin) });
+    }
+    if (href.includes('/model/9/file')) {
+      firstSignal = options.signal;
+      return new Promise((resolve) => { resolveFirst = resolve; });
+    }
+    if (href.includes('/model/20/file')) return Promise.resolve(okResponse());
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) });
+  };
+
+  await act(async () => {
+    root.render(<BimViewer token="test-token" projectId={1} activeProject={{ id: 1, name: 'NEFAS SILK MIXED-USE G+6' }} />);
+  });
+  await flush();
+  expect(firstSignal).toBeTruthy();
+  expect(firstSignal.aborted).toBe(false);
+
+  // Switch to another project while the first download is still open.
+  await act(async () => {
+    root.render(<BimViewer token="test-token" projectId={2} activeProject={{ id: 2, name: 'Depot G+2' }} />);
+  });
+  await flush();
+
+  expect(firstSignal.aborted).toBe(true);
+  expect(container.textContent).toContain('depot-tower.gltf');
+  expect(container.textContent).toContain('imported from glTF');
+  expect(container.textContent).not.toContain('nefas-silk-building.gltf');
+  expect(container.querySelector('#bim-status').textContent).not.toBe('Working…');
+
+  // Even if the old download answers after the switch, it must not be read or shown.
+  resolveFirst(okResponse());
+  await flush();
+  expect(globalThis.__bimGltfParsedNames).toEqual(['depot-tower.gltf']);
+  expect(container.textContent).toContain('depot-tower.gltf');
+  expect(container.textContent).not.toContain('nefas-silk-building.gltf');
+});
+
+test('switching to a project with no saved model clears the previous project model', async () => {
+  const emptyTwin = {
+    mode: 'parametric',
+    project: { id: 2, name: 'Empty site', totalStoreys: 2, typicalStoreyHeightM: 3.2 },
+    model: null,
+    totals: { storeys: 2 },
+    storeys: [
+      { storeyIndex: 0, name: 'G' },
+      { storeyIndex: 1, name: 'G+1' }
+    ]
+  };
+
+  global.fetch = (url, options = {}) => {
+    const href = String(url);
+    if (href.includes('/api/projects/1/twin')) {
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(TWIN_PAYLOAD) });
+    }
+    if (href.includes('/api/projects/2/twin')) {
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(emptyTwin) });
+    }
+    if (href.includes('/model/9/file')) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(32)),
+        json: () => Promise.resolve({})
+      });
+    }
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) });
+  };
+
+  await act(async () => {
+    root.render(<BimViewer token="test-token" projectId={1} activeProject={{ id: 1, name: 'NEFAS SILK MIXED-USE G+6' }} />);
+  });
+  await flush();
+  expect(container.textContent).toContain('nefas-silk-building.gltf');
+
+  await act(async () => {
+    root.render(<BimViewer token="test-token" projectId={2} activeProject={{ id: 2, name: 'Empty site' }} />);
+  });
+  await flush();
+
+  expect(container.textContent).not.toContain('nefas-silk-building.gltf');
+  expect(container.textContent).toContain('Open an IFC, GLB or glTF file to view the model');
+  expect(container.querySelector('#bim-status').textContent).not.toBe('Working…');
+  expect(container.querySelector('input[type="number"]').value).toBe('2');
+});
+
+test('opening a file by hand stops a pending project download', async () => {
+  let firstSignal = null;
+  let resolveFirst = null;
+  global.fetch = (url, options = {}) => {
+    const href = String(url);
+    if (href.includes('/api/projects/1/twin')) {
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(TWIN_PAYLOAD) });
+    }
+    if (href.includes('/model/9/file')) {
+      firstSignal = options.signal;
+      return new Promise((resolve) => { resolveFirst = resolve; });
+    }
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) });
+  };
+
+  await act(async () => {
+    root.render(<BimViewer token="test-token" projectId={1} activeProject={{ id: 1, name: 'NEFAS SILK MIXED-USE G+6' }} />);
+  });
+  await flush();
+  expect(firstSignal).toBeTruthy();
+  expect(firstSignal.aborted).toBe(false);
+
+  const input = container.querySelector('#bim-file');
+  const file = new File(['glTF'], 'manual-pick.glb', { type: 'model/gltf-binary' });
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+  await flush();
+
+  expect(firstSignal.aborted).toBe(true);
+  expect(container.textContent).toContain('manual-pick.glb');
+  expect(globalThis.__bimGltfParsedNames).toEqual(['manual-pick.glb']);
+
+  // The old project download answering late must not replace the picked file.
+  resolveFirst({
+    ok: true,
+    status: 200,
+    headers: { get: () => null },
+    arrayBuffer: () => Promise.resolve(new ArrayBuffer(32)),
+    json: () => Promise.resolve({})
+  });
+  await flush();
+  expect(container.textContent).toContain('manual-pick.glb');
+  expect(container.textContent).not.toContain('nefas-silk-building.gltf');
+});
+
+test('a project IFC over the browser limit is refused before its body is read', async () => {
+  let bodyRead = false;
+  const hugeTwin = {
+    ...TWIN_PAYLOAD,
+    model: { id: 9, fileName: 'huge-building.ifc' }
+  };
+
+  global.fetch = (url, options = {}) => {
+    const href = String(url);
+    if (href.includes('/api/projects/1/twin')) {
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(hugeTwin) });
+    }
+    if (href.includes('/model/9/file')) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: { get: (name) => (String(name).toLowerCase() === 'content-length' ? String(150 * 1024 * 1024) : null) },
+        arrayBuffer: () => { bodyRead = true; return Promise.resolve(new ArrayBuffer(32)); },
+        json: () => Promise.resolve({})
+      });
+    }
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) });
+  };
+
+  await act(async () => {
+    root.render(<BimViewer token="test-token" projectId={1} activeProject={{ id: 1, name: 'NEFAS SILK MIXED-USE G+6' }} />);
+  });
+  await flush();
+
+  expect(bodyRead).toBe(false);
+  expect(container.textContent).toContain('Could not load the project model');
+  expect(container.textContent).toContain('huge-building.ifc is over the 100 MB');
+  expect(container.querySelector('#bim-status').textContent).not.toBe('Working…');
 });

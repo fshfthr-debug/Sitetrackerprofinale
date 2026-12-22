@@ -243,9 +243,15 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
   const [cadFile, setCadFile] = useState(null);
   const [storeyCount, setStoreyCount] = useState(3);
   const [ghost, setGhost] = useState(false);
-  // Counts every manual file open, so a project model still downloading in the background
-  // never replaces the file the user picked a moment later.
-  const manualOpenRef = useRef(0);
+  // Every load (project model or a file picked by hand) gets the next number. A load
+  // only changes the stage and the status while its number is still the latest.
+  const loadTokenRef = useRef(0);
+  // The download of the active project's model, so a project switch or a manual file
+  // open can stop it at once instead of leaving it running in the background.
+  const autoLoadAbortRef = useRef(null);
+  // The project whose saved model is on the stage, or null when the user opened a
+  // local file. A model left over from another project is cleared on a switch.
+  const autoLoadedProjectRef = useRef(null);
   const [edges, setEdges] = useState(false);
   const [leftOpen, setLeftOpen] = useState(false);
   const [rightOpen, setRightOpen] = useState(false);
@@ -271,18 +277,6 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
   useEffect(() => {
     if (projectId) setProjectIdInput(String(projectId));
   }, [projectId]);
-
-  // The stage's origin: the survey anchor, or the middle of the drawn footprint. Read once per
-  // project, not once per click, so a click only has to do arithmetic.
-  useEffect(() => {
-    if (!activeId || !token) { setSitePoint(null); return undefined; }
-    let cancelled = false;
-    fetch(`${API_URL}/api/projects/${activeId}/twin`, { headers: { Authorization: `Bearer ${token}` } })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((payload) => { if (!cancelled) setSitePoint(sitePointFromTwin(payload)); })
-      .catch(() => { if (!cancelled) setSitePoint(null); });
-    return () => { cancelled = true; };
-  }, [activeId, token]);
 
   // Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes, as in every editor. Typing in a field
   // keeps the browser's own undo.
@@ -801,6 +795,21 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
   }, []);
 
   // --------------------------------------------------------------- loading ---
+  // Stop a pending project-model download. The load number below also makes the
+  // loaders ignore anything that was already being read.
+  const stopProjectDownload = () => {
+    const controller = autoLoadAbortRef.current;
+    if (!controller) return;
+    autoLoadAbortRef.current = null;
+    controller.abort();
+  };
+
+  const startLoad = () => {
+    stopProjectDownload();
+    loadTokenRef.current += 1;
+    return loadTokenRef.current;
+  };
+
   const resetEngine = () => {
     const engine = engineRef.current;
     if (!engine) return null;
@@ -927,17 +936,22 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
   const loadIfc = async (arrayBuffer, fileName) => {
     const engine = engineRef.current;
     if (!engine) return;
+    const loadId = loadTokenRef.current;
+    const stale = () => loadTokenRef.current !== loadId;
     setBusy(true);
     setError('');
     setWarning('');
     setStatus('Reading IFC…');
     try {
       const { IfcAPI } = await import('web-ifc');
+      // The user switched project or picked another file while the module loaded.
+      if (stale()) return;
       const api = new IfcAPI();
       // Absolute: the wasm lives in public/ at the site root, and web-ifc otherwise
       // resolves it relative to this JS chunk (/static/js/…).
       api.SetWasmPath(WASM_PATH, true);
       await api.Init();
+      if (stale()) return;
       engine.api = api;
       engine.unitScale = 1;
 
@@ -1164,16 +1178,19 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
       engine.applyVisibility();
       setStatus(`${engine.meshes.length} meshes · ${engine.elements.length} elements · ${engine.storeys.length} storeys`);
     } catch (loadError) {
+      if (stale()) return;
       setError(`Could not read ${fileName}: ${loadError.message}`);
       setStatus('Load failed');
     } finally {
-      setBusy(false);
+      if (!stale()) setBusy(false);
     }
   };
 
   const loadGltf = async (arrayBuffer, fileName) => {
     const engine = engineRef.current;
     if (!engine) return;
+    const loadId = loadTokenRef.current;
+    const stale = () => loadTokenRef.current !== loadId;
     setBusy(true);
     setError('');
     setWarning('');
@@ -1182,6 +1199,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
       // Draco and Meshopt decompression are attached by the shared loader, so a
       // compressed GLB from Blender, Sketchfab or 3D Warehouse opens here too.
       const gltf = await parseGltfBuffer(arrayBuffer, fileName);
+      if (stale()) return;
       const root = gltf.scene;
       engine.modelRoot.add(root);
       engine.modelRoot.position.set(0, 0, 0);
@@ -1237,12 +1255,14 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
       setTakeoff([]);
       // A model whose textures failed is not a failed model: it opens, grey. Say why.
       setWarning((await gltfTextureWarning(gltf, fileName)) || '');
+      if (stale()) return;
       setStatus(`${meshes.length} meshes · glTF (no BIM metadata)`);
     } catch (loadError) {
+      if (stale()) return;
       setError(`Could not read ${fileName}: ${loadError.message}`);
       setStatus('Load failed');
     } finally {
-      setBusy(false);
+      if (!stale()) setBusy(false);
     }
   };
 
@@ -1256,9 +1276,11 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
    */
   const openCadFile = async (file, levels = storeyCount) => {
     if (!file) return;
-    manualOpenRef.current += 1;
+    const loadId = startLoad();
+    autoLoadedProjectRef.current = null;
     const engine = engineRef.current;
     if (!engine) return;
+    const stale = () => loadTokenRef.current !== loadId;
     setBusy(true);
     setError('');
     // Say it the moment a DWG is picked, not after a failed upload.
@@ -1266,6 +1288,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
     setStatus('Reading the drawing…');
     try {
       const read = await readCadStructure(file, { token });
+      if (stale()) return;
       const storeys = Math.max(1, Math.min(Number(levels) || 1, 40));
       if (!resetEngine()) return;
       const built = buildCadBuilding(read, { storeyCount: storeys, heightM: 3.2 });
@@ -1302,16 +1325,16 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
       setWarning([...(read.warnings || []), ...(built.notes || [])].filter(Boolean).join(' '));
       setStatus(`Drawing: ${cadStructureLabel(read)} · ${storeys} ${storeys === 1 ? 'storey' : 'storeys'} · ${built.totals.concreteM3.toFixed(1)} m³ concrete · ${built.totals.steelKg.toFixed(0)} kg steel`);
     } catch (loadError) {
+      if (stale()) return;
       setError(loadError.message);
       setStatus('The drawing could not be built');
     } finally {
-      setBusy(false);
+      if (!stale()) setBusy(false);
     }
   };
 
   const openFile = (file) => {
     if (!file) return;
-    manualOpenRef.current += 1;
     // The extension decides, in any letter case. The browser's MIME type is not
     // used: a .glb often arrives as application/octet-stream or an empty "".
     const lower = String(file.name || '').toLowerCase();
@@ -1327,39 +1350,68 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
       setError('Unsupported file type. Open an IFC (.ifc), a binary glTF (.glb) or a glTF JSON (.gltf) file, or a DXF/DWG floor plan with Open DXF / DWG floor plan.');
       return;
     }
-    setError('');
-    setWarning('');
     // Refuse an oversized model before reading it, not after the tab has spent
     // a minute loading it into memory.
     if (isGltf && file.size > GLB_BROWSER_LIMIT_BYTES) {
       setError(tooLargeMessage(file.name, file.size));
       return;
     }
+    const loadId = startLoad();
+    autoLoadedProjectRef.current = null;
+    setError('');
+    setWarning('');
     if (!resetEngine()) return;
-    engineRef.current.measureGroup.clear();
     const reader = new FileReader();
     reader.onload = () => {
+      if (loadTokenRef.current !== loadId) return;
       if (isIfc) loadIfc(reader.result, file.name);
       else loadGltf(reader.result, file.name);
     };
     reader.readAsArrayBuffer(file);
   };
 
-  // Load the model already linked to the active project, and copy the project's level
-  // count into the storey field. The viewer used to open only local files, so a project
-  // with a saved model still read "geometry: nothing loaded" until the file was picked again.
+  // Load the model already linked to the active project, copy the project's level count
+  // into the storey field, and place the satellite ground. One twin request does all three.
+  // Switching project or opening a file by hand stops a download that is still running.
   useEffect(() => {
-    if (!activeId || !token) return undefined;
-    let cancelled = false;
+    if (!activeId || !token) {
+      stopProjectDownload();
+      loadTokenRef.current += 1;
+      setSitePoint(null);
+      setBusy(false);
+      return undefined;
+    }
+
+    // A model that came from the previous project is not this project's model.
+    if (autoLoadedProjectRef.current != null && autoLoadedProjectRef.current !== activeId) {
+      autoLoadedProjectRef.current = null;
+      resetEngine();
+      setSummary(null);
+      setStatus('Open an IFC, GLB or glTF file to view the model');
+    }
+
+    const controller = new AbortController();
+    autoLoadAbortRef.current = controller;
+    const loadId = ++loadTokenRef.current;
     const authHeaders = { Authorization: `Bearer ${token}` };
-    const openedAt = manualOpenRef.current;
+    const current = () => loadTokenRef.current === loadId && !controller.signal.aborted;
+    setSitePoint(null);
+    setBusy(false);
 
     const loadProjectModel = async () => {
       try {
-        const twinResponse = await fetch(`${API_URL}/api/projects/${activeId}/twin`, { headers: authHeaders });
-        const twin = twinResponse.ok ? await twinResponse.json() : null;
-        if (cancelled || !twin) return;
+        const twinResponse = await fetch(`${API_URL}/api/projects/${activeId}/twin`, {
+          headers: authHeaders,
+          signal: controller.signal
+        });
+        if (!twinResponse.ok) {
+          if (current()) setSitePoint(null);
+          return;
+        }
+        const twin = await twinResponse.json();
+        if (!current()) return;
 
+        setSitePoint(sitePointFromTwin(twin));
         setStoreyCount(projectStoreyCount(twin));
 
         const model = twin.model;
@@ -1370,28 +1422,47 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
         setError('');
         setWarning('');
         setStatus(`Loading the project model ${model.fileName}…`);
-        const response = await fetch(twinModelUrl(activeId, model.id), { headers: authHeaders });
+        const response = await fetch(twinModelUrl(activeId, model.id), {
+          headers: authHeaders,
+          signal: controller.signal
+        });
         if (!response.ok) {
           const detail = await response.json().catch(() => null);
           throw new Error((detail && detail.error) || `The project model could not be downloaded (HTTP ${response.status}).`);
         }
+        // Refuse an oversized file before the body is read when the size is declared.
+        const declaredSize = Number(response.headers?.get?.('content-length')) || 0;
+        if (declaredSize > GLB_BROWSER_LIMIT_BYTES) {
+          // Stop the body download too, not only the read into memory.
+          if (response.body && typeof response.body.cancel === 'function') response.body.cancel().catch(() => {});
+          throw new Error(tooLargeMessage(model.fileName, declaredSize));
+        }
         const buffer = await response.arrayBuffer();
-        if (cancelled || manualOpenRef.current !== openedAt) { setBusy(false); return; }
-        if (!resetEngine()) return;
-        engineRef.current.measureGroup.clear();
+        if (!current()) return;
+        if (buffer.byteLength === 0) throw new Error('The stored model file is empty.');
+        if (buffer.byteLength > GLB_BROWSER_LIMIT_BYTES) {
+          throw new Error(tooLargeMessage(model.fileName, buffer.byteLength));
+        }
+        if (!resetEngine()) { setBusy(false); return; }
+        autoLoadedProjectRef.current = activeId;
         if (kind === 'ifc') await loadIfc(buffer, model.fileName);
         else await loadGltf(buffer, model.fileName);
       } catch (loadError) {
-        if (!cancelled && manualOpenRef.current === openedAt) {
-          setBusy(false);
-          setError(`Could not load the project model: ${loadError.message}`);
-          setStatus('The project model could not be loaded');
-        }
+        if (!current() || (loadError && loadError.name === 'AbortError')) return;
+        setBusy(false);
+        setError(`Could not load the project model: ${loadError.message}`);
+        setStatus('The project model could not be loaded');
+      } finally {
+        if (autoLoadAbortRef.current === controller) autoLoadAbortRef.current = null;
       }
     };
 
     loadProjectModel();
-    return () => { cancelled = true; };
+    return () => {
+      controller.abort();
+      if (autoLoadAbortRef.current === controller) autoLoadAbortRef.current = null;
+      if (loadTokenRef.current === loadId) loadTokenRef.current += 1;
+    };
     // The model is fixed for one project and token; functions below change on each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId, token]);
