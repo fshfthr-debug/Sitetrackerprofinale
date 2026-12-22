@@ -18,6 +18,8 @@ import {
 } from './bim/structuralAssemblies';
 import { readBimSteel } from './bim/themeTokens';
 import { DWG_NOTICE, cadStructureLabel, isDwgFile, readCadStructure } from './bim/cadStructure';
+import { twinModelKind, twinModelUrl } from './bim/twinModel';
+import { storeyCountFromName } from './bim/twinProgress';
 import {
   disposeGroundMarker,
   formatLatLng,
@@ -45,6 +47,20 @@ const API_URL = process.env.REACT_APP_API_URL || '';
 const WASM_PATH = `${process.env.PUBLIC_URL || ''}/`;
 
 const round = (value) => Math.round(value * 100) / 100;
+
+// The number of levels the project itself records. A title such as "G+6" counts
+// as seven when the record has no count yet, the same way the 4D progress card reads it.
+export function projectStoreyCount(twin) {
+  const project = twin?.project || {};
+  const count = Math.max(
+    Number(twin?.totals?.storeys) || 0,
+    Array.isArray(twin?.storeys) ? twin.storeys.length : 0,
+    Number(project.totalStoreys) || 0,
+    storeyCountFromName(project.name),
+    1
+  );
+  return Math.min(Math.round(count), 40);
+}
 
 // The structural part kinds a CAD drawing builds, in words a site team uses.
 const CAD_KIND_LABEL = {
@@ -227,6 +243,9 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
   const [cadFile, setCadFile] = useState(null);
   const [storeyCount, setStoreyCount] = useState(3);
   const [ghost, setGhost] = useState(false);
+  // Counts every manual file open, so a project model still downloading in the background
+  // never replaces the file the user picked a moment later.
+  const manualOpenRef = useRef(0);
   const [edges, setEdges] = useState(false);
   const [leftOpen, setLeftOpen] = useState(false);
   const [rightOpen, setRightOpen] = useState(false);
@@ -1237,6 +1256,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
    */
   const openCadFile = async (file, levels = storeyCount) => {
     if (!file) return;
+    manualOpenRef.current += 1;
     const engine = engineRef.current;
     if (!engine) return;
     setBusy(true);
@@ -1291,6 +1311,7 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
 
   const openFile = (file) => {
     if (!file) return;
+    manualOpenRef.current += 1;
     // The extension decides, in any letter case. The browser's MIME type is not
     // used: a .glb often arrives as application/octet-stream or an empty "".
     const lower = String(file.name || '').toLowerCase();
@@ -1323,6 +1344,57 @@ export default function BimViewer({ token, projects = [], projectId, activeProje
     };
     reader.readAsArrayBuffer(file);
   };
+
+  // Load the model already linked to the active project, and copy the project's level
+  // count into the storey field. The viewer used to open only local files, so a project
+  // with a saved model still read "geometry: nothing loaded" until the file was picked again.
+  useEffect(() => {
+    if (!activeId || !token) return undefined;
+    let cancelled = false;
+    const authHeaders = { Authorization: `Bearer ${token}` };
+    const openedAt = manualOpenRef.current;
+
+    const loadProjectModel = async () => {
+      try {
+        const twinResponse = await fetch(`${API_URL}/api/projects/${activeId}/twin`, { headers: authHeaders });
+        const twin = twinResponse.ok ? await twinResponse.json() : null;
+        if (cancelled || !twin) return;
+
+        setStoreyCount(projectStoreyCount(twin));
+
+        const model = twin.model;
+        const kind = twinModelKind(model?.fileName);
+        if (!model?.id || !kind) return;
+
+        setBusy(true);
+        setError('');
+        setWarning('');
+        setStatus(`Loading the project model ${model.fileName}…`);
+        const response = await fetch(twinModelUrl(activeId, model.id), { headers: authHeaders });
+        if (!response.ok) {
+          const detail = await response.json().catch(() => null);
+          throw new Error((detail && detail.error) || `The project model could not be downloaded (HTTP ${response.status}).`);
+        }
+        const buffer = await response.arrayBuffer();
+        if (cancelled || manualOpenRef.current !== openedAt) { setBusy(false); return; }
+        if (!resetEngine()) return;
+        engineRef.current.measureGroup.clear();
+        if (kind === 'ifc') await loadIfc(buffer, model.fileName);
+        else await loadGltf(buffer, model.fileName);
+      } catch (loadError) {
+        if (!cancelled && manualOpenRef.current === openedAt) {
+          setBusy(false);
+          setError(`Could not load the project model: ${loadError.message}`);
+          setStatus('The project model could not be loaded');
+        }
+      }
+    };
+
+    loadProjectModel();
+    return () => { cancelled = true; };
+    // The model is fixed for one project and token; functions below change on each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeId, token]);
 
   // ------------------------------------------------------------- actions -----
   const toggleStorey = (id) => {
