@@ -1,0 +1,343 @@
+/* Earthwork calculation record drawer. */
+
+.eq-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(15, 23, 42, 0.4);
+}
+
+.eq-drawer {
+  width: min(600px, 100%);
+  height: 100%;
+  overflow-y: auto;
+  padding: 18px 20px 32px;
+  background: var(--surface, #ffffff);
+  color: var(--ink, #0f172a);
+  box-shadow: -12px 0 32px rgba(15, 23, 42, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.eq-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.eq-evidence-note {
+  margin: 0;
+  padding: 9px 11px;
+  font-size: 12px;
+  line-height: 1.45;
+  background: var(--amber-soft, rgba(180, 83, 9, 0.12));
+  border: 1px solid rgba(180, 83, 9, 0.35);
+  border-radius: 8px;
+}
+
+.eq-notice {
+  padding: 8px 10px;
+  font-size: 12px;
+  border: 1px solid var(--line, #cbd5e1);
+  border-radius: 8px;
+  background: var(--surface-2, #f8fafc);
+}
+
+.eq-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.eq-inline-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+}
+
+.eq-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line, #cbd5e1);
+  border-radius: 10px;
+  background: var(--surface-2, #f8fafc);
+}
+
+.eq-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.eq-row .eq-field {
+  flex: 1 1 140px;
+}
+
+.eq-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.eq-field input,
+.eq-field select,
+.eq-field textarea,
+.eq-link textarea,
+.eq-inline-field select {
+  width: 100%;
+  padding: 6px 8px;
+  font: inherit;
+  border: 1px solid var(--line, #cbd5e1);
+  border-radius: 6px;
+  background: var(--surface, #ffffff);
+  color: inherit;
+}
+
+.eq-seg {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.eq-seg button {
+  padding: 5px 9px;
+  font-size: 12px;
+  border: 1px solid var(--line, #cbd5e1);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.eq-seg button.active {
+  background: var(--ink, #0f172a);
+  color: var(--surface, #ffffff);
+  border-color: var(--ink, #0f172a);
+}
+
+.eq-variance {
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  border: 1px solid var(--line, #cbd5e1);
+  border-radius: 8px;
+}
+
+.eq-variance.is-exceeded {
+  border-color: var(--danger, #b91c1c);
+  background: rgba(185, 28, 28, 0.08);
+}
+
+.eq-section h4 {
+  margin: 12px 0 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-3, #64748b);
+}
+
+.eq-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.eq-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line, #cbd5e1);
+  border-radius: 8px;
+}
+
+.eq-grid span {
+  font-size: 11px;
+  color: var(--ink-3, #64748b);
+}
+
+.eq-dl {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 6px 10px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.eq-dl dt {
+  color: var(--ink-3, #64748b);
+}
+
+.eq-dl dd {
+  margin: 0;
+}
+
+.eq-links {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.eq-link {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line, #cbd5e1);
+  border-radius: 8px;
+}
+
+.eq-link.is-void {
+  opacity: 0.65;
+}
+
+.eq-link-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.eq-badge {
+  padding: 2px 7px;
+  font-size: 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line, #cbd5e1);
+}
+
+.eq-badge-over_measurement,
+.eq-badge-under_measurement,
+.eq-badge-insufficient_basis {
+  border-color: var(--danger, #b91c1c);
+  color: var(--danger, #b91c1c);
+}
+
+.eq-badge-within_tolerance {
+  border-color: var(--signal, #15803d);
+  color: var(--signal, #15803d);
+}
+
+/* Narrow screens: the drawer is a full-height sheet with one-column rows and a sticky header. */
+@media (max-width: 640px) {
+  .eq-drawer-backdrop {
+    background: rgba(15, 23, 42, 0.55);
+  }
+
+  .eq-drawer {
+    width: 100%;
+    max-width: 100%;
+    padding: 12px 12px calc(24px + env(safe-area-inset-bottom, 0px));
+    gap: 10px;
+    overflow-x: hidden;
+  }
+
+  .eq-drawer-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin: -12px -12px 0;
+    padding: 12px 12px 10px;
+    background: var(--surface, #ffffff);
+    border-bottom: 1px solid var(--line, #cbd5e1);
+  }
+
+  .eq-drawer-head .btn {
+    min-height: 36px;
+    flex: none;
+  }
+
+  .eq-actions {
+    gap: 6px;
+  }
+
+  .eq-actions > button,
+  .eq-actions > .btn {
+    min-height: 36px;
+    flex: 1 1 auto;
+  }
+
+  .eq-inline-field {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .eq-inline-field select {
+    max-width: 100%;
+  }
+
+  .eq-row {
+    gap: 8px;
+  }
+
+  .eq-row .eq-field {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .eq-grid {
+    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  }
+
+  .eq-dl {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .eq-dl dt {
+    margin-top: 8px;
+  }
+
+  .eq-dl dt:first-child {
+    margin-top: 0;
+  }
+
+  .eq-dl dd {
+    overflow-wrap: anywhere;
+  }
+
+  .eq-seg {
+    flex-wrap: wrap;
+  }
+
+  .eq-link-head {
+    flex-wrap: wrap;
+  }
+
+  .eq-link {
+    padding: 10px;
+  }
+
+  .eq-link textarea {
+    min-height: 72px;
+  }
+
+  .eq-field input,
+  .eq-field select,
+  .eq-field textarea,
+  .eq-link textarea,
+  .eq-inline-field select {
+    min-height: 36px;
+    font-size: 16px; /* stops iOS zooming into a focused field */
+  }
+}
+
+@media (max-width: 380px) {
+  .eq-drawer {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .eq-drawer-head {
+    margin-left: -10px;
+    margin-right: -10px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}

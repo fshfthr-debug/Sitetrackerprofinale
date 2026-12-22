@@ -6,6 +6,7 @@ import { tr } from '../i18n/ui';
 import { BOQ_CSV_HEADERS, buildCsv, downloadCsv, parseBoqCsv } from '../csv';
 import { clearPendingEdit, registerPendingEdit } from '../shell/syncStatus';
 import BillPrintView from './BillPrintView';
+import { basisVolumeOf, previewVariance, explanationIssue } from '../gis/earthworkPreview';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
 
@@ -65,6 +66,11 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [savedCalcs, setSavedCalcs] = useState([]);
+  const [earthworkSettings, setEarthworkSettings] = useState({ varianceThresholdPct: 5, minVarianceM3: 0, explanationMinChars: 10 });
+  const [selectedCalcId, setSelectedCalcId] = useState('');
+  const [basis, setBasis] = useState('cut');
+  const [varianceExplanation, setVarianceExplanation] = useState('');
 
   const [form, setForm] = useState(() => ({
     boqItemId: '', qty: '', note: '', source: 'manual', ...monthBounds()
@@ -110,12 +116,23 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
     setLoading(true);
     try {
       const headers = { Authorization: `Bearer ${token}` };
-      const [boqResponse, registerResponse] = await Promise.all([
+      const optional = url => axios.get(url, { headers }).catch(() => null);
+      const [boqResponse, registerResponse, calcsResponse, settingsResponse] = await Promise.all([
         axios.get(`${API_URL}/api/projects/${projectId}/boq`, { headers }),
-        axios.get(`${API_URL}/api/projects/${projectId}/measurements`, { headers })
+        axios.get(`${API_URL}/api/projects/${projectId}/measurements`, { headers }),
+        optional(`${API_URL}/api/projects/${projectId}/earthwork-calculations?currentOnly=true&limit=100`),
+        optional(`${API_URL}/api/projects/${projectId}/earthwork-settings`)
       ]);
       setBoq(boqResponse.data);
       setRegister(registerResponse.data);
+      setSavedCalcs(calcsResponse?.data?.items || []);
+      if (settingsResponse?.data) {
+        setEarthworkSettings({
+          varianceThresholdPct: Number(settingsResponse.data.varianceThresholdPct ?? 5),
+          minVarianceM3: Number(settingsResponse.data.minVarianceM3 ?? 0),
+          explanationMinChars: Number(settingsResponse.data.explanationMinChars ?? 10)
+        });
+      }
       setError('');
       return boqResponse.data;
     } catch (err) {
@@ -153,6 +170,42 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
 
   const measurements = useMemo(() => register?.items || [], [register]);
 
+  const selectedCalc = savedCalcs.find(calc => String(calc.id) === String(selectedCalcId)) || null;
+  const calcVolume = selectedCalc ? basisVolumeOf(selectedCalc, basis) : null;
+  const variancePreview = selectedCalc && form.qty !== ''
+    ? previewVariance({
+        calculatedQty: calcVolume,
+        measuredQty: Number(form.qty),
+        thresholdPct: earthworkSettings.varianceThresholdPct,
+        minVarianceM3: earthworkSettings.minVarianceM3
+      })
+    : null;
+  const explanationProblemText = variancePreview?.thresholdExceeded
+    ? explanationIssue(varianceExplanation, earthworkSettings.explanationMinChars)
+    : null;
+
+  const chooseCalculation = (value) => {
+    setSelectedCalcId(value);
+    setVarianceExplanation('');
+    const calc = savedCalcs.find(item => String(item.id) === String(value));
+    if (calc) {
+      const volume = basisVolumeOf(calc, basis);
+      setForm(current => ({
+        ...current,
+        source: 'cut_fill',
+        qty: volume === null ? current.qty : String(volume)
+      }));
+    }
+  };
+
+  const chooseBasis = (value) => {
+    setBasis(value);
+    if (selectedCalc) {
+      const volume = basisVolumeOf(selectedCalc, value);
+      if (volume !== null) setForm(current => ({ ...current, qty: String(volume) }));
+    }
+  };
+
   const rows = useMemo(() => measurements.filter(row => (
     (!filterItem || String(row.boqItemId) === String(filterItem)) &&
     (!unclaimedOnly || row.certificateId === null)
@@ -167,14 +220,20 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
     setError('');
     setNotice('');
     try {
-      const response = await axios.post(`${API_URL}/api/projects/${projectId}/measurements`, {
+      const payload = {
         boqItemId: Number(form.boqItemId),
         periodStart: form.periodStart,
         periodEnd: form.periodEnd,
         qty: Number(form.qty),
         note: form.note ? form.note : null,
-        source: form.source
-      }, { headers: { Authorization: `Bearer ${token}` } });
+        source: selectedCalc ? 'cut_fill' : form.source,
+        ...(selectedCalc ? {
+          earthworkCalculationId: selectedCalc.id,
+          quantityBasis: basis,
+          varianceExplanation: varianceExplanation || undefined
+        } : {})
+      };
+      const response = await axios.post(`${API_URL}/api/projects/${projectId}/measurements`, payload, { headers: { Authorization: `Bearer ${token}` } });
 
       const saved = response.data;
       setNotice(
@@ -182,6 +241,8 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
         `${shortDate(saved.periodStart)} → ${shortDate(saved.periodEnd)}`
       );
       setForm(current => ({ ...current, qty: '', note: '' }));
+      setSelectedCalcId('');
+      setVarianceExplanation('');
       await load();
     } catch (err) {
       setError(err.response?.data?.error || tr('The measurement could not be saved. Check the line, period and quantity and try again.'));
@@ -761,6 +822,30 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
                 </select>
               </div>
 
+              {savedCalcs.length > 0 && (
+                <div className="field">
+                  <label>{tr('Earthwork calculation')} ({tr('optional')})</label>
+                  <select className="input" value={selectedCalcId} onChange={event => chooseCalculation(event.target.value)}>
+                    <option value="">{tr('None')}</option>
+                    {savedCalcs.map(calc => (
+                      <option key={calc.id} value={calc.id}>
+                        #{calc.id} · v{calc.versionNo} · {calc.surveyName || '—'} · {quantity(calc.cutVolumeM3)} / {quantity(calc.fillVolumeM3)} m³
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {selectedCalc && (
+                <div className="field">
+                  <label>{tr('Quantity basis')}</label>
+                  <select className="input" value={basis} onChange={event => chooseBasis(event.target.value)}>
+                    <option value="cut">{tr('Cut')}</option>
+                    <option value="fill">{tr('Fill')}</option>
+                    <option value="net">{tr('Net (cut − fill; positive = export)')}</option>
+                  </select>
+                </div>
+              )}
+
               <div className="field">
                 <label>{tr('Period start')}</label>
                 <input
@@ -794,6 +879,33 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
                 />
               </div>
 
+              {selectedCalc && (
+                <div className="field full">
+                  <div className="helper">
+                    {tr('Calculated volume')}: <strong>{calcVolume === null ? '—' : `${quantity(calcVolume)} m³`}</strong>
+                    {variancePreview && (
+                      <>
+                        {' '}· {tr('Variance')}: <strong>{quantity(variancePreview.varianceQty)} m³ ({variancePreview.variancePct === null ? tr('no basis') : `${variancePreview.variancePct.toFixed(2)}%`})</strong>
+                        {' '}· {tr(variancePreview.classification === 'over_measurement' ? 'Over-measurement' : variancePreview.classification === 'under_measurement' ? 'Under-measurement' : variancePreview.classification === 'insufficient_basis' ? 'Insufficient comparison basis' : 'Within tolerance')}
+                      </>
+                    )}
+                    {' '}· {tr('The calculation is verification evidence. It does not approve or certify payment.')}
+                  </div>
+                  {variancePreview?.thresholdExceeded && (
+                    <>
+                      <label style={{ marginTop: 6 }}>{tr('Explanation')} ({tr('at least')} {earthworkSettings.explanationMinChars} {tr('characters')})</label>
+                      <textarea
+                        className="input"
+                        rows={2}
+                        value={varianceExplanation}
+                        onChange={event => setVarianceExplanation(event.target.value)}
+                        placeholder={tr('Explain why the measured quantity differs from the calculated volume')}
+                      />
+                      {explanationProblemText && <div className="float-error">{explanationProblemText}</div>}
+                    </>
+                  )}
+                </div>
+              )}
               <div className="field">
                 <label>{tr('Source')}</label>
                 <select
@@ -816,7 +928,7 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
                 />
               </div>
               <div className="field" style={{ justifyContent: 'flex-end' }}>
-                <button className="btn btn-primary" type="submit" disabled={saving || !form.boqItemId || !form.qty}>
+                <button className="btn btn-primary" type="submit" disabled={saving || !form.boqItemId || !form.qty || Boolean(explanationProblemText)}>
                   <Icon name="check" size={12} /> {saving ? tr('Saving…') : tr('Record measurement')}
                 </button>
               </div>
@@ -1096,7 +1208,15 @@ export default function MeasurementScreen({ token, activeProject, setCurrentScre
                       <td className="num" style={{ color: Number(row.qty) < 0 ? 'var(--danger)' : undefined }}>
                         {quantity(row.qty)} {row.unit}
                       </td>
-                      <td className="muted">{tr(SOURCE_LABEL[row.source] || row.source)}</td>
+                      <td className="muted">
+                        {tr(SOURCE_LABEL[row.source] || row.source)}
+                        {row.earthworkCalculationId && (
+                          <div className="helper">
+                            Calc #{row.earthworkCalculationId}{row.earthworkCalculationVersion ? ` (v${row.earthworkCalculationVersion})` : ''}
+                            {row.earthworkVariancePct !== null && row.earthworkVariancePct !== undefined ? ` · ${Number(row.earthworkVariancePct).toFixed(2)}%` : ''}
+                          </div>
+                        )}
+                      </td>
                       <td className="muted">{row.note || '—'}</td>
                       <td>
                         {row.certificateId

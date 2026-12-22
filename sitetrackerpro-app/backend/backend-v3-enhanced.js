@@ -780,6 +780,22 @@ paymentCertificatesModule.createPaymentCertificatesModule({
   app, pool, verifyToken, requireProjectAccess, requireAdmin, serverError, audit
 });
 
+// Persistent earthwork evidence: saved calculation records, versions, BOQ links and variance.
+// Calls the same engine as POST /api/projects/:id/terrain/cut-fill; a calculation is evidence,
+// never a certified or payable quantity.
+const earthworkRecordsModule = require('./earthwork-records');
+earthworkRecordsModule.createEarthworkRecordsModule({
+  app,
+  pool,
+  verifyToken,
+  requireProjectAccess,
+  requireAdmin,
+  serverError,
+  audit,
+  terrainEngine: terrainModule,
+  withTransaction
+});
+
 // 4D digital twin: the project's storeys, the footprint drawn on the map, and the floor-by-floor
 // roll-up of quantities, money and evidence that the twin screen draws and inspects.
 const twinProgressModule = require('./twin-progress');

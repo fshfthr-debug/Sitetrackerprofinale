@@ -16,6 +16,8 @@
 // Tables missing from an older database are skipped, so a delete cannot half-fail
 // because a feature was added to the schema after the database was created.
 const PROJECT_CHILD_TABLES = [
+  'earthwork_calculation_links',
+  'earthwork_calculations',
   'gis_projects', // cascades to gis_layers and gis_annotations
   'gis_alignment_points',
   'gis_georeferencing',

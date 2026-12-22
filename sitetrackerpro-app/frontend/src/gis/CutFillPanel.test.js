@@ -15,7 +15,10 @@ jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: key => key })
 }));
 
-jest.mock('axios', () => ({ post: jest.fn(() => Promise.resolve({ data: null })) }));
+jest.mock('axios', () => ({
+  post: jest.fn(() => Promise.resolve({ data: null })),
+  get: jest.fn(() => Promise.resolve({ data: { items: [] } }))
+}));
 
 jest.mock('../ui/Icon', () => () => null);
 
@@ -92,6 +95,8 @@ describe('CutFillPanel terrain auto-select', () => {
     });
     axios.post.mockReset();
     axios.post.mockResolvedValue({ data: null });
+    axios.get.mockReset();
+    axios.get.mockResolvedValue({ data: { items: [] } });
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -179,5 +184,99 @@ describe('CutFillPanel terrain auto-select', () => {
     expect(container.querySelector('.cutfill-panel .cutfill-result')).toBeNull();
     expect(container.querySelector('.cutfill-panel').textContent).not.toContain('125.3 k m³');
     expect(container.querySelector('.cutfill-panel').textContent).not.toContain('41.7 k m³');
+  });
+
+  test('saves the computed calculation and shows the saved record badge', async () => {
+    axios.post.mockResolvedValueOnce({ data: validResult });
+    act(() => {
+      root.render(<CutFillPanel {...props} surveys={surveys} />);
+    });
+
+    const elevation = container.querySelector('.cutfill-panel input[type="number"]');
+    const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    act(() => {
+      setValue.call(elevation, '2290');
+      elevation.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    await act(async () => {
+      container.querySelector('.cutfill-panel button.float-run').click();
+      await Promise.resolve();
+    });
+
+    axios.post.mockResolvedValueOnce({ data: { id: 77, versionNo: 1, lineageId: 'lineage-1' } });
+    const buttons = container.querySelectorAll('.cutfill-save-row button');
+    expect(buttons.length).toBe(2);
+    await act(async () => {
+      buttons[0].click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(axios.post).toHaveBeenCalledTimes(2);
+    const [url, body] = axios.post.mock.calls[1];
+    expect(url).toBe('/api/projects/51/earthwork-calculations');
+    expect(body.surveyId).toBe(45);
+    expect(body.targetElevation).toBe(2290);
+    expect(body.polygon).toEqual(polygon);
+    expect(container.querySelector('.cutfill-saved').textContent).toContain('cutfill.savedBadge');
+    expect(axios.get).toHaveBeenCalled();
+  });
+
+  test('shows the server error when saving a calculation fails', async () => {
+    axios.post.mockResolvedValueOnce({ data: validResult });
+    act(() => {
+      root.render(<CutFillPanel {...props} surveys={surveys} />);
+    });
+
+    const elevation = container.querySelector('.cutfill-panel input[type="number"]');
+    const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    act(() => {
+      setValue.call(elevation, '2290');
+      elevation.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      container.querySelector('.cutfill-panel button.float-run').click();
+      await Promise.resolve();
+    });
+
+    axios.post.mockRejectedValueOnce({ response: { data: { error: 'The polygon covers less than one DEM cell; it is too small to measure.' } } });
+    await act(async () => {
+      container.querySelectorAll('.cutfill-save-row button')[0].click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(container.querySelector('.cutfill-panel .float-error').textContent)
+      .toBe('The polygon covers less than one DEM cell; it is too small to measure.');
+    expect(container.querySelector('.cutfill-saved')).toBeNull();
+  });
+
+  test('lists saved calculations when the toggle is opened', async () => {
+    axios.get.mockResolvedValueOnce({
+      data: {
+        items: [
+          { id: 77, versionNo: 1, isCurrent: true, surveyName: 'Addis Ababa baseline · 600 m', cutVolumeM3: 125304.17, fillVolumeM3: 41696.31, status: 'linked' }
+        ]
+      }
+    });
+    act(() => {
+      root.render(<CutFillPanel {...props} surveys={surveys} />);
+    });
+
+    await act(async () => {
+      container.querySelector('.cutfill-saved-list .link-btn').click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(axios.get).toHaveBeenCalledWith(
+      '/api/projects/51/earthwork-calculations?limit=25',
+      expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer test-token' }) })
+    );
+    const list = container.querySelector('.cutfill-saved-items').textContent;
+    expect(list).toContain('#77');
+    expect(list).toContain('Addis Ababa baseline');
+    expect(list).toContain('cutfill.linked');
   });
 });

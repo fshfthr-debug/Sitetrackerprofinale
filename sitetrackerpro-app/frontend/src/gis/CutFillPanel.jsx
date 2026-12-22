@@ -5,6 +5,7 @@ import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import Icon from '../ui/Icon';
 import GisHudRnd from './GisHudRnd';
+import EarthworkCalculationDrawer from '../components/EarthworkCalculationDrawer';
 
 const API_URL = process.env.REACT_APP_API_URL || '';
 
@@ -63,6 +64,13 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [collapsed, setCollapsed] = useState(false);
+  const [savedRecord, setSavedRecord] = useState(null);
+  const [savingCalc, setSavingCalc] = useState(false);
+  const [savedOpen, setSavedOpen] = useState(false);
+  const [savedList, setSavedList] = useState([]);
+  const [savedListError, setSavedListError] = useState('');
+  const [openCalcId, setOpenCalcId] = useState(null);
+  const [linkAfterSave, setLinkAfterSave] = useState(false);
   // On a phone the panel is a bottom sheet, so it slides up from the bottom edge.
   const [isPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
 
@@ -81,36 +89,80 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
   const cutPct = total > 0 ? Math.max(2, (cut / total) * 100) : 50;
   const net = Number(result?.netVolumeM3) || 0;
 
-  const compute = async () => {
-    setError('');
-    if (!projectId) { setError(t('cutfill.chooseProject')); return; }
-    if (!polygon) { setError(t('cutfill.drawFirst')); return; }
-    if (!surveyId) { setError(t('cutfill.chooseTerrain')); return; }
+  // The same body is sent to the existing compute endpoint and to the save endpoint.
+  const requestBody = () => {
+    if (!projectId) { setError(t('cutfill.chooseProject')); return null; }
+    if (!polygon) { setError(t('cutfill.drawFirst')); return null; }
+    if (!surveyId) { setError(t('cutfill.chooseTerrain')); return null; }
     if (designMode === 'elevation' && targetElevation === '') {
       setError(t('cutfill.enterElevation'));
-      return;
+      return null;
     }
     if (designMode === 'baseline' && !baselineId) {
       setError(t('cutfill.chooseComparison'));
-      return;
+      return null;
     }
+    return {
+      surveyId: Number(surveyId),
+      polygon,
+      crs: 'EPSG:4326',
+      ...(designMode === 'elevation'
+        ? { targetElevation: Number(targetElevation) }
+        : { baselineSurveyId: Number(baselineId) })
+    };
+  };
+
+  const compute = async () => {
+    setError('');
+    const body = requestBody();
+    if (!body) return;
 
     setBusy(true);
     try {
-      const response = await axios.post(`${API_URL}/api/projects/${projectId}/terrain/cut-fill`, {
-        surveyId: Number(surveyId),
-        polygon,
-        crs: 'EPSG:4326',
-        ...(designMode === 'elevation'
-          ? { targetElevation: Number(targetElevation) }
-          : { baselineSurveyId: Number(baselineId) })
-      }, { headers: { Authorization: `Bearer ${token}` } });
+      const response = await axios.post(`${API_URL}/api/projects/${projectId}/terrain/cut-fill`, body, { headers: { Authorization: `Bearer ${token}` } });
       setResult(response.data);
+      setSavedRecord(null);
     } catch (err) {
       setError(err.response?.data?.error || t('cutfill.failed'));
       setResult(null);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const loadSavedList = async () => {
+    setSavedListError('');
+    if (!projectId || typeof axios.get !== 'function') return;
+    try {
+      const response = await axios.get(`${API_URL}/api/projects/${projectId}/earthwork-calculations?limit=25`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setSavedList(response.data?.items || []);
+    } catch (err) {
+      setSavedListError(err.response?.data?.error || t('cutfill.savedListFailed'));
+    }
+  };
+
+  const saveCalculation = async (openLink) => {
+    setError('');
+    const body = requestBody();
+    if (!body) return;
+    setSavingCalc(true);
+    try {
+      const response = await axios.post(`${API_URL}/api/projects/${projectId}/earthwork-calculations`, body, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const saved = response.data;
+      setSavedRecord({ id: saved.id, versionNo: saved.versionNo, unchanged: Boolean(saved.unchanged) });
+      if (openLink) {
+        setLinkAfterSave(true);
+        setOpenCalcId(saved.id);
+      }
+      loadSavedList();
+    } catch (err) {
+      setError(err.response?.data?.error || t('cutfill.saveFailed'));
+    } finally {
+      setSavingCalc(false);
     }
   };
 
@@ -128,6 +180,7 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
   };
 
   return (
+    <>
     <GisHudRnd
       id="cutfill"
       boundsRef={boundsRef}
@@ -256,14 +309,79 @@ export default function CutFillPanel({ token, projectId, surveys = [], polygon, 
 
             <p className="float-note">{result.resolution}. {result.note}</p>
 
+            <div className="cutfill-save-row">
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => saveCalculation(false)} disabled={savingCalc}>
+                {savingCalc ? t('cutfill.saving') : t('cutfill.save')}
+              </button>
+              <button type="button" className="btn btn-sm" onClick={() => saveCalculation(true)} disabled={savingCalc}>
+                {t('cutfill.saveAndLink')}
+              </button>
+            </div>
+
+            {savedRecord && (
+              <div className="cutfill-saved">
+                <span>
+                  {savedRecord.unchanged
+                    ? t('cutfill.savedExisting', { version: savedRecord.versionNo, id: savedRecord.id })
+                    : t('cutfill.savedBadge', { version: savedRecord.versionNo, id: savedRecord.id })}
+                </span>
+                <button type="button" className="link-btn" onClick={() => { setLinkAfterSave(false); setOpenCalcId(savedRecord.id); }}>
+                  {t('cutfill.openRecord')}
+                </button>
+              </div>
+            )}
+
             <button type="button" className="btn btn-sm" onClick={() => downloadCsv(result)}>
               <Icon name="download" size={13} /> {t('cutfill.export')}
             </button>
           </div>
         )}
+
+        <div className="cutfill-saved-list">
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => {
+              const next = !savedOpen;
+              setSavedOpen(next);
+              if (next) loadSavedList();
+            }}
+          >
+            {savedOpen ? t('cutfill.hideSaved') : t('cutfill.savedCalculations')}
+          </button>
+          {savedOpen && (
+            <div className="cutfill-saved-items">
+              {savedListError && <div className="float-error" role="alert">{savedListError}</div>}
+              {!savedListError && savedList.length === 0 && <span className="helper">{t('cutfill.noSaved')}</span>}
+              {savedList.map(item => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="cutfill-saved-item"
+                  onClick={() => { setLinkAfterSave(false); setOpenCalcId(item.id); }}
+                >
+                  <strong>#{item.id} · v{item.versionNo}{item.isCurrent ? '' : ` (${t('cutfill.oldVersion')})`}</strong>
+                  <span>{item.surveyName || '—'} · {t('cutfill.cut')} {formatVolume(item.cutVolumeM3)} · {t('cutfill.fill')} {formatVolume(item.fillVolumeM3)}</span>
+                  <span className="helper">{item.status === 'linked' ? t('cutfill.linked') : item.status === 'voided' ? t('cutfill.voided') : t('cutfill.unlinked')}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
       </motion.div>
     </motion.section>
     </GisHudRnd>
+    {openCalcId && (
+      <EarthworkCalculationDrawer
+        token={token}
+        projectId={projectId}
+        calculationId={openCalcId}
+        initialLinkOpen={linkAfterSave}
+        onClose={() => { setOpenCalcId(null); setLinkAfterSave(false); }}
+        onChanged={() => { if (savedOpen) loadSavedList(); }}
+      />
+    )}
+    </>
   );
 }

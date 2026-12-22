@@ -26,6 +26,8 @@
  *   - Only draft certificates are recalculated. Everything later is frozen.
  */
 
+const { createLinkedMeasurement } = require('./earthwork-records');
+
 const DEFAULT_TERMS = {
   currency: 'ETB',
   retentionPercent: 5,
@@ -633,7 +635,9 @@ function measurementFromRow(row) {
     certificateId: row.certificate_id === null || row.certificate_id === undefined
       ? null : row.certificate_id,
     certificateNo: row.certificate_no === undefined || row.certificate_no === null
-      ? null : row.certificate_no
+      ? null : row.certificate_no,
+    earthworkCalculationId: row.earthwork_calculation_id === undefined || row.earthwork_calculation_id === null
+      ? null : Number(row.earthwork_calculation_id)
   };
 }
 
@@ -697,7 +701,7 @@ function validateMeasurement(body) {
  * Records what was measured. The line must be live and, if it is a variation line, approved -
  * otherwise the work could never appear on a certificate and the row would sit unclaimed forever.
  */
-async function createMeasurement({ db, projectId, body, userId }) {
+async function createMeasurement({ db, projectId, body, userId, audit, req }) {
   const measurement = validateMeasurement(body || {});
 
   const found = await db.query(
@@ -719,6 +723,29 @@ async function createMeasurement({ db, projectId, body, userId }) {
     throw new CertificateError(409,
       'Item ' + item.item_no + ' is on a variation that is not approved, so its work cannot be ' +
       'certified yet.', 'variation_not_approved');
+  }
+
+  // Optional earthwork evidence link: the measurement and its link are written in one
+  // transaction. The calculation never changes the quantity or certifies anything.
+  const hasEarthworkLink = body && body.earthworkCalculationId !== undefined
+    && body.earthworkCalculationId !== null && body.earthworkCalculationId !== '';
+  if (hasEarthworkLink) {
+    const linked = await createLinkedMeasurement({
+      db,
+      projectId,
+      measurement,
+      item,
+      body,
+      userId,
+      audit,
+      req
+    });
+    return measurementFromRow({
+      ...linked.row,
+      item_no: item.item_no,
+      description: item.description,
+      unit: item.unit
+    });
   }
 
   const inserted = await db.query(
@@ -796,6 +823,34 @@ async function listMeasurements(db, projectId, filters = {}) {
   );
 
   const items = result.rows.map(measurementFromRow);
+
+  // Variance shown next to a measurement is read from its active earthwork link. Wrapped so a
+  // database that has not run the earthwork migration yet still lists measurements as before.
+  try {
+    const linkRows = await db.query(
+      `SELECT l.id AS link_id, l.measurement_id, l.calculation_id, l.variance_pct, l.variance_qty,
+              l.status, l.threshold_exceeded, c.version_no
+         FROM earthwork_calculation_links l
+         JOIN earthwork_calculations c ON c.id = l.calculation_id
+        WHERE l.project_id = $1 AND l.measurement_id IS NOT NULL AND l.status <> 'void'`,
+      [projectId]
+    );
+    const byMeasurement = new Map(linkRows.rows.map(row => [Number(row.measurement_id), row]));
+    items.forEach(item => {
+      const link = byMeasurement.get(Number(item.id));
+      if (!link) return;
+      item.earthworkLinkId = Number(link.link_id);
+      item.earthworkCalculationId = item.earthworkCalculationId || Number(link.calculation_id);
+      item.earthworkCalculationVersion = Number(link.version_no);
+      item.earthworkVariancePct = link.variance_pct === null ? null : Number(link.variance_pct);
+      item.earthworkVarianceQty = link.variance_qty === null ? null : Number(link.variance_qty);
+      item.earthworkLinkStatus = link.status;
+      item.earthworkThresholdExceeded = Boolean(link.threshold_exceeded);
+    });
+  } catch (err) {
+    if (err.code !== '42P01') throw err;
+  }
+
   return {
     items,
     count: items.length,
@@ -1355,6 +1410,15 @@ function createPaymentCertificatesModule({ app, pool, verifyToken, requireProjec
         ...(err.details ? { details: err.details } : {})
       });
     }
+    // Earthwork link errors come from the shared link service (unit mismatch, threshold,
+    // explanation required). Their details are returned at the top level.
+    if (err && err.name === 'EarthworkError') {
+      return res.status(err.status).json({
+        error: err.message,
+        ...(err.code ? { code: err.code } : {}),
+        ...(err.details || {})
+      });
+    }
     return serverError(res, 'payment certificates', err);
   };
 
@@ -1497,7 +1561,9 @@ function createPaymentCertificatesModule({ app, pool, verifyToken, requireProjec
         db: pool,
         projectId,
         body: req.body,
-        userId: req.userId
+        userId: req.userId,
+        audit,
+        req
       });
       await auditEvent(req, {
         action: 'certificate.measurement_recorded',

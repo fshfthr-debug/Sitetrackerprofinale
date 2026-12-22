@@ -28,6 +28,7 @@ import BaselineTerrainButton from './terrain/BaselineTerrainButton';
 import TaxAuditScreen from './components/TaxAuditScreen';
 import ScheduleScreen from './components/ScheduleScreen';
 import MeasurementScreen from './components/MeasurementScreen';
+import EarthworkCalculationDrawer from './components/EarthworkCalculationDrawer';
 import CertificatesScreen from './components/CertificatesScreen';
 import ProgressReportScreen from './components/ProgressReportScreen';
 import DocumentRegisterScreen from './components/DocumentRegisterScreen';
@@ -948,6 +949,15 @@ const AUDIT_LABELS = {
   'delete.gis_dataset': 'GIS dataset deleted',
   'delete.gis_query': 'Saved query deleted',
   'delete.alignment_point': 'Alignment point deleted',
+  'earthwork.calculation_saved': 'Earthwork calculation saved',
+  'earthwork.recalculated': 'Earthwork calculation recalculated',
+  'earthwork.version_created': 'Earthwork calculation version created',
+  'earthwork.linked': 'Earthwork calculation linked to BOQ',
+  'earthwork.link_explained': 'Earthwork variance explained',
+  'earthwork.link_reviewed': 'Earthwork variance reviewed',
+  'earthwork.link_voided': 'Earthwork link voided',
+  'earthwork.calculation_voided': 'Earthwork calculation voided',
+  'earthwork.settings_updated': 'Earthwork variance settings updated',
   'audit.purge': 'Old audit entries removed'
 };
 
@@ -957,6 +967,7 @@ const AUDIT_GROUPS = [
   { value: 'user.', label: 'Accounts and roles' },
   { value: 'upload.', label: 'Uploads' },
   { value: 'delete.', label: 'Deletions' },
+  { value: 'earthwork.', label: 'Earthwork evidence' },
   { value: 'audit.', label: 'Retention' }
 ];
 
@@ -7228,6 +7239,9 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
   const [progress, setProgress] = useState(null);
   const [alerts, setAlerts] = useState([]);
   const [earthworks, setEarthworks] = useState(null);
+  const [savedCalcs, setSavedCalcs] = useState([]);
+  const [earthworkVariance, setEarthworkVariance] = useState(null);
+  const [openCalcId, setOpenCalcId] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -7315,12 +7329,14 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
         // are optional rather than failures of the page.
         const optional = (url) => axios.get(url, { headers: authHeaders }).catch(() => null);
 
-        const [surveyResponse, bomResponse, progressResponse, alertsResponse, earthworksResponse] = await Promise.all([
+        const [surveyResponse, bomResponse, progressResponse, alertsResponse, earthworksResponse, savedCalcsResponse, varianceResponse] = await Promise.all([
           optional(`${API_URL}/api/quantity-survey/${projectId}`),
           optional(`${API_URL}/api/bom/${projectId}`),
           optional(`${API_URL}/api/progress/${projectId}`),
           optional(`${API_URL}/api/fraud-detection/${projectId}`),
-          optional(`${API_URL}/api/earthworks/${projectId}`)
+          optional(`${API_URL}/api/earthworks/${projectId}`),
+          optional(`${API_URL}/api/projects/${projectId}/earthwork-calculations?currentOnly=true&limit=10`),
+          optional(`${API_URL}/api/projects/${projectId}/earthwork-calculations/variance-summary`)
         ]);
 
         if (cancelled) return;
@@ -7330,6 +7346,8 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
         setProgress(progressResponse?.data || null);
         setAlerts(alertsResponse?.data || []);
         setEarthworks(earthworksResponse?.data || null);
+        setSavedCalcs(savedCalcsResponse?.data?.items || []);
+        setEarthworkVariance(varianceResponse?.data || null);
       } catch (err) {
         if (!cancelled) setError(err.response?.data?.error || err.message);
       } finally {
@@ -7623,9 +7641,9 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
               <Icon name="layers" size={14} style={{ color: 'var(--ink-3)' }} />
             </div>
             <div className="panel-body">
-              {!earthworks ? (
+              {!earthworks && savedCalcs.length === 0 ? (
                 <p className="helper" style={{ marginTop: 0 }}>{tr("No earthworks calculation recorded. Run one from Survey control points.")}</p>
-              ) : (
+              ) : !earthworks ? null : (
                 <>
                   <div className="kpi-grid three" style={{ marginBottom: 0 }}>
                     <div className="kpi" style={{ padding: 10 }}>
@@ -7644,10 +7662,46 @@ function ProjectDetailsScreen({ token, project, setCurrentScreen, onProjectUpdat
                   <p className="helper">{tr(num(earthworks.net_volume) > 0 ? 'Import required' : 'Surplus to export')}.</p>
                 </>
               )}
+              <div style={{ marginTop: 12 }}>
+                <div className="helper" style={{ marginBottom: 6 }}>
+                  <strong>{savedCalcs.length}</strong> {tr(savedCalcs.length === 1 ? 'saved calculation' : 'saved calculations')}
+                  {earthworkVariance && (
+                    <>
+                      {' '}· {tr('BOQ links')} <strong>{earthworkVariance.totals?.linkCount || 0}</strong>
+                      {' '}· {tr('over threshold')} <strong style={{ color: (earthworkVariance.totals?.exceededCount || 0) > 0 ? 'var(--danger)' : undefined }}>{earthworkVariance.totals?.exceededCount || 0}</strong>
+                    </>
+                  )}
+                </div>
+                {savedCalcs.length === 0 ? (
+                  <p className="helper" style={{ marginTop: 0 }}>{tr('Save a cut & fill calculation from Map intelligence to keep it as engineering evidence.')}</p>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {savedCalcs.map(calc => (
+                      <button
+                        key={calc.id}
+                        type="button"
+                        className="link-btn"
+                        style={{ textAlign: 'left' }}
+                        onClick={() => setOpenCalcId(calc.id)}
+                      >
+                        #{calc.id} · v{calc.versionNo} · {tr('Cut')} {fmt(num(calc.cutVolumeM3))} m³ · {tr('Fill')} {fmt(num(calc.fillVolumeM3))} m³ · {calc.status === 'linked' ? tr('Linked to BOQ') : tr('Not linked to BOQ')}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </section>
         </div>
       </div>
+      {openCalcId && (
+        <EarthworkCalculationDrawer
+          token={token}
+          projectId={projectId}
+          calculationId={openCalcId}
+          onClose={() => setOpenCalcId(null)}
+        />
+      )}
     </div>
   );
 }

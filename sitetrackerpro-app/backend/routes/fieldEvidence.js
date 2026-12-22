@@ -32,7 +32,8 @@ const ENTITY_TYPES = Object.freeze([
   'delivery',
   'machinery_log',
   'safety_incident',
-  'site_diary'
+  'site_diary',
+  'earthwork_calculation'
 ]);
 
 /**
@@ -45,7 +46,8 @@ const ENTITY_TABLES = Object.freeze({
   safety_incident: 'safety_incidents',
   machinery_log: 'project_machinery_logs',
   certificate: 'payment_certificates',
-  measurement: 'boq_measurements'
+  measurement: 'boq_measurements',
+  earthwork_calculation: 'earthwork_calculations'
 });
 
 const MAX_CAPTION_LENGTH = 280;

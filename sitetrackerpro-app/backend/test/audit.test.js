@@ -43,6 +43,7 @@ test('an event keeps the actor snapshot, the target and the address', async () =
     actorEmail: 'boss@example.com',
     actorName: 'Boss',
     actorRole: 'admin',
+    companyId: 5,
     targetType: 'user',
     targetId: 9,
     projectId: undefined,
@@ -71,6 +72,8 @@ test('an event keeps the actor snapshot, the target and the address', async () =
   assert.deepEqual(JSON.parse(detail), { from: 'viewer', to: 'analyst' });
   assert.equal(ip, '203.0.113.10');
   assert.equal(userAgent, 'Mozilla/5.0 (test)');
+  assert.match(insert.sql, /company_id/);
+  assert.equal(insert.params[13], 5, 'tenant is stored when the caller supplies it');
 });
 
 test('a failing audit insert never fails the action it describes', async () => {

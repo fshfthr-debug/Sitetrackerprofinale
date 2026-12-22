@@ -918,4 +918,106 @@ CREATE INDEX IF NOT EXISTS project_document_revisions_doc_idx
 CREATE INDEX IF NOT EXISTS project_document_revisions_project_idx
   ON project_document_revisions (project_id);
 
+-- ---------- Earthwork calculation records (see migrations/2026-12-22-earthwork-calculations.sql)
+CREATE TABLE IF NOT EXISTS project_earthwork_settings (
+  project_id              INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+  variance_threshold_pct  NUMERIC(6,3)  NOT NULL DEFAULT 5.0 CHECK (variance_threshold_pct >= 0),
+  min_variance_m3         NUMERIC(14,3) NOT NULL DEFAULT 0   CHECK (min_variance_m3 >= 0),
+  explanation_min_chars   INTEGER       NOT NULL DEFAULT 10  CHECK (explanation_min_chars >= 0),
+  updated_at              TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_by              INTEGER REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS earthwork_calculations (
+  id                     SERIAL PRIMARY KEY,
+  project_id             INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  lineage_id             UUID NOT NULL,
+  version_no             INTEGER NOT NULL CHECK (version_no >= 1),
+  supersedes_id          INTEGER REFERENCES earthwork_calculations(id) ON DELETE SET NULL,
+  reason                 TEXT,
+  terrain_survey_id      INTEGER REFERENCES terrain_surveys(id) ON DELETE SET NULL,
+  survey_name            VARCHAR(255),
+  survey_sha256          VARCHAR(64),
+  survey_epsg            INTEGER,
+  survey_crs             VARCHAR(40),
+  survey_vertical_datum  VARCHAR(80),
+  survey_bounds          JSONB,
+  baseline_survey_id     INTEGER REFERENCES terrain_surveys(id) ON DELETE SET NULL,
+  baseline_name          VARCHAR(255),
+  baseline_sha256        VARCHAR(64),
+  baseline_epsg          INTEGER,
+  design_mode            VARCHAR(16) NOT NULL CHECK (design_mode IN ('elevation', 'dem')),
+  target_elevation       NUMERIC(14,4),
+  method                 VARCHAR(40) NOT NULL DEFAULT 'grid_cell_centre_v1',
+  calculator_version     VARCHAR(20) NOT NULL DEFAULT 'v1',
+  crs                    VARCHAR(40) NOT NULL,
+  crs_name               VARCHAR(120),
+  units                  VARCHAR(16) NOT NULL DEFAULT 'm3' CHECK (units = 'm3'),
+  polygon                JSONB NOT NULL,
+  polygon_area_m2        NUMERIC(18,4),
+  cut_volume_m3          NUMERIC(18,4) NOT NULL,
+  fill_volume_m3         NUMERIC(18,4) NOT NULL,
+  net_volume_m3          NUMERIC(18,4) NOT NULL,
+  surface_area_m2        NUMERIC(18,4),
+  cell_count             INTEGER,
+  min_elevation          NUMERIC(14,4),
+  max_elevation          NUMERIC(14,4),
+  mean_elevation         NUMERIC(14,4),
+  params                 JSONB NOT NULL DEFAULT '{}'::jsonb,
+  assumptions            TEXT NOT NULL DEFAULT '',
+  inputs_fingerprint     CHAR(64) NOT NULL,
+  source                 VARCHAR(24) NOT NULL DEFAULT 'api',
+  created_by             INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at             TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  voided_at              TIMESTAMPTZ,
+  voided_by              INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  void_reason            TEXT,
+  UNIQUE (lineage_id, version_no),
+  CHECK (version_no = 1 OR (supersedes_id IS NOT NULL AND reason IS NOT NULL AND length(btrim(reason)) >= 3))
+);
+CREATE INDEX IF NOT EXISTS earthwork_calculations_project_idx ON earthwork_calculations (project_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS earthwork_calculations_lineage_idx ON earthwork_calculations (lineage_id, version_no);
+CREATE INDEX IF NOT EXISTS earthwork_calculations_survey_idx ON earthwork_calculations (terrain_survey_id);
+CREATE INDEX IF NOT EXISTS earthwork_calculations_baseline_idx ON earthwork_calculations (baseline_survey_id);
+CREATE INDEX IF NOT EXISTS earthwork_calculations_fingerprint_idx ON earthwork_calculations (project_id, inputs_fingerprint);
+
+CREATE TABLE IF NOT EXISTS earthwork_calculation_links (
+  id                 SERIAL PRIMARY KEY,
+  project_id         INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  calculation_id     INTEGER NOT NULL REFERENCES earthwork_calculations(id) ON DELETE RESTRICT,
+  boq_item_id        INTEGER NOT NULL REFERENCES boq_items(id) ON DELETE RESTRICT,
+  measurement_id     INTEGER REFERENCES boq_measurements(id) ON DELETE SET NULL,
+  quantity_basis     VARCHAR(8) NOT NULL CHECK (quantity_basis IN ('cut', 'fill', 'net')),
+  calculated_qty     NUMERIC(14,4) NOT NULL,
+  measured_qty       NUMERIC(14,4),
+  unit               VARCHAR(24) NOT NULL,
+  variance_qty       NUMERIC(14,4),
+  variance_pct       NUMERIC(10,4),
+  threshold_pct      NUMERIC(6,3) NOT NULL,
+  threshold_exceeded BOOLEAN NOT NULL DEFAULT FALSE,
+  explanation        TEXT,
+  status             VARCHAR(20) NOT NULL DEFAULT 'pending_measurement'
+                       CHECK (status IN ('pending_measurement', 'linked', 'explained', 'reviewed', 'void')),
+  created_by         INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  reviewed_by        INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at        TIMESTAMPTZ,
+  review_note        TEXT,
+  voided_at          TIMESTAMPTZ,
+  voided_by          INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  void_reason        TEXT
+);
+CREATE INDEX IF NOT EXISTS earthwork_links_project_idx ON earthwork_calculation_links (project_id);
+CREATE INDEX IF NOT EXISTS earthwork_links_calc_idx ON earthwork_calculation_links (calculation_id);
+CREATE INDEX IF NOT EXISTS earthwork_links_measurement_idx ON earthwork_calculation_links (measurement_id);
+CREATE INDEX IF NOT EXISTS earthwork_links_boq_item_idx ON earthwork_calculation_links (boq_item_id);
+CREATE UNIQUE INDEX IF NOT EXISTS earthwork_links_one_active_per_measurement
+  ON earthwork_calculation_links (measurement_id)
+  WHERE measurement_id IS NOT NULL AND status <> 'void';
+
+ALTER TABLE boq_measurements
+  ADD COLUMN IF NOT EXISTS earthwork_calculation_id INTEGER
+  REFERENCES earthwork_calculations(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS boq_measurements_earthwork_calc_idx ON boq_measurements (earthwork_calculation_id);
+
 -- ==================== END OF SCHEMA ====================

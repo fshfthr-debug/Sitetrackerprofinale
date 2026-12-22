@@ -1169,7 +1169,10 @@ module.exports = function createTerrainModule({
     }
   }
 
-  app.post('/api/projects/:id/terrain/cut-fill', verifyToken, requireProjectAccess(req => req.params.id), asyncHandler(async (req, res) => {
+  // The cut-fill calculation body. The route below hands it the request and the response, and
+  // computeCutFillForProject (further down) calls the same handler with a capturing response, so
+  // the engineering behaviour, validation and messages exist in exactly one place.
+  const cutFillHandler = asyncHandler(async (req, res) => {
     const projectId = Number(req.projectId);
     const surveyId = Number(req.body.surveyId);
     if (!Number.isFinite(surveyId)) {
@@ -1388,7 +1391,59 @@ module.exports = function createTerrainModule({
         ? 'Volumes are summed per DEM cell inside the polygon in EPSG:4326; cell sizes are converted from degrees to metres at the site latitude (approximate). Cut is existing above design, fill is existing below design. No datum grid shift or bulking factor is applied.'
         : 'Volumes are summed per DEM cell inside the polygon in ' + survey.crs + '; cut is existing above design, fill is existing below design. No datum grid shift or bulking factor is applied.'
     });
-  }));
+  });
+
+  app.post('/api/projects/:id/terrain/cut-fill', verifyToken, requireProjectAccess(req => req.params.id), cutFillHandler);
+
+  /**
+   * Shared entry point for the persistent earthwork records module.
+   *
+   * Runs the exact same handler as POST /api/projects/:id/terrain/cut-fill and captures its
+   * status and JSON, so the existing endpoint and a saved calculation can never disagree.
+   * Returns { ok: true, status, data, context } or { ok: false, status, error }.
+   */
+  async function computeCutFillForProject({ projectId, body }) {
+    const numericProjectId = Number(projectId);
+    const requestBody = body || {};
+    const captured = { status: 200, payload: null };
+    const captureRes = {
+      headersSent: false,
+      status(code) { captured.status = code; return captureRes; },
+      json(data) { captured.payload = data; return captureRes; }
+    };
+    await cutFillHandler(
+      { params: { id: String(numericProjectId) }, projectId: numericProjectId, body: requestBody },
+      captureRes
+    );
+    if (captured.status !== 200 || !captured.payload) {
+      return { ok: false, status: captured.status === 200 ? 500 : captured.status, error: captured.payload || { error: 'The calculation could not be completed.' } };
+    }
+
+    const data = captured.payload;
+    const survey = await loadSurvey(numericProjectId, data.surveyId);
+    const baseline = data.baselineSurveyId ? await loadSurvey(numericProjectId, data.baselineSurveyId) : null;
+    const inputCode = String(requestBody.crs || 'EPSG:4326').replace(/^EPSG:/i, '');
+    const inputCrs = crsDefinition(Number(inputCode));
+    const rawPolygons = polygonsFrom(requestBody.polygon);
+    const polygon = rawPolygons.length === 1
+      ? { type: 'Polygon', coordinates: rawPolygons[0] }
+      : { type: 'MultiPolygon', coordinates: rawPolygons };
+
+    return {
+      ok: true,
+      status: 200,
+      data,
+      context: {
+        survey: survey || null,
+        baseline: baseline || null,
+        inputCrs: inputCrs ? { epsg: inputCrs.epsg, name: inputCrs.name, code: `EPSG:${inputCrs.epsg}` } : null,
+        polygon,
+        maxCells: MAX_CUTFILL_CELLS,
+        surveyNoDataValue: survey && survey.no_data_value !== null ? Number(survey.no_data_value) : null,
+        baselineNoDataValue: baseline && baseline.no_data_value !== null ? Number(baseline.no_data_value) : null
+      }
+    };
+  }
 
   app.delete('/api/terrain/:projectId/:surveyId', verifyToken, requireProjectAccess(req => req.params.projectId), asyncHandler(async (req, res) => {
     const row = await loadSurvey(req.projectId, req.params.surveyId);
@@ -1433,7 +1488,7 @@ module.exports = function createTerrainModule({
     return next(err);
   });
 
-  return { ensureTerrainSchema, storage, LIMITS, addisBaselineBounds, ADDIS_BASELINE };
+  return { ensureTerrainSchema, storage, LIMITS, addisBaselineBounds, ADDIS_BASELINE, computeCutFillForProject };
 };
 
 module.exports.createLocalVolumeStorage = createLocalVolumeStorage;

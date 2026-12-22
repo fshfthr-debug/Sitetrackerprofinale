@@ -62,6 +62,16 @@ const ACTIONS = {
   // sync. Both are recorded so a disputed benchmark can be traced back to its evidence.
   KOBO_INGEST: 'market.kobo_ingest',
   MARKET_SYNC: 'market.sync',
+  // Persistent earthwork evidence: saved calculation versions, BOQ links and variance review.
+  EARTHWORK_CALCULATION_SAVED: 'earthwork.calculation_saved',
+  EARTHWORK_RECALCULATED: 'earthwork.recalculated',
+  EARTHWORK_VERSION_CREATED: 'earthwork.version_created',
+  EARTHWORK_LINKED: 'earthwork.linked',
+  EARTHWORK_LINK_EXPLAINED: 'earthwork.link_explained',
+  EARTHWORK_LINK_REVIEWED: 'earthwork.link_reviewed',
+  EARTHWORK_LINK_VOIDED: 'earthwork.link_voided',
+  EARTHWORK_CALCULATION_VOIDED: 'earthwork.calculation_voided',
+  EARTHWORK_SETTINGS_UPDATED: 'earthwork.settings_updated',
   // Recorded by the retention job, so a gap in the history is explained by an entry in it.
   PURGE: 'audit.purge'
 };
@@ -97,6 +107,15 @@ const ACTION_LABELS = {
   'delete.machinery_log': 'Machinery log deleted',
   'market.kobo_ingest': 'Supplier prices received (KoboToolbox)',
   'market.sync': 'Market price index refreshed (Conmart)',
+  'earthwork.calculation_saved': 'Earthwork calculation saved',
+  'earthwork.recalculated': 'Earthwork calculation recalculated',
+  'earthwork.version_created': 'Earthwork calculation version created',
+  'earthwork.linked': 'Earthwork calculation linked to BOQ',
+  'earthwork.link_explained': 'Earthwork variance explained',
+  'earthwork.link_reviewed': 'Earthwork variance reviewed',
+  'earthwork.link_voided': 'Earthwork link voided',
+  'earthwork.calculation_voided': 'Earthwork calculation voided',
+  'earthwork.settings_updated': 'Earthwork variance settings updated',
   'audit.purge': 'Old audit entries removed'
 };
 
@@ -227,27 +246,33 @@ async function record(db, event) {
     }
   }
 
+  // Tenant column: only included when the caller supplies a positive company id, so callers
+  // that do not know the tenant keep the original statement and old databases without the
+  // migration-added column still accept their events.
+  const companyId = Number.isInteger(options.companyId) && options.companyId > 0 ? options.companyId : null;
+  const columns = 'actor_id, actor_email, actor_name, actor_role, action, outcome,\n          target_type, target_id, project_id, summary, detail, ip, user_agent' + (companyId !== null ? ', company_id' : '');
+  const values = '$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13' + (companyId !== null ? ', $14' : '');
+  const params = [
+    actorId,
+    clip(options.actorEmail, 255),
+    clip(options.actorName, 255),
+    clip(options.actorRole, 20),
+    clip(options.action, 40),
+    clip(options.outcome || 'success', 12),
+    clip(options.targetType, 30),
+    clip(options.targetId === undefined || options.targetId === null ? null : String(options.targetId), 120),
+    Number.isInteger(options.projectId) ? options.projectId : null,
+    clip(options.summary || options.action || 'event', MAX_SUMMARY),
+    detail,
+    clip(facts.ip, 60),
+    clip(facts.userAgent, 300)
+  ];
+  if (companyId !== null) params.push(companyId);
+
   try {
     await db.query(
-      `INSERT INTO audit_events
-         (actor_id, actor_email, actor_name, actor_role, action, outcome,
-          target_type, target_id, project_id, summary, detail, ip, user_agent)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-      [
-        actorId,
-        clip(options.actorEmail, 255),
-        clip(options.actorName, 255),
-        clip(options.actorRole, 20),
-        clip(options.action, 40),
-        clip(options.outcome || 'success', 12),
-        clip(options.targetType, 30),
-        clip(options.targetId === undefined || options.targetId === null ? null : String(options.targetId), 120),
-        Number.isInteger(options.projectId) ? options.projectId : null,
-        clip(options.summary || options.action || 'event', MAX_SUMMARY),
-        detail,
-        clip(facts.ip, 60),
-        clip(facts.userAgent, 300)
-      ]
+      `INSERT INTO audit_events (${columns}) VALUES (${values})`,
+      params
     );
   } catch (err) {
     console.warn('audit: could not record "' + (options.action || 'event') + '":', err.message || err);

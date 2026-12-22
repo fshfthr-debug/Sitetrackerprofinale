@@ -42,7 +42,7 @@ function buildHarness(survey, tifPath, dir) {
       return { rows: [] };
     }
   };
-  createTerrainModule({
+  const terrain = createTerrainModule({
     app,
     pool,
     verifyToken: (req, res, next) => next && next(),
@@ -66,7 +66,7 @@ function buildHarness(survey, tifPath, dir) {
     return { status, payload };
   }
 
-  return { call };
+  return { call, terrain };
 }
 
 test('cut and fill converts an EPSG:4326 cell from degrees to metres', async () => {
@@ -120,6 +120,26 @@ test('cut and fill converts an EPSG:4326 cell from degrees to metres', async () 
 
   const { status, payload } = await harness.call({ surveyId: survey.id, targetElevation: 2290, polygon });
   assert.equal(status, 200, JSON.stringify(payload));
+
+  // The shared engine entry point used by saved earthwork calculations must return exactly
+  // the same response as the existing route.
+  const shared = await harness.terrain.computeCutFillForProject({
+    projectId: survey.project_id,
+    body: { surveyId: survey.id, targetElevation: 2290, polygon }
+  });
+  assert.equal(shared.ok, true);
+  assert.deepEqual(shared.data, payload, 'shared engine returns the same response as the old endpoint');
+  assert.equal(shared.context.survey.id, survey.id);
+  assert.equal(shared.context.polygon.type, 'Polygon');
+  assert.equal(shared.context.inputCrs.code, 'EPSG:4326');
+
+  const rejected = await harness.terrain.computeCutFillForProject({
+    projectId: survey.project_id,
+    body: { surveyId: 999, targetElevation: 2290, polygon }
+  });
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.status, 404);
+  assert.match(rejected.error.error, /not found/i);
   assert.ok(payload.cellCount > 0, 'cells fall inside the polygon');
   assert.ok(payload.polygonAreaM2 > 14000 && payload.polygonAreaM2 < 14800,
     `polygon area is square metres, got ${payload.polygonAreaM2}`);
