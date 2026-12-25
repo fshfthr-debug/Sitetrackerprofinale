@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import type { DrawingDocument } from '../engine/core/document';
 import { geometryBBox, sampleGeometry } from '../engine/core/geometry';
 import { gisLayerDisplay, type GisGeometry } from '../engine/core/gis';
+import type { TerrainSurface } from '../engine/core/terrain';
+import { indexSurface } from '../engine/core/tin';
 import type { Vec2 } from '../engine/core/vec';
 
 export interface Drawing3DBounds {
@@ -20,13 +22,34 @@ export interface BuiltDrawing3D {
   group: THREE.Group;
   bounds: Drawing3DBounds;
   entityCount: number;
+  surfaceCount: number;
+  elevationRange: [number, number] | null;
+}
+
+/** Elevation colour ramp used for terrain meshes (low → high). */
+export function elevationColor(z: number, min: number, max: number): [number, number, number] {
+  const t = max > min ? Math.max(0, Math.min(1, (z - min) / (max - min))) : 0.5;
+  const stops: [number, number, number][] = [
+    [0.17, 0.42, 0.69],
+    [0.22, 0.65, 0.42],
+    [0.93, 0.79, 0.29],
+    [0.9, 0.29, 0.24],
+  ];
+  const f = t * (stops.length - 1);
+  const i = Math.min(stops.length - 2, Math.floor(f));
+  const k = f - i;
+  return [
+    stops[i][0] + (stops[i + 1][0] - stops[i][0]) * k,
+    stops[i][1] + (stops[i + 1][1] - stops[i][1]) * k,
+    stops[i][2] + (stops[i + 1][2] - stops[i][2]) * k,
+  ];
 }
 
 function addSegment(arr: number[], x1: number, z1: number, x2: number, z2: number, y: number): void {
   arr.push(x1, y, z1, x2, y, z2);
 }
 
-export function buildDrawingGroup(doc: DrawingDocument): BuiltDrawing3D {
+export function buildDrawingGroup(doc: DrawingDocument, options: { selectedSurfaceId?: string | null } = {}): BuiltDrawing3D {
   const bounds = { minX: 0, minY: 0, maxX: 0, maxY: 0, empty: true };
   const linesByColor = new Map<string, number[]>();
   const pointsByColor = new Map<string, number[]>();
@@ -135,6 +158,20 @@ export function buildDrawingGroup(doc: DrawingDocument): BuiltDrawing3D {
     if (gisLines.length) linesByColor.set(layer.color, lineArr);
   }
 
+  // Terrain surfaces extend the scene bounds so the view can fit the terrain extents.
+  const surfaces = doc.orderedSurfaces();
+  let elevMin = Infinity;
+  let elevMax = -Infinity;
+  for (const s of surfaces) {
+    for (const p of s.points) {
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) continue;
+      extendBounds(p.x, p.y, p.x, p.y);
+      if (p.z < elevMin) elevMin = p.z;
+      if (p.z > elevMax) elevMax = p.z;
+    }
+  }
+  const elevationRange: [number, number] | null = Number.isFinite(elevMin) && Number.isFinite(elevMax) ? [elevMin, elevMax] : null;
+
   const empty = (bounds as { empty?: boolean }).empty !== false;
   const cx = empty ? 0 : (bounds.minX + bounds.maxX) / 2;
   const cy = empty ? 0 : (bounds.minY + bounds.maxY) / 2;
@@ -187,6 +224,151 @@ export function buildDrawingGroup(doc: DrawingDocument): BuiltDrawing3D {
     group.add(new THREE.LineSegments(geom, new THREE.LineBasicMaterial({ color: '#9fd8d4' })));
   }
 
+  // ---- Terrain surfaces ------------------------------------------------------
+  // All positions are shifted by (cx, cy) for float stability; document coordinates are not changed.
+  const terrain = new THREE.Group();
+  terrain.name = 'TerrainSurfaces';
+  let surfaceCount = 0;
+  const pointZ = (s: TerrainSurface, v: Vec2): number => {
+    if (s.triangles.length) {
+      const interpolated = indexSurface(s).elevationAt(v.x, v.y);
+      if (interpolated !== null) return interpolated;
+    }
+    let best = 0;
+    let bestD = Infinity;
+    for (const p of s.points) {
+      const d = Math.hypot(p.x - v.x, p.y - v.y);
+      if (d < bestD) {
+        bestD = d;
+        best = p.z;
+      }
+    }
+    return Number.isFinite(best) ? best : 0;
+  };
+  for (const s of surfaces) {
+    if (!s.points.length && !s.triangles.length) continue;
+    surfaceCount++;
+    const selected = options.selectedSurfaceId === s.id;
+    const range = s.metadata.elevationRange;
+    const zMin = range ? range[0] : elevMin;
+    const zMax = range ? range[1] : elevMax;
+    const display = { showTin: true, showPoints: true, showBreaklines: true, showContours: true, showBoundary: true, ...(s.display ?? {}) };
+    const sg = new THREE.Group();
+    sg.name = `Surface:${s.name}`;
+    sg.userData.surfaceId = s.id;
+
+    if (s.triangles.length && display.showTin !== false) {
+      const pos = new Float32Array(s.triangles.length * 9);
+      const col = new Float32Array(s.triangles.length * 9);
+      let k = 0;
+      for (const t of s.triangles) {
+        for (const idx of [t.a, t.b, t.c]) {
+          const p = s.points[idx];
+          pos[k] = p.x - cx;
+          pos[k + 1] = p.z;
+          pos[k + 2] = -(p.y - cy);
+          const [r, g, b] = elevationColor(p.z, zMin, zMax);
+          col[k] = r;
+          col[k + 1] = g;
+          col[k + 2] = b;
+          k += 3;
+        }
+      }
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geom.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geom.computeVertexNormals();
+      const mat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        flatShading: true,
+        side: THREE.DoubleSide,
+        roughness: 0.92,
+        metalness: 0.02,
+        transparent: true,
+        opacity: selected ? 0.97 : 0.88,
+        emissive: new THREE.Color(selected ? '#1d5e5a' : '#000000'),
+        emissiveIntensity: selected ? 0.35 : 0,
+      });
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.userData.surfaceId = s.id;
+      sg.add(mesh);
+      // Edge overlay for small TINs (keeps large meshes fast).
+      if (s.triangles.length <= 4000) {
+        const edgeSet = new Set<string>();
+        const edges: number[] = [];
+        for (const t of s.triangles) {
+          for (const [i, j] of [[t.a, t.b], [t.b, t.c], [t.c, t.a]] as [number, number][]) {
+            const key = i < j ? `${i}_${j}` : `${j}_${i}`;
+            if (edgeSet.has(key)) continue;
+            edgeSet.add(key);
+            const a = s.points[i];
+            const b = s.points[j];
+            edges.push(a.x - cx, a.z + 0.002 * (zMax - zMin + 1), -(a.y - cy), b.x - cx, b.z + 0.002 * (zMax - zMin + 1), -(b.y - cy));
+          }
+        }
+        const eg = new THREE.BufferGeometry();
+        eg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(edges), 3));
+        sg.add(new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: '#6fd3cb', transparent: true, opacity: 0.35 })));
+      }
+    }
+
+    const lift = 0.004 * (zMax - zMin + 1);
+    const addPolyline = (verts: Vec2[], closed: boolean, color: string, zOverride?: (v: Vec2, i: number) => number) => {
+      if (verts.length < 2) return;
+      const coords: number[] = [];
+      const n = closed ? verts.length : verts.length - 1;
+      for (let i = 0; i < n; i++) {
+        const a = verts[i];
+        const b = verts[(i + 1) % verts.length];
+        const za = (zOverride ? zOverride(a, i) : pointZ(s, a)) + lift;
+        const zb = (zOverride ? zOverride(b, (i + 1) % verts.length) : pointZ(s, b)) + lift;
+        coords.push(a.x - cx, za, -(a.y - cy), b.x - cx, zb, -(b.y - cy));
+      }
+      const g2 = new THREE.BufferGeometry();
+      g2.setAttribute('position', new THREE.BufferAttribute(new Float32Array(coords), 3));
+      sg.add(new THREE.LineSegments(g2, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95 })));
+    };
+    if (display.showBoundary !== false && s.boundary) addPolyline(s.boundary.vertices, true, '#63e6ff');
+    if (display.showBoundary !== false) for (const h of s.holes) addPolyline(h.vertices, true, '#ff7a7a');
+    if (display.showBreaklines !== false) for (const b of s.breaklines) addPolyline(b.vertices, b.closed && b.vertices.length >= 3, '#ffb347');
+
+    if (display.showContours !== false && s.contours && s.contours.lines.length) {
+      for (const line of s.contours.lines) {
+        if (line.points.length < 2) continue;
+        const pts = line.points;
+        const arr: number[] = [];
+        const n = line.closed ? pts.length : pts.length - 1;
+        for (let i = 0; i < n; i++) {
+          const a = pts[i];
+          const b = pts[(i + 1) % pts.length];
+          const z = line.level + lift * 1.5 + (s.contours.smoothed ? 0 : lift * 0.001);
+          arr.push(a.x - cx, z, -(a.y - cy), b.x - cx, z, -(b.y - cy));
+        }
+        if (!arr.length) continue;
+        const cg = new THREE.BufferGeometry();
+        cg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(arr), 3));
+        sg.add(new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: line.major ? '#ffd166' : '#8fd3c7', transparent: true, opacity: line.major ? 0.98 : 0.75 })));
+      }
+    }
+
+    if (display.showPoints !== false && s.points.length) {
+      const unique = new Set<number>();
+      if (s.triangles.length) for (const t of s.triangles) unique.add(t.a), unique.add(t.b), unique.add(t.c);
+      const list = unique.size ? [...unique].map((i) => s.points[i]) : s.points;
+      const arr = new Float32Array(list.length * 3);
+      list.forEach((p, i) => {
+        arr[i * 3] = p.x - cx;
+        arr[i * 3 + 1] = p.z + lift * 2;
+        arr[i * 3 + 2] = -(p.y - cy);
+      });
+      const pg = new THREE.BufferGeometry();
+      pg.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+      sg.add(new THREE.Points(pg, new THREE.PointsMaterial({ color: selected ? '#ffffff' : '#ffe08a', size: 4, sizeAttenuation: false })));
+    }
+    terrain.add(sg);
+  }
+  if (surfaces.length) group.add(terrain);
+
   return {
     group,
     bounds: {
@@ -196,6 +378,8 @@ export function buildDrawingGroup(doc: DrawingDocument): BuiltDrawing3D {
       maxY: bounds.maxY - cy,
     },
     entityCount: doc.state.entities.size,
+    surfaceCount,
+    elevationRange,
   };
 }
 

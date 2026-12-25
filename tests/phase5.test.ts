@@ -166,7 +166,7 @@ describe('Phase 5A — document foundation', () => {
   });
 
   it('writes schema v3 and migrates v1 drawings with a warning', () => {
-    expect(NATIVE_VERSION).toBe(3);
+    expect(NATIVE_VERSION).toBe(4);
     const v1 = {
       format: 'SiteTrackerPro.Drawing',
       version: 1,
@@ -178,9 +178,9 @@ describe('Phase 5A — document foundation', () => {
     };
     const mig = migrateNative(v1, 1);
     expect(mig.migrated).toBe(true);
-    expect(mig.raw.version).toBe(3);
+    expect(mig.raw.version).toBe(4);
     const { doc, warnings } = parseNativeJson(JSON.stringify(v1));
-    expect(warnings.some((w) => /migrated from v1 to v3/i.test(w))).toBe(true);
+    expect(warnings.some((w) => /migrated from v1 to v4/i.test(w))).toBe(true);
     expect(doc.state.crs).toBe('EPSG:32637');
     expect(doc.state.origin).toEqual({ x: 0, y: 0 });
     expect(doc.state.entities.size).toBe(1);

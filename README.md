@@ -1,4 +1,4 @@
-# SiteTrackerPro Engineering Engine — v4: CAD Foundation + GIS, CRS, Survey Data and Georeferencing
+# SiteTrackerPro Engineering Engine — v5: CAD Foundation + GIS, CRS, Survey Data, Georeferencing and Survey & Terrain (Phase 6)
 
 An engineering drafting engine for SiteTrackerPro: a real 2D CAD workspace with a command line,
 object snapping, layers, undo/redo, DXF import/export, a native drawing format, a 3D viewport
@@ -45,12 +45,14 @@ src/
       modify.ts               MOVE COPY ROTATE SCALE MIRROR OFFSET TRIM EXTEND FILLET CHAMFER
                               ERASE EXPLODE JOIN STRETCH ARRAY
       query.ts                DISTANCE AREA MEASURE ID (CRS-aware)
-      gis.ts                  CRS LATLONG
+      gis.ts                  command handlers CRS and LATLONG (CRS commands only)
       phase5.ts               POINTS GISQUERY ORIGIN
       georef.ts               GEOREF UNGEOREF
+      terrain.ts              TERRAIN SURFACE CONTOURS PROFILE SECTION EARTHWORK SURFQUERY
+                              TRAVERSE LEVELING RESECTION INTERSECT AZIMUTH
       view.ts                 ZOOM PAN UNDO REDO
     core/
-      types.ts                shared entity model, layers, settings
+      types.ts                shared entity model, layers, settings (DEFAULT_SETTINGS)
       vec.ts                  vectors, angles, bounding boxes
       units.ts                length units and formatting
       ids.ts                  id generation
@@ -60,29 +62,38 @@ src/
       snap.ts                 object snap, ortho, polar, grid snap
       selection.ts            pick, window, crossing
       measure.ts              distance, bearing, perimeter
-      crs.ts                  WGS 84 / UTM projections, CRS registry, transformations, geodesic helpers
+      crs.ts                  CRS registry and transforms through proj4js, geodesic helpers
       reproject.ts            geometry transformation between CRSs
-      coords.ts               CRS-aware coordinate read-outs
+      coords.ts               CRS-aware coordinate read-outs (precision 0–8, default 3)
       survey.ts               survey CSV parsing, formatting, duplicate detection, groups
       gis.ts                  GeoJSON import/export, GIS layers, CRS checks, feature queries
       georef.ts               georeferencing: control points, LSQ fits (translation, similarity,
                               affine, projective), residuals/RMS, outliers, inverse, checks, CSV
       spatial.ts              uniform-grid spatial index
-      document.ts             document state, transactions, undo/redo, audit trail
-      native.ts               .stpdraw.json serialization + validated loading
+      document.ts             document state, transactions, undo/redo, audit trail, surfaces
+      native.ts               .stpdraw.json serialization (schema v4) + validated loading
       dxf.ts                  DXF R12 ASCII export and DXF import
       svg.ts                  SVG export
+      surveycalc.ts           survey calculations: azimuth, traverse, intersection, resection, leveling
+      terrain.ts              terrain surface model, validation record, provenance, sanitizing
+      tin.ts                  constrained Delaunay TIN, validation, spatial index, interpolation
+      surfaces.ts             surface creation from survey points or DEM, rebuild, summary
+      dem.ts                  GeoTIFF DEM loading (geotiff), sampling, grid samples
+      contours.ts             contour generation, smoothing copy, GeoJSON/DXF export
+      profile.ts              alignment stationing, longitudinal profiles, cross-sections, CSV
+      earthwork.ts            grid and TIN cut/fill volumes, boundary clip, assumptions report
   render/
-    CanvasRenderer.ts         2D canvas renderer (grid, entities, grips, rubber band, snap markers)
-    build3d.ts                drawing → Three.js object (centred, ground plane)
+    CanvasRenderer.ts         2D canvas renderer (grid, entities, GIS, surfaces/contours, grips, previews)
+    build3d.ts                drawing + terrain surfaces → Three.js objects (centred, +Y elevation)
   ui/focus.ts, ui/describe.ts
   components/
     TopBar.tsx, Ribbon.tsx, FileMenu.tsx, Toolspace.tsx, DrawingTabs.tsx,
     Viewport2D.tsx, Viewport3D.tsx, PropertiesPanel.tsx, CommandLine.tsx, StatusBar.tsx,
-    CrsDialog.tsx, GeorefPanel.tsx
+    CrsDialog.tsx, GeorefPanel.tsx, SurveyTerrainPanel.tsx
 tests/
   geometry.test.ts, modify.test.ts, snap-selection.test.ts, document-dxf.test.ts, engine.test.ts,
-  crs.test.ts, phase5.test.ts, survey.test.ts, gis.test.ts, georef.test.ts
+  crs.test.ts, phase5.test.ts, survey.test.ts, gis.test.ts, georef.test.ts,
+  surveycalc.test.ts, terrain.test.ts, dem.test.ts, terrain_native.test.ts
 ```
 
 ---
@@ -142,6 +153,9 @@ tests/
 - Radius/angle/factor prompts accept a typed number or a picked point.
 - Every command runs inside a transaction: a cancelled command leaves no partial geometry and
   no history entry. One history step per command (max 100 steps).
+- Phase 6 commands (terrain group): `TERRAIN`, `SURFACE`, `CONTOURS`, `PROFILE`, `SECTION`,
+  `EARTHWORK`, `SURFQUERY`, `TRAVERSE`, `LEVELING`, `RESECTION`, `INTERSECT`, `AZIMUTH`. See
+  section 13.
 
 ### 2.5 Selection and snapping
 - Pick, Shift+click toggle, window selection (drag left → right: fully inside), crossing
@@ -167,8 +181,10 @@ entities cannot be removed. Entities can override colour. All layer edits are un
   entries are skipped with warnings instead of failing the whole load.
 
 ### 2.8 File exchange
-- **Native**: `.stpdraw.json` (format `SiteTrackerPro.Drawing`, version 1) — full document
-  including layers, settings, entities, audit tail, units and CRS.
+- **Native**: `.stpdraw.json` (format `SiteTrackerPro.Drawing`, current schema version 4; see
+  section 13) — full document including layers, settings, entities, GIS layers, control points,
+  georeferencing record, terrain surfaces, audit tail, units and CRS. Older v1–v3 files migrate
+  on load.
 - **DXF export**: ASCII DXF R12 (AC1009): HEADER (`$ACADVER`, `$INSUNITS`, `$MEASUREMENT`),
   TABLES (LTYPE definitions, LAYER table with ACI colours and on/off state), ENTITIES: LINE,
   POLYLINE/VERTEX/SEQEND, CIRCLE, ARC, POINT, TEXT.
@@ -215,9 +231,9 @@ entities cannot be removed. Entities can override colour. All layer edits are un
 
 ### 2.12 Phase 5 — GIS, survey data and CAD integration
 - **CRS engine (5B):** UTM and geographic transforms use **proj4js** (JavaScript port of PROJ) with WGS 84 definitions. Supported: `EPSG:4326`, `EPSG:32637` (UTM 37N), `EPSG:32638` (UTM 38N) and all WGS 84 UTM zones. No default CRS is assumed for any project. Unit changes are labels only and never rescale coordinates.
-- **Document foundation (5A):** coordinate precision setting (default 3 decimals), drawing origin metadata (stored, never shifts coordinates), explicit CRS, persistent CRS, entity/layer IDs and `source` references, undo/redo, dirty-state tracking (`doc.state.dirty`, `doc.markSaved()`, tab dot), native format **v2** with automatic v1 → v2 migration.
+- **Document foundation (5A):** coordinate precision setting (`settings.coordinatePrecision`, 0–8 decimals; code default **3** in `DEFAULT_SETTINGS`, clamped on native load and used by the status-bar read-out; `coords.ts` also falls back to 3 when a value is missing), drawing origin metadata (stored, never shifts coordinates), explicit CRS, persistent CRS, entity/layer IDs and `source` references, undo/redo, dirty-state tracking (`doc.state.dirty`, `doc.markSaved()`, tab dot), native format **v2** at Phase 5 (schema is now **v4**; see sections 2.13 and 13) with automatic v1 → v2 migration.
 - **Survey points (5C):** File > Import survey CSV. Column mapping is auto-detected from the header (Point/ID, Easting, Northing, Elevation/RL/Z, Code, Description); headerless or non-standard files fall back to the default order with a warning. Import validates numbers, detects duplicate point numbers and duplicate coordinates (skipped and reported), and range-checks coordinates against the drawing CRS when one is set. Points become native CAD point entities with `z` elevation and survey properties (`pointNo`, `code`, `description`, `elevation`, `group`), on the layer "Survey points". Point numbers are drawn as labels (setting `showPointLabels`). `POINTS` lists groups (by code) and selects a group. File > Export survey CSV writes full-precision CSV. No CRS is assigned on import.
-- **GIS layers (5D):** File > Import GeoJSON (EPSG:4326, RFC 7946) adds a GIS layer that keeps its own CRS and source coordinates. The **GIS Layers** toolspace tab shows layers with visibility, colour, feature count, an export button (GeoJSON, WGS 84) and removal. CRS compatibility is checked and reported: a layer whose CRS differs from the drawing CRS is transformed **for display and 3D only**; a drawing without CRS keeps the layer but does not overlay it and never gets a CRS assigned. `GISQUERY` reports features at a picked point using a spatial grid index. GIS layers are saved in the native file and undoable. GeoJSON export transforms from the layer CRS to EPSG:4326. Not implemented: Shapefile import, GeoTIFF DEM.
+- **GIS layers (5D):** File > Import GeoJSON (EPSG:4326, RFC 7946) adds a GIS layer that keeps its own CRS and source coordinates. The **GIS Layers** toolspace tab shows layers with visibility, colour, feature count, an export button (GeoJSON, WGS 84) and removal. CRS compatibility is checked and reported: a layer whose CRS differs from the drawing CRS is transformed **for display and 3D only**; a drawing without CRS keeps the layer but does not overlay it and never gets a CRS assigned. `GISQUERY` reports features at a picked point using a spatial grid index. GIS layers are saved in the native file and undoable. GeoJSON export transforms from the layer CRS to EPSG:4326. Not implemented at Phase 5: Shapefile import (still not implemented); GeoTIFF DEM import was added later in Phase 6 (see section 13).
 - **Shared 2D/3D geometry (5E):** GIS layers and CAD entities are drawn in the same 2D view and 3D scene through the same `transformPoint` pipeline. Point elevation is kept on the 3D Y axis. The 3D builder works on a copy and never changes document data. GIS display features are cached per layer until the layer or CRS changes.
 
 ### 2.13 Georeferencing workspace
@@ -230,7 +246,7 @@ dof < 0; zero spread; collinear points (affine/projective: error via covariance 
 - **Apply:** atomic and one undo step. Every entity geometry is transformed (points/lines/polylines/text anchors exactly; text height and rotation scaled; circles keep a scaled radius; arcs rebuilt from three transformed points — counted and reported as approximated). Entity IDs, layers, colours, properties, relationships, source info and z values are preserved. The drawing CRS is explicitly set to the target CRS (the previous CRS and unit are stored in the record), units become "m" for UTM targets, and an audit entry is written. A drawing that is already georeferenced refuses a second Apply until reverted.
 - **Revert / Undo:** `Revert georeferencing` (or `UNGEOREF`) applies the recorded exact inverse transform, restores the previous CRS and drawing unit, and clears the applied record; **Cancel** only stops the preview. Undo (Ctrl+Z) restores the exact previous state; Redo re-applies. Circles/arcs whose curvature was approximated are restored within that approximation by Revert (Undo is exact).
 - **Distinctions:** CRS assignment = label only; reprojection = CRS-to-CRS transform through proj4js; georeferencing = control-point fit that sets the target CRS and records the transformation. `DISTANCE`, `AREA`, `MEASURE` and `ID` now print the coordinate frame: local drawing coordinates, geographic degrees, or projected grid values **not ground values** (with a georeferenced / assigned-or-reprojected tag).
-- **Persistence:** native format **v3** stores `controlPoints` and the `georef` record (method, source, target CRS, previous CRS/unit, transform, inverse, control points, residuals, RMS, dof, scale, rotation, timestamp, approximated curve count); v1/v2 files migrate automatically. Invalid records or points in a file are reported and ignored/skipped with warnings; a record whose target CRS differs from the drawing CRS is kept for audit only and cannot be reverted with the inverse.
+- **Persistence:** georeferencing was added in native format **v3**, which stores `controlPoints` and the `georef` record (method, source, target CRS, previous CRS/unit, transform, inverse, control points, residuals, RMS, dof, scale, rotation, timestamp, approximated curve count); the current schema is **v4** (adds terrain surfaces), and v1/v2/v3 files migrate automatically. Invalid records or points in a file are reported and ignored/skipped with warnings; a record whose target CRS differs from the drawing CRS is kept for audit only and cannot be reverted with the inverse.
 
 ---
 
@@ -295,7 +311,7 @@ Requirements: Node.js 20+ (tested on Node 26), npm.
 ```bash
 npm install
 npm run dev        # http://127.0.0.1:5173
-npm run test       # 194 unit tests (Vitest, Node environment)
+npm run test       # 239 unit tests (Vitest, Node environment)
 npm run typecheck  # tsc --noEmit
 npm run build      # typecheck + production build to dist/
 npm run preview    # serve dist/
@@ -394,7 +410,7 @@ Requests use `credentials: 'include'` so the existing cookie-based authenticatio
 - `DrawingEngine`: `pickPoint(message)`, `applyGeoreferencing(fit, points, source)`, `revertGeoreferencing()`, `setGeorefPreview(transform | null)`, `georefPreview`, `openGeoref` host hook
 - `CommandApi`: `openGeoref()`
 
-### Native drawing schema (`NativeDrawing`, version 3)
+### Native drawing schema (`NativeDrawing`, version 4 — Phase 6 adds `surfaces` and `surfaceOrder`; v1–v3 files migrate on load)
 `format`, `version`, `id`, `name`, `projectId`, `units`, `crs`, `origin`, `savedAt`, `createdAt`,
 `modifiedAt`, `layers[]`, `layerOrder[]`, `currentLayerId`, `settings`, `entities[]`, `gisLayers[]`,
 `gisLayerOrder[]`, `controlPoints[]`, `georef | null`, `audit[]`.
@@ -463,10 +479,10 @@ All numeric behaviour is covered by deterministic tests (see section 8).
 
 ## 8. Test and build results
 
-Run on 2026-12-24 (Node v26.13.1, Windows):
+Run on 2026-12-25 (Node v26.13.1, Windows):
 
 - `npm run typecheck` — passed (exit 0)
-- `npm run test` — **10 files, 194 tests, all passed** (georeferencing additions: `tests/georef.test.ts` 26; Phase 5: `tests/phase5.test.ts` 14, `tests/survey.test.ts` 14, `tests/gis.test.ts` 16):
+- `npm run test` — **14 files, 239 tests, all passed** (Phase 5: `tests/phase5.test.ts` 14, `tests/survey.test.ts` 14, `tests/gis.test.ts` 16; georeferencing: `tests/georef.test.ts` 26; Phase 6 additions: `tests/surveycalc.test.ts` 14, `tests/terrain.test.ts` 20, `tests/dem.test.ts` 7, `tests/terrain_native.test.ts` 4):
   - `tests/geometry.test.ts` (18) — arcs from 3 points, arc boxes, intersections, closest
     points, lengths/areas, validation
   - `tests/modify.test.ts` (22) — transforms, mirror of arcs, offset, trim (line/circle/arc/
@@ -496,8 +512,26 @@ Run on 2026-12-24 (Node v26.13.1, Windows):
     apply), Undo/Redo/Revert, previous-CRS restore, native v1/v2→v3 migration and v3
     persistence, invalid record/point handling, CSV round trip and aliases, GEOREF/UNGEOREF,
     interactive pickPoint, non-destructive preview and measurement frame wording
-- `npm run build` — passed: `dist/index.html`, `dist/assets/*.css` (22.13 kB), `dist/assets/*.js`
-  (1,030.56 kB, 294.22 kB gzip). The 500 kB chunk notice is informational (Three.js is bundled).
+  - `tests/surveycalc.test.ts` (14) — known-value distance/azimuth/bearing/DMS, large
+    coordinates, closed triangle traverse (zero closure), Bowditch and transit adjustment and
+    closure, angular misclosure warning, open traverse and invalid input, forward/side
+    intersection, three-point resection, leveling loop reduction, tolerance warning, adjustment,
+    open line and invalid field-book rows
+  - `tests/terrain.test.ts` (20) — surface creation and metadata, TIN on grid and large
+    coordinates, duplicate/degenerate/collinear input, boundary and hole exclusion, breakline
+    preservation on folds, TIN validation errors, sanitizing, survey surface creation, contour
+    elevations and closed loops, smoothing copy, labels, invalid options, GeoJSON/DXF export,
+    profiles, cross-sections, grid/TIN earthwork planes, slopes, mixed cut/fill, boundary clip,
+    mound cross-check and error cases
+  - `tests/dem.test.ts` (7) — GeoTIFF load (CRS, bounds, resolution, NoData, statistics),
+    pixel/world transform, nearest and bilinear sampling with NoData and no extrapolation,
+    geographic and PixelIsPoint rasters, missing CRS warning, rotated/invalid raster errors,
+    grid sampling and DEM → surface conversion with NoData holes, all-NoData raster
+  - `tests/terrain_native.test.ts` (4) — undoable surface add/update/display/remove, native v4
+    round trip, v3 → v4 migration, damaged surface sanitizing
+- `npm run build` — passed: `dist/index.html`, `dist/assets/index-*.css` (22.49 kB),
+  `dist/assets/index-*.js` (1,187.41 kB, 342.99 kB gzip), plus lazy chunks for the GeoTIFF codecs.
+  The 500 kB chunk notice is informational (Three.js and the engine bundles).
 - Browser check (dev server): drawing with typed coordinates, rectangle, circle, multiple tabs
   and undo history verified in the preview; click-created line segment verified; click
   selection and properties read-out verified; 3D view rendered the same drawing with orbit
@@ -527,13 +561,15 @@ Adopted now:
 | Three.js | MIT | 3D viewport foundation |
 | TypeScript | Apache-2.0 | language/tooling |
 | Vite, @vitejs/plugin-react, Vitest | MIT | build, dev server, tests |
+| proj4js (proj4) | MIT | CRS transforms (WGS 84 geographic and UTM zones) |
+| geotiff | MIT | GeoTIFF DEM parsing (Phase 6) |
 
 Evaluated for later stages (not installed yet; verify licences before commercial adoption):
 | Technology | Licence (verify) | Planned use |
 |---|---|---|
 | Open CASCADE (OCCT) via opencascade.js | LGPL-2.1 with exception (WASM build) | B-rep/solid modelling, large models |
-| PROJ / proj4js | MIT (PROJ MIT-style X11) | wider EPSG/datum coverage later (stage 2 uses an own WGS 84 / UTM implementation) |
-| GDAL (server) | MIT/X11 | Shapefile, GeoPackage, GeoTIFF |
+| PROJ (native) | MIT (PROJ MIT-style X11) | wider EPSG/datum coverage later if proj4js is not enough |
+| GDAL (server) | MIT/X11 | Shapefile, GeoPackage and other raster/vector formats |
 | PostGIS | GPL-2.0 | spatial storage in PostgreSQL |
 | Turf.js | MIT | light frontend spatial operations |
 | MapLibre GL JS | BSD-3-Clause | map rendering (WMS/WMTS/WFS overlays) |
@@ -563,8 +599,8 @@ needs to replace file download/upload with native dialogs and storage.
   UTF-8 text assumed. Import skips INSERT blocks, dimensions, hatches and 3D geometry with
   warnings.
 - No PDF plotting yet (SVG export is available).
-- 3D view is a foundation: flat drawing on the ground plane, no selection or measurement in
-  3D, no terrain/surface data yet.
+- 3D view shows the drawing on the ground plane and, since Phase 6, terrain surfaces, contours
+  and survey markers; selection and measurement by clicking in 3D are not implemented.
 - CRS support is limited to WGS 84 (`EPSG:4326`) and WGS 84 UTM zones. Other datums, national
   grids, compound CRSs and vertical datums are not supported. Transforms use proj4js (PROJ
   port); results are not certified for cadastral or survey submission. Circle and arc curvature
@@ -583,8 +619,9 @@ needs to replace file download/upload with native dialogs and storage.
   cadastral or control-survey submission; check residuals and verify with independent points.
 - DXF R12 export does not store the CRS (the export warns). DXF import never assigns a CRS.
   SVG carries the CRS only as a `data-crs` attribute.
-- Phase 5 not implemented: Shapefile import, GeoTIFF DEM, raster layers, a map view, and a CSV
-  column-mapping dialog (mapping is auto-detected or set through the API). GIS feature query
+- Not implemented: Shapefile import, raster layers, a map view, and a CSV column-mapping
+  dialog (mapping is auto-detected or set through the API). GeoTIFF DEM import was added in
+  Phase 6 (section 13). GIS feature query
   tolerance is fixed (1e-6° geographic, 0.05 m projected). GIS layer editing is limited to
   visibility, colour, export and removal. Survey points have no data editor UI; labels use one
   screen-font size.
@@ -628,3 +665,53 @@ needs to replace file download/upload with native dialogs and storage.
 ## 12. Production build
 
 `npm run build` writes `dist/` (static assets). Serve with any static host or `npm run preview`.
+
+---
+
+## 13. Phase 6 — Surveying, terrain, TIN, DEM, contours and earthwork (v5)
+
+### 13.1 Files added
+- `src/engine/core/surveycalc.ts` — survey computation engine (azimuth/bearing/distance, traverse with closure and Bowditch/transit adjustment, forward/side intersection, three-point resection, differential leveling, traverse report).
+- `src/engine/core/terrain.ts` — surface data model (points, CRS, boundary, breaklines, holes, TIN, contours, elevation metadata, provenance, validation) and persistence sanitizing.
+- `src/engine/core/tin.ts` — constrained Delaunay TIN (Bowyer-Watson in a shifted local frame, edge-flip constraint enforcement, boundary/hole clipping, duplicate/degenerate detection, validation, grid spatial index, barycentric interpolation).
+- `src/engine/core/surfaces.ts` — surface construction services (survey points → surface, rebuild, GeoTIFF DEM → surface with NoData holes, summary).
+- `src/engine/core/dem.ts` — GeoTIFF loading with the `geotiff` library: GeoKeys → EPSG, pixel-to-world transform (area/point rasters), bounds/resolution, NoData, nearest/bilinear sampling, grid sampling.
+- `src/engine/core/contours.ts` — marching-triangle contours, chain stitching, major/minor index contours, labels, Chaikin smoothing copy, elevation-error check, GeoJSON and DXF R12 export.
+- `src/engine/core/profile.ts` — alignment stationing, longitudinal profile sampling, cross-sections, CSV export.
+- `src/engine/core/earthwork.ts` — grid (four-corner prism cells) and TIN (7-point per triangle) cut/fill volumes, boundary clipping, assumptions report.
+- `src/engine/commands/terrain.ts` — commands: `TERRAIN`, `SURFACE`, `CONTOURS`, `PROFILE`, `SECTION`, `EARTHWORK`, `SURFQUERY`, `TRAVERSE`, `LEVELING`, `RESECTION`, `INTERSECT`, `AZIMUTH`.
+- `src/components/SurveyTerrainPanel.tsx` — Survey & Terrain workspace (survey points, calculation tools, surface manager, TIN/DEM controls, contour controls, profile/section sampling and chart, earthwork).
+- Tests: `tests/surveycalc.test.ts` (14), `tests/terrain.test.ts` (20), `tests/dem.test.ts` (7), `tests/terrain_native.test.ts` (4).
+
+### 13.2 Files modified
+- `src/engine/core/document.ts` — surfaces/surfaceOrder state and undoable methods (`addSurface`, `updateSurface`, `setSurfaceDisplay`, `removeSurface`).
+- `src/engine/core/native.ts` — schema **v4** with `surfaces`/`surfaceOrder`, migration 3→4, surface sanitizing on load.
+- `src/engine/engine.ts` — terrain methods (create from survey points, DEM import, rebuild, contours, elevation query, earthwork, profile/section sampling, exports, fit extents) and `openTerrain`/`selectedSurfaceId`.
+- `src/engine/commands/{types,index}.ts` — `terrain` command group and CommandApi terrain methods.
+- `src/render/build3d.ts`, `src/components/Viewport3D.tsx` — terrain mesh with elevation colours, TIN edges, boundary, holes, breaklines, contours, survey markers, selection highlight, Box3 camera fit, local-origin centering.
+- `src/render/CanvasRenderer.ts` — 2D terrain overlay (TIN, contours with major labels, boundary, holes, breaklines, points, selection highlight).
+- `src/components/Toolspace.tsx`, `src/components/Ribbon.tsx`, `src/components/FileMenu.tsx`, `src/components/PropertiesPanel.tsx`, `src/App.tsx`, `src/styles.css` — Survey tab, Survey & Terrain Toolspace tab, GeoTIFF import menu item, surface properties, panel styling.
+- `tests/phase5.test.ts`, `tests/georef.test.ts` — native version expectations updated to v4.
+- `package.json` / `package-lock.json` — added `geotiff` ^3.0.5 (MIT).
+
+### 13.3 Conventions and accuracy
+- Coordinates: X easting, Y northing; azimuth clockwise from north in degrees; horizontal angles clockwise from backsight unless left is selected; leveling BS/FS with HI = elevation + BS.
+- TIN: Bowyer-Watson in a local frame shifted to the point centroid (stable for large projected coordinates); constraints enforced by edge flipping; triangles kept by centroid inside boundary / outside holes.
+- Contours: exact linear interpolation on TIN edges (raw contour elevation error < 1e-9 in tests). Chaikin smoothing is a display/export copy only; smoothed lines deviate from the TIN up to about 0.5 × interval (reported in the output as max elevation error).
+- Profiles/sections use barycentric TIN interpolation; samples outside the surface are reported as null, never extrapolated.
+- Earthwork: cut = existing above proposed; fill = proposed above existing; grid and TIN methods are approximate, exact for linear surfaces in tests, and must be checked for design work. Not engineering-grade by itself.
+- DEM: single-band north-up GeoTIFF; rotated/multi-band rasters are rejected with a clear error; NoData holes stay holes in the resulting TIN.
+
+### 13.4 Test and build results (Phase 6)
+- `npx tsc --noEmit`: exit 0.
+- `npx vitest run`: 14 files, 239 tests passed (Phase 5 suite: 194 tests in 10 files; Phase 6 additions: 45 tests in 4 files).
+- `npm run build`: success; main bundle 1,187.41 kB (gzip 342.99 kB), chunk-size notice only; geotiff codecs are lazy chunks.
+- Browser checks (Chromium, http://127.0.0.1:5173/): imported a 25-point survey CSV, created surface "Hill" (25 points, 32 triangles, validation passed), generated 9 contour lines, viewed terrain mesh with elevation colours/contours in 3D, sampled a profile with chart, and confirmed the File menu GeoTIFF item.
+
+### 13.5 Limitations
+- No interactive breakline/boundary/hole drawing tool yet: constraints are part of the surface model and validated by `TinIndex`/`validateTin`, but the UI exposes automatic convex-hull boundaries and DEM extents; adding custom breaklines/holes through the UI is a follow-up.
+- Edge-flip constraint enforcement is O(E) per flip; very large TINs with many constraints can be slow (typical sites with a few thousand points are fast; browser check with 25 points/32 triangles was instant).
+- DEM import runs on the main thread; very large rasters should be moved to a worker later.
+- Earthwork boundary clipping is cell/triangle-centroid based (documented approximation).
+- Profile/section visualization is a compact 2D chart and table; no separate drawing-view section sheets.
+- No project backend exists in this workspace; integration remains through `ProjectAdapter` and the native `.stpdraw.json` (now v4).

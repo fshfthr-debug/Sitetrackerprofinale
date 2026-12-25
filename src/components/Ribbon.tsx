@@ -19,6 +19,7 @@ interface Props {
   onOpenLayers: () => void;
   onOpenCrs: () => void;
   onOpenGeoref: () => void;
+  onOpenTerrain: () => void;
 }
 
 function RibbonBtn({ btn, disabled }: { btn: Btn; disabled?: boolean }) {
@@ -84,10 +85,10 @@ const QUERY_BTNS: Omit<Btn, 'action'>[] = [
   { label: 'Coordinates', glyph: '⌖', command: 'ID', hint: 'ID: coordinates of a point' },
 ];
 
-const TABS = ['Home', 'Draw', 'Modify', 'Layers', 'View', 'Tools'] as const;
+const TABS = ['Home', 'Draw', 'Modify', 'Layers', 'View', 'Survey', 'Tools'] as const;
 type Tab = (typeof TABS)[number];
 
-export function Ribbon({ adapter, project, onOpenLayers, onOpenCrs, onOpenGeoref }: Props) {
+export function Ribbon({ adapter, project, onOpenLayers, onOpenCrs, onOpenGeoref, onOpenTerrain }: Props) {
   useEngineVersion();
   const [tab, setTab] = useState<Tab>('Home');
   const hasDoc = engine.hasActiveSession;
@@ -144,6 +145,28 @@ export function Ribbon({ adapter, project, onOpenLayers, onOpenCrs, onOpenGeoref
         btn={{ label: 'Un-georef', glyph: '↺', command: 'UNGEOREF', hint: 'UNGEOREF: revert the applied georeferencing with its exact inverse and restore the previous CRS' }}
         disabled={!hasDoc || !doc?.state.georef}
       />
+    </Group>
+  );
+
+  const surveyGroup = (
+    <Group title="Survey &amp; Terrain">
+      <RibbonBtn btn={{ label: 'Workspace', glyph: '⛰', hint: 'TERRAIN: open the Survey and Terrain workspace (surfaces, TIN, DEM, contours, profiles, earthwork)', action: onOpenTerrain }} disabled={!hasDoc} />
+      <RibbonBtn btn={{ label: 'Surfaces', glyph: '△', command: 'SURFACE', hint: 'SURFACE: list, create from survey points, rebuild or remove surfaces' }} disabled={!hasDoc} />
+      <RibbonBtn btn={{ label: 'Contours', glyph: '≈', command: 'CONTOURS', hint: 'CONTOURS: generate contours for a surface (interval, index, smoothing copy)' }} disabled={!hasDoc || !doc?.state.surfaces.size} />
+      <RibbonBtn btn={{ label: 'Profile', glyph: '⌇', command: 'PROFILE', hint: 'PROFILE: sample a longitudinal terrain profile along an alignment' }} disabled={!hasDoc || !doc?.state.surfaces.size} />
+      <RibbonBtn btn={{ label: 'Section', glyph: '⊣', command: 'SECTION', hint: 'SECTION: sample cross-sections perpendicular to an alignment' }} disabled={!hasDoc || !doc?.state.surfaces.size} />
+      <RibbonBtn btn={{ label: 'Earthwork', glyph: '↕', command: 'EARTHWORK', hint: 'EARTHWORK: cut/fill volumes between existing and proposed surfaces (approximate)' }} disabled={!hasDoc || doc!.state.surfaces.size < 2} />
+      <RibbonBtn btn={{ label: 'Elevation', glyph: '⌖', command: 'SURFQUERY', hint: 'SURFQUERY (ELEV): query surface elevation at a point' }} disabled={!hasDoc || !doc?.state.surfaces.size} />
+    </Group>
+  );
+
+  const calcGroup = (
+    <Group title="Survey Calculations">
+      <RibbonBtn btn={{ label: 'Traverse', glyph: '⌁', command: 'TRAVERSE', hint: 'TRAVERSE: closure, Bowditch or transit adjustment' }} disabled={!hasDoc} />
+      <RibbonBtn btn={{ label: 'Leveling', glyph: '⇅', command: 'LEVELING', hint: 'LEVELING: differential leveling reduction and closure' }} disabled={!hasDoc} />
+      <RibbonBtn btn={{ label: 'Resection', glyph: '◬', command: 'RESECTION', hint: 'RESECTION: three-point resection (Tienstra)' }} disabled={!hasDoc} />
+      <RibbonBtn btn={{ label: 'Intersect', glyph: '✕', command: 'INTERSECT', hint: 'INTERSECT: forward or side intersection' }} disabled={!hasDoc} />
+      <RibbonBtn btn={{ label: 'Azimuth', glyph: '∠', command: 'AZIMUTH', hint: 'AZIMUTH: azimuth and horizontal distance between two points' }} disabled={!hasDoc} />
     </Group>
   );
 
@@ -268,6 +291,13 @@ export function Ribbon({ adapter, project, onOpenLayers, onOpenCrs, onOpenGeoref
           <>
             {viewGroup}
             {snapGroup}
+          </>
+        )}
+        {tab === 'Survey' && (
+          <>
+            {surveyGroup}
+            {calcGroup}
+            {queryGroup}
           </>
         )}
         {tab === 'Tools' && (

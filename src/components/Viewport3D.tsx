@@ -68,23 +68,33 @@ export function Viewport3D() {
         axes = null;
       }
       if (!engine.hasActiveSession) return;
-      const built = buildDrawingGroup(engine.doc);
+      const built = buildDrawingGroup(engine.doc, { selectedSurfaceId: engine.selectedSurfaceId });
       model = built.group;
       scene.add(model);
+      // Fit the camera to the real 3D extents of the model (drawing and terrain, including elevation).
+      const box = new THREE.Box3().setFromObject(model);
+      const hasBox = Number.isFinite(box.min.x) && Number.isFinite(box.max.x);
       const b = built.bounds;
-      const size = Math.max(b.maxX - b.minX, b.maxY - b.minY, 1);
+      let size = Math.max(b.maxX - b.minX, b.maxY - b.minY, 1);
+      let target = new THREE.Vector3(0, 0, 0);
+      if (hasBox) {
+        const sz = new THREE.Vector3();
+        box.getSize(sz);
+        size = Math.max(sz.x, sz.y, sz.z, 1);
+        box.getCenter(target);
+      }
       const gridScale = Math.max(size * 1.6, 10) / 100;
       grid.scale.setScalar(gridScale);
-      grid.position.y = 0;
+      grid.position.y = hasBox ? Math.min(0, box.min.y) : 0;
       axes = new THREE.AxesHelper(size * 0.12);
-      axes.position.set(0, 0.01, 0);
+      axes.position.set(target.x, hasBox ? Math.min(0, box.min.y) + 0.01 : 0.01, target.z);
       scene.add(axes);
       const dist = Math.max(size * 1.15, 2);
       camera.near = Math.max(dist / 5000, 0.01);
       camera.far = dist * 200;
-      camera.position.set(dist * 0.55, dist * 0.8, dist * 0.95);
+      camera.position.set(target.x + dist * 0.55, target.y + dist * 0.8, target.z + dist * 0.95);
       camera.updateProjectionMatrix();
-      controls.target.set(0, 0, 0);
+      controls.target.copy(target);
       controls.minDistance = dist / 200;
       controls.maxDistance = dist * 50;
       controls.update();

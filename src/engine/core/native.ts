@@ -8,6 +8,8 @@
  *        precision and point-label settings. v1 files are migrated on load.
  *   v3 — Georeferencing workspace: control points and the applied georeferencing record
  *        (transform, inverse, residuals, RMS, audit metadata). v1/v2 files are migrated on load.
+ *   v4 — Phase 6 Survey & Terrain: engineering surfaces (points, CRS, boundaries, breaklines,
+ *        TIN, contours, metadata, provenance, validation). v1–v3 files are migrated on load.
  */
 import { DrawingDocument, type AuditEntry } from './document';
 import { nowIso } from './ids';
@@ -25,6 +27,7 @@ import { isLengthUnit, type LengthUnit } from './units';
 import { validateGeometry } from './geometry';
 import { normalizeCrsCode, tryDescribeCrs } from './crs';
 import { sanitizeGisLayer, type GisLayer } from './gis';
+import { sanitizeSurface, type TerrainSurface } from './terrain';
 import {
   sanitizeGeorefRecord,
   type ControlPoint,
@@ -32,7 +35,7 @@ import {
 } from './georef';
 
 export const NATIVE_FORMAT = 'SiteTrackerPro.Drawing';
-export const NATIVE_VERSION = 3;
+export const NATIVE_VERSION = 4;
 
 export interface NativeDrawing {
   format: typeof NATIVE_FORMAT;
@@ -56,6 +59,8 @@ export interface NativeDrawing {
   gisLayerOrder: string[];
   controlPoints: ControlPoint[];
   georef: GeorefRecord | null;
+  surfaces: TerrainSurface[];
+  surfaceOrder: string[];
   audit: AuditEntry[];
 }
 
@@ -73,6 +78,12 @@ const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string
     version: 3,
     controlPoints: raw.controlPoints ?? [],
     georef: raw.georef ?? null,
+  }),
+  3: (raw) => ({
+    ...raw,
+    version: 4,
+    surfaces: raw.surfaces ?? [],
+    surfaceOrder: raw.surfaceOrder ?? [],
   }),
 };
 
@@ -123,6 +134,8 @@ export function serializeDocument(doc: DrawingDocument): NativeDrawing {
     gisLayerOrder: [...s.gisLayerOrder],
     controlPoints: s.controlPoints.map((p) => ({ ...p })),
     georef: s.georef ? (JSON.parse(JSON.stringify(s.georef)) as GeorefRecord) : null,
+    surfaces: doc.orderedSurfaces().map((surface) => JSON.parse(JSON.stringify(surface)) as TerrainSurface),
+    surfaceOrder: [...s.surfaceOrder],
     audit: s.audit.slice(-200).map((a) => ({ ...a })),
   };
 }
@@ -357,6 +370,27 @@ export function documentFromNative(raw: unknown): { doc: DrawingDocument; warnin
     }
   }
 
+  const surfaces: TerrainSurface[] = [];
+  const surfaceIds = new Set<string>();
+  if (Array.isArray(data.surfaces)) {
+    for (const rawS of data.surfaces) {
+      const s = sanitizeSurface(rawS, warnings);
+      if (!s) continue;
+      if (surfaceIds.has(s.id)) {
+        warnings.push(`Skipped duplicate surface id "${s.id}".`);
+        continue;
+      }
+      surfaceIds.add(s.id);
+      surfaces.push(s);
+    }
+  } else if (data.surfaces !== undefined) {
+    warnings.push('Surfaces field was invalid and was ignored.');
+  }
+  const surfaceOrder = Array.isArray(data.surfaceOrder)
+    ? data.surfaceOrder.filter((id): id is string => typeof id === 'string' && surfaceIds.has(id))
+    : surfaces.map((s) => s.id);
+  for (const s of surfaces) if (!surfaceOrder.includes(s.id)) surfaceOrder.push(s.id);
+
   const doc = new DrawingDocument({
     id: typeof data.id === 'string' ? data.id : undefined,
     name: typeof data.name === 'string' && data.name.trim() ? data.name.trim() : 'Untitled drawing',
@@ -371,6 +405,8 @@ export function documentFromNative(raw: unknown): { doc: DrawingDocument; warnin
     gisLayerOrder,
     controlPoints,
     georef,
+    surfaces,
+    surfaceOrder,
     createdAt: typeof data.createdAt === 'string' ? data.createdAt : undefined,
     modifiedAt: typeof data.modifiedAt === 'string' ? data.modifiedAt : undefined,
     settings: sanitizeSettings(data.settings, warnings),

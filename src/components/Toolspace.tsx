@@ -7,8 +7,9 @@ import { CAD_COLORS } from '../engine/core/types';
 import { gisCrsCompatibilityNote } from '../engine/core/gis';
 import { downloadText, safeFileName } from '../actions';
 import { GeorefPanel } from './GeorefPanel';
+import { SurveyTerrainPanel } from './SurveyTerrainPanel';
 
-export type LeftTab = 'layers' | 'drawing' | 'gis' | 'georef';
+export type LeftTab = 'layers' | 'drawing' | 'gis' | 'georef' | 'terrain';
 
 interface Props {
   tab: LeftTab;
@@ -31,6 +32,9 @@ export function Toolspace({ tab, onTab }: Props) {
         <button className={tab === 'georef' ? 'active' : ''} onClick={() => onTab('georef')}>
           Georeference
         </button>
+        <button className={tab === 'terrain' ? 'active' : ''} onClick={() => onTab('terrain')}>
+          Survey &amp; Terrain
+        </button>
       </div>
       {tab === 'layers' && <LayersPanel />}
       {tab === 'drawing' && <DrawingTreePanel />}
@@ -39,6 +43,7 @@ export function Toolspace({ tab, onTab }: Props) {
       <div className="georef-host" hidden={tab !== 'georef'}>
         <GeorefPanel />
       </div>
+      {tab === 'terrain' && <SurveyTerrainPanel />}
     </aside>
   );
 }

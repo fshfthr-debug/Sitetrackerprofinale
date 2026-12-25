@@ -31,10 +31,29 @@ function PropertiesBody() {
   if (!engine.hasActiveSession) return <div className="empty-note">No drawing open.</div>;
   const doc = engine.doc;
   const sel = engine.selectedEntities();
+  const selSurface = engine.selectedSurfaceId ? doc.getSurface(engine.selectedSurfaceId) : undefined;
 
   if (sel.length === 0) {
     return (
       <div className="prop-body">
+        {selSurface && (
+          <>
+            <div className="prop-head">Surface · {selSurface.name}</div>
+            <div className="prop-row"><span>Id</span><b>{selSurface.id}</b></div>
+            <div className="prop-row"><span>Source</span><b>{selSurface.metadata.source}</b></div>
+            <div className="prop-row"><span>CRS</span><b>{selSurface.crs ?? 'not set'}</b></div>
+            <div className="prop-row"><span>Points</span><b>{selSurface.points.length}</b></div>
+            <div className="prop-row"><span>Triangles</span><b>{selSurface.triangles.length}</b></div>
+            <div className="prop-row"><span>Breaklines / holes</span><b>{selSurface.breaklines.length} / {selSurface.holes.length}</b></div>
+            <div className="prop-row"><span>Boundary</span><b>{selSurface.boundary ? 'yes' : 'no'}</b></div>
+            <div className="prop-row"><span>Elevation range</span><b>{selSurface.metadata.elevationRange ? `${selSurface.metadata.elevationRange[0].toFixed(3)} … ${selSurface.metadata.elevationRange[1].toFixed(3)} ${selSurface.metadata.verticalUnit}` : 'n/a'}</b></div>
+            <div className="prop-row"><span>Contours</span><b>{selSurface.contours ? `${selSurface.contours.lines.length} lines @ ${selSurface.contours.interval}` : 'none'}</b></div>
+            <div className="prop-row"><span>Validation</span><b style={{ color: selSurface.validation.ok ? undefined : '#ff9c9c' }}>{selSurface.validation.ok ? 'passed' : 'has errors'}</b></div>
+            <div className="prop-row"><span>Version / modified</span><b>v{selSurface.version} · {new Date(selSurface.provenance.modifiedAt).toLocaleString()}</b></div>
+            {selSurface.validation.warnings.slice(0, 3).map((w, i) => (<div key={i} className="hint">Warning: {w}</div>))}
+            {[...selSurface.validation.errors, ...selSurface.validation.constraintErrors].slice(0, 3).map((e, i) => (<div key={i} className="hint" style={{ color: '#ff9c9c' }}>Error: {e}</div>))}
+          </>
+        )}
         <div className="prop-head">Drawing</div>
         <div className="prop-row">
           <span>Name</span>

@@ -24,6 +24,7 @@ import {
   type ControlPoint,
   type GeorefRecord,
 } from './georef';
+import { cloneSurface, type TerrainSurface } from './terrain';
 import type { BBox } from './vec';
 
 export interface AuditEntry {
@@ -56,6 +57,9 @@ export interface DocState {
   controlPoints: ControlPoint[];
   /** Applied georeferencing record (document-level transform audit + exact inverse). Null when not georeferenced. */
   georef: GeorefRecord | null;
+  /** Engineering terrain surfaces (Phase 6). Engineering data objects; they never move drawing entities. */
+  surfaces: Map<string, TerrainSurface>;
+  surfaceOrder: string[];
   createdAt: string;
   modifiedAt: string;
 }
@@ -110,6 +114,8 @@ export interface DocumentInit {
   gisLayerOrder?: string[];
   controlPoints?: ControlPoint[];
   georef?: GeorefRecord | null;
+  surfaces?: TerrainSurface[];
+  surfaceOrder?: string[];
   createdAt?: string;
   modifiedAt?: string;
   audit?: AuditEntry[];
@@ -165,6 +171,12 @@ export class DrawingDocument {
     const origin = init.origin && Number.isFinite(init.origin.x) && Number.isFinite(init.origin.y)
       ? { x: init.origin.x, y: init.origin.y }
       : { x: 0, y: 0 };
+    const surfaces = new Map<string, TerrainSurface>();
+    for (const s of init.surfaces ?? []) {
+      if (s && s.id && !surfaces.has(s.id)) surfaces.set(s.id, cloneSurface(s));
+    }
+    const surfaceOrder = (init.surfaceOrder ?? Array.from(surfaces.keys())).filter((id) => surfaces.has(id));
+    for (const id of surfaces.keys()) if (!surfaceOrder.includes(id)) surfaceOrder.push(id);
     this.state = {
       id: init.id ?? newId('doc'),
       name: init.name,
@@ -182,6 +194,8 @@ export class DrawingDocument {
       dirty: false,
       controlPoints: (init.controlPoints ?? []).map((p) => ({ ...p })),
       georef: init.georef ? (JSON.parse(JSON.stringify(init.georef)) as GeorefRecord) : null,
+      surfaces,
+      surfaceOrder,
       audit: init.audit ? init.audit.slice(-500) : [],
       createdAt: init.createdAt ?? now,
       modifiedAt: init.modifiedAt ?? now,
@@ -213,6 +227,8 @@ export class DrawingDocument {
       gisLayerOrder: [...s.gisLayerOrder],
       controlPoints: s.controlPoints.map((p) => ({ ...p })),
       georef: s.georef ? (JSON.parse(JSON.stringify(s.georef)) as GeorefRecord) : null,
+      surfaces: new Map(Array.from(s.surfaces, ([id, surface]) => [id, cloneSurface(surface)])),
+      surfaceOrder: [...s.surfaceOrder],
       audit: [...s.audit],
     };
   }
@@ -980,6 +996,98 @@ export class DrawingDocument {
       from: rec.targetCrs,
       to: restoreCrs ?? undefined,
     };
+  }
+
+  // ---- Terrain surfaces ---------------------------------------------------
+
+  getSurface(id: string): TerrainSurface | undefined {
+    return this.state.surfaces.get(id);
+  }
+
+  getSurfaceByName(name: string): TerrainSurface | undefined {
+    const lower = name.trim().toLowerCase();
+    for (const s of this.state.surfaces.values()) if (s.name.toLowerCase() === lower) return s;
+    return undefined;
+  }
+
+  orderedSurfaces(): TerrainSurface[] {
+    const out: TerrainSurface[] = [];
+    for (const id of this.state.surfaceOrder) {
+      const s = this.state.surfaces.get(id);
+      if (s) out.push(s);
+    }
+    for (const s of this.state.surfaces.values()) {
+      if (!this.state.surfaceOrder.includes(s.id)) out.push(s);
+    }
+    return out;
+  }
+
+  /** Add a surface (one undo step). Surface ids must be unique. */
+  addSurface(surface: TerrainSurface, label = 'Add surface'): TerrainSurface {
+    if (!surface || typeof surface.id !== 'string' || !surface.id) throw new Error('Surface needs an id.');
+    if (typeof surface.name !== 'string' || !surface.name.trim()) throw new Error('Surface name cannot be empty.');
+    if (this.state.surfaces.has(surface.id)) throw new Error(`Surface id "${surface.id}" already exists.`);
+    const copy = cloneSurface(surface);
+    this.run(label, () => {
+      this.touch();
+      const m = new Map(this.state.surfaces);
+      m.set(copy.id, copy);
+      this.state.surfaces = m;
+      this.state.surfaceOrder = [...this.state.surfaceOrder, copy.id];
+      this.state.audit = [
+        ...this.state.audit.slice(-499),
+        {
+          at: nowIso(),
+          action: 'Surface added',
+          note: `${copy.name}; ${copy.points.length} points; ${copy.triangles.length} triangles; CRS ${copy.crs ?? 'none'}; source ${copy.metadata.source}`,
+        },
+      ];
+    });
+    return copy;
+  }
+
+  /** Update a surface through a clone (undoable). The updater must return a full TerrainSurface. */
+  updateSurface(id: string, updater: (surface: TerrainSurface) => TerrainSurface, label = 'Modify surface'): TerrainSurface {
+    const prev = this.state.surfaces.get(id);
+    if (!prev) throw new Error('Surface not found.');
+    const candidate = updater(cloneSurface(prev));
+    if (!candidate || candidate.id !== id) throw new Error('A surface update must keep the surface id.');
+    if (!candidate.name || !candidate.name.trim()) throw new Error('Surface name cannot be empty.');
+    const next = cloneSurface(candidate);
+    next.provenance = { ...next.provenance, modifiedAt: nowIso() };
+    this.run(label, () => {
+      this.touch();
+      const m = new Map(this.state.surfaces);
+      m.set(id, next);
+      this.state.surfaces = m;
+    });
+    return next;
+  }
+
+  removeSurface(id: string): boolean {
+    if (!this.state.surfaces.has(id)) return false;
+    const name = this.state.surfaces.get(id)!.name;
+    this.run('Remove surface', () => {
+      this.touch();
+      const m = new Map(this.state.surfaces);
+      m.delete(id);
+      this.state.surfaces = m;
+      this.state.surfaceOrder = this.state.surfaceOrder.filter((x) => x !== id);
+      this.state.audit = [...this.state.audit.slice(-499), { at: nowIso(), action: 'Surface removed', note: name }];
+    });
+    return true;
+  }
+
+  /** Change surface view options (visibility of points, TIN, contours, ...). Does not change terrain data. */
+  setSurfaceDisplay(
+    id: string,
+    patch: Partial<NonNullable<TerrainSurface['display']>>,
+  ): TerrainSurface {
+    return this.updateSurface(
+      id,
+      (s) => ({ ...s, display: { ...(s.display ?? {}), ...patch } }),
+      'Change surface display',
+    );
   }
 
   // ---- GIS layers ---------------------------------------------------------

@@ -2,6 +2,10 @@
 import type { DrawingDocument } from '../core/document';
 import type { Entity } from '../core/types';
 import type { Vec2 } from '../core/vec';
+import type { ContourOptions } from '../core/contours';
+import type { EarthworkOptions, EarthworkResult } from '../core/earthwork';
+import type { CrossSectionResult, ProfileResult } from '../core/profile';
+import type { TerrainSurface } from '../core/terrain';
 
 export interface RubberSpec {
   kind: 'line' | 'polyline' | 'circle' | 'rect' | 'arc3';
@@ -78,13 +82,22 @@ export interface CommandApi {
   getLastChamfer(): number;
   setLastChamfer(v: number): void;
   openGeoref(): void;
+  openTerrain(): void;
+  createSurfaceFromSurveyPoints(name: string, options?: { autoBoundary?: boolean; crs?: string | null }): { ok: boolean; surface?: TerrainSurface; error?: string };
+  rebuildSurface(id: string): { ok: boolean; surface?: TerrainSurface; error?: string };
+  deleteSurface(id: string): boolean;
+  generateSurfaceContours(id: string, options: ContourOptions): { ok: boolean; surface?: TerrainSurface; error?: string; lines?: number; maxElevationError?: number };
+  computeEarthworkSurfaces(existingId: string, proposedId: string, options?: EarthworkOptions): { ok: boolean; error?: string; result?: EarthworkResult };
+  sampleSurfaceProfile(id: string, alignment: Vec2[], interval?: number): ProfileResult;
+  sampleSurfaceSections(id: string, alignment: Vec2[], stations: number[], offsets: number[]): CrossSectionResult;
+  querySurfaceElevation(x: number, y: number, surfaceId?: string): { surfaceId: string; name: string; z: number | null }[];
 }
 
 export interface CommandDef {
   name: string;
   title: string;
   aliases: string[];
-  group: 'draw' | 'modify' | 'query' | 'view' | 'survey' | 'gis';
+  group: 'draw' | 'modify' | 'query' | 'view' | 'survey' | 'gis' | 'terrain';
   description: string;
   /** UNDO/REDO manage history themselves and must not run inside a transaction. */
   managesHistory?: boolean;

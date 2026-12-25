@@ -40,11 +40,13 @@ export default function App() {
     });
   }, []);
 
-  // GEOREF command opens the Georeferencing workspace tab.
+  // GEOREF / TERRAIN commands open their workspace tabs.
   useEffect(() => {
     engine.openGeoref = () => setLeftTab('georef');
+    engine.openTerrain = () => setLeftTab('terrain');
     return () => {
       if (engine.openGeoref) engine.openGeoref = null;
+      if (engine.openTerrain) engine.openTerrain = null;
     };
   }, []);
 
@@ -166,6 +168,7 @@ export default function App() {
         onOpenLayers={() => setLeftTab('layers')}
         onOpenCrs={() => setCrsOpen(true)}
         onOpenGeoref={() => setLeftTab('georef')}
+        onOpenTerrain={() => setLeftTab('terrain')}
       />
       <div
         className="workspace"

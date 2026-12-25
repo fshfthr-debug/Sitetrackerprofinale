@@ -26,6 +26,7 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref }: Props) {
   const dxfInput = useRef<HTMLInputElement>(null);
   const surveyInput = useRef<HTMLInputElement>(null);
   const geoInput = useRef<HTMLInputElement>(null);
+  const demInput = useRef<HTMLInputElement>(null);
 
   const canEdit = engine.hasActiveSession;
 
@@ -196,6 +197,17 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref }: Props) {
     focusCommand();
   };
 
+  const onDemFile = async (file: File | null) => {
+    if (!file) return;
+    try {
+      const buffer = await file.arrayBuffer();
+      await engine.importDem(buffer, file.name);
+    } catch (err) {
+      engine.log(`DEM import failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
+    }
+    focusCommand();
+  };
+
   const exportDxf = () => {
     setOpen(false);
     if (!engine.hasActiveSession) return;
@@ -279,6 +291,9 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref }: Props) {
           <button onClick={() => geoInput.current?.click()} disabled={!canEdit}>
             Import GeoJSON (EPSG:4326)…
           </button>
+          <button onClick={() => demInput.current?.click()} disabled={!canEdit}>
+            Import GeoTIFF DEM…
+          </button>
           <div className="menu-sep" />
           <button onClick={exportDxf} disabled={!canEdit}>
             Export DXF (R12 ASCII)
@@ -334,6 +349,17 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref }: Props) {
           const f = e.target.files?.[0] ?? null;
           e.target.value = '';
           void onGeoJsonFile(f);
+        }}
+      />
+      <input
+        ref={demInput}
+        type="file"
+        accept=".tif,.tiff,image/tiff"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          const f = e.target.files?.[0] ?? null;
+          e.target.value = '';
+          void onDemFile(f);
         }}
       />
 

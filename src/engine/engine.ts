@@ -7,7 +7,7 @@
 import { DrawingDocument } from './core/document';
 import type { DrawingSettings, Entity, Layer } from './core/types';
 import type { BBox, Vec2 } from './core/vec';
-import { add, bboxCenter, bboxFromPoints, dist, sub } from './core/vec';
+import { bboxCenter, dist } from './core/vec';
 import { constrainPoint, type SnapResult } from './core/snap';
 import { hitTest, selectInRect } from './core/selection';
 import { EMPTY_BBOX, geometryBBox } from './core/geometry';
@@ -33,6 +33,20 @@ import {
   type GeorefTransform,
 } from './core/georef';
 import type { LengthUnit } from './core/units';
+import { loadGeoTiff } from './core/dem';
+import { contourElevationError, exportContoursDxf, exportContoursGeoJson, generateContours, type ContourOptions } from './core/contours';
+import { computeEarthwork, earthworkReport, type EarthworkOptions, type EarthworkResult } from './core/earthwork';
+import {
+  crossSectionsToCsv,
+  profileToCsv,
+  sampleCrossSections,
+  sampleProfile,
+  type CrossSectionResult,
+  type ProfileResult,
+} from './core/profile';
+import { createSurfaceFromDem, createSurfaceFromSurveyPoints as buildSurfaceFromSurvey, rebuildSurface, surfaceSummary } from './core/surfaces';
+import { indexSurface, tinBounds } from './core/tin';
+import type { TerrainSurface } from './core/terrain';
 import { COMMANDS, findCommand, helpText } from './commands';
 import { CommandCancelled } from './commands/types';
 import type {
@@ -140,6 +154,10 @@ export class DrawingEngine {
   georefPreview: GeorefTransform | null = null;
   /** Hook set by the host UI: opens the Georeferencing workspace. */
   openGeoref: (() => void) | null = null;
+  /** Selected terrain surface id (for inspection/highlight in the views). Not a drawing selection. */
+  selectedSurfaceId: string | null = null;
+  /** Hook set by the host UI: opens the Survey and Terrain workspace. */
+  openTerrain: (() => void) | null = null;
 
   private listeners = new Set<() => void>();
   private drag: DragState | null = null;
@@ -653,15 +671,6 @@ export class DrawingEngine {
     this.notify();
   }
 
-  private rejectPending(err: unknown): void {
-    const p = this.pending;
-    if (!p) return;
-    this.pending = null;
-    this.previewPoint = null;
-    this.snap = null;
-    (p.reject as (e: unknown) => void)(err);
-  }
-
   private requestPoint(message: string, opts: PointPromptOptions): Promise<PointPromptResult> {
     return new Promise<PointPromptResult>((resolve, reject) => {
       if (!this.hasActiveSession) {
@@ -895,6 +904,43 @@ export class DrawingEngine {
         guard();
         if (this.openGeoref) this.openGeoref();
         else this.log('The Georeferencing workspace is not available in this host.', 'warn');
+      },
+      openTerrain: () => {
+        guard();
+        if (this.openTerrain) this.openTerrain();
+        else this.log('The Survey and Terrain workspace is not available in this host.', 'warn');
+      },
+      createSurfaceFromSurveyPoints: (name, options) => {
+        guard();
+        return this.createSurfaceFromSurveyPoints(name, options);
+      },
+      rebuildSurface: (id) => {
+        guard();
+        return this.rebuildSurfaceById(id);
+      },
+      deleteSurface: (id) => {
+        guard();
+        return this.deleteSurface(id);
+      },
+      generateSurfaceContours: (id, options) => {
+        guard();
+        return this.generateSurfaceContours(id, options);
+      },
+      computeEarthworkSurfaces: (existingId, proposedId, options) => {
+        guard();
+        return this.computeEarthworkSurfaces(existingId, proposedId, options);
+      },
+      sampleSurfaceProfile: (id, alignment, interval) => {
+        guard();
+        return this.sampleSurfaceProfile(id, alignment, interval);
+      },
+      sampleSurfaceSections: (id, alignment, stations, offsets) => {
+        guard();
+        return this.sampleSurfaceSections(id, alignment, stations, offsets);
+      },
+      querySurfaceElevation: (x, y, surfaceId) => {
+        guard();
+        return this.querySurfaceElevation(x, y, surfaceId);
       },
     };
   }
@@ -1273,6 +1319,314 @@ export class DrawingEngine {
     if (!this.hasActiveSession) return { ok: false, text: '', count: 0 };
     const points = surveyPointsFromEntities(this.doc.entityList());
     return { ok: points.length > 0, text: formatSurveyCsv(points), count: points.length };
+  }
+
+  // ---- Survey and Terrain (Phase 6) ---------------------------------------
+
+  /** Select a surface for inspection and highlight in the 2D and 3D views. */
+  selectSurface(id: string | null): void {
+    if (!this.hasActiveSession) return;
+    this.selectedSurfaceId = id && this.doc.state.surfaces.has(id) ? id : null;
+    this.notify();
+  }
+
+  /** Ordered list of surfaces in the active drawing. */
+  surfaces(): TerrainSurface[] {
+    return this.hasActiveSession ? this.doc.orderedSurfaces() : [];
+  }
+
+  /** Create a TIN surface from the survey point entities of the active drawing. */
+  createSurfaceFromSurveyPoints(
+    name: string,
+    options: { autoBoundary?: boolean; crs?: string | null } = {},
+  ): { ok: boolean; surface?: TerrainSurface; error?: string } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.' };
+    if (this.activeCommandName) {
+      this.log('Finish or cancel the active command first (Esc).', 'warn');
+      return { ok: false, error: 'A command is active.' };
+    }
+    const doc = this.doc;
+    const survey = surveyPointsFromEntities(doc.entityList());
+    if (survey.length < 3) {
+      const msg = `A surface needs at least three survey points with elevations; found ${survey.length}. Import survey points (File > Import survey CSV) or enter points with elevations first.`;
+      this.log(msg, 'error');
+      return { ok: false, error: msg };
+    }
+    let surface: TerrainSurface;
+    try {
+      surface = buildSurfaceFromSurvey(survey, {
+        name: name.trim() || `Surface ${doc.state.surfaces.size + 1}`,
+        crs: options.crs ?? doc.state.crs,
+        units: doc.state.units,
+        autoBoundary: options.autoBoundary ?? true,
+        source: `Survey points (${survey.length})`,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(msg, 'error');
+      return { ok: false, error: msg };
+    }
+    try {
+      const added = doc.addSurface(surface, 'Create surface from survey points');
+      this.selectedSurfaceId = added.id;
+      this.notify();
+      for (const w of added.validation.warnings) this.log(`Surface "${added.name}": ${w}`, 'warn');
+      for (const e of added.validation.errors) this.log(`Surface "${added.name}": ${e}`, 'error');
+      for (const e of added.validation.constraintErrors) this.log(`Surface "${added.name}": ${e}`, 'error');
+      this.log(
+        `Surface "${added.name}" created: ${added.points.length} points, ${added.triangles.length} triangles, CRS ${added.crs ?? 'not set'}, validation ${added.validation.ok ? 'passed' : 'has errors'}.`,
+      );
+      return { ok: true, surface: added };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(msg, 'error');
+      return { ok: false, error: msg };
+    }
+  }
+
+  /** Import a GeoTIFF DEM and convert its valid samples into a terrain surface. */
+  async importDem(
+    buffer: ArrayBuffer,
+    fileName: string,
+    options: { name?: string; maxPoints?: number } = {},
+  ): Promise<{ ok: boolean; surface?: TerrainSurface; error?: string; warnings: string[] }> {
+    if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.', warnings: [] };
+    if (this.activeCommandName) {
+      const error = 'Finish or cancel the active command first (Esc).';
+      this.log(error, 'warn');
+      return { ok: false, error, warnings: [] };
+    }
+    const doc = this.doc;
+    const loaded = await loadGeoTiff(buffer, fileName);
+    for (const w of loaded.warnings) this.log(w, 'warn');
+    if (!loaded.ok || !loaded.dem) {
+      const msg = loaded.error ?? 'DEM import failed.';
+      this.log(`DEM import "${fileName}": ${msg}`, 'error');
+      return { ok: false, error: msg, warnings: loaded.warnings };
+    }
+    const dem = loaded.dem;
+    const surface = createSurfaceFromDem(dem, {
+      name: options.name?.trim() || fileName.replace(/\.[^.]+$/, '') || 'DEM surface',
+      crs: doc.state.crs ?? dem.crs,
+      units: doc.state.units,
+      maxPoints: options.maxPoints ?? 10000,
+    });
+    if (dem.crs && doc.state.crs && dem.crs !== doc.state.crs) {
+      const w = `DEM CRS ${dem.crs} differs from the drawing CRS ${doc.state.crs}. Samples were placed with the DEM coordinates; set matching CRS or reproject the raster before comparing the DEM with drawing data.`;
+      surface.validation.warnings.push(w);
+      this.log(w, 'warn');
+    } else if (dem.crs && !doc.state.crs) {
+      const w = `Drawing has no CRS. DEM CRS ${dem.crs} was recorded on the surface; no CRS was assigned to the drawing.`;
+      this.log(w, 'warn');
+    }
+    try {
+      const added = doc.addSurface(surface, 'Import GeoTIFF DEM');
+      this.selectedSurfaceId = added.id;
+      this.notify();
+      for (const w of added.validation.warnings) this.log(`Surface "${added.name}": ${w}`, 'warn');
+      for (const e of added.validation.errors) this.log(`Surface "${added.name}": ${e}`, 'error');
+      this.log(
+        `DEM "${fileName}" imported: ${dem.width}×${dem.height} pixels, resolution ${dem.resolutionX}×${dem.resolutionY}, CRS ${dem.crs ?? 'not set'}, NoData ${dem.nodata ?? 'none'}, valid pixels ${dem.validPixels}. Surface "${added.name}": ${added.points.length} samples, ${added.triangles.length} triangles.`,
+      );
+      return { ok: true, surface: added, warnings: loaded.warnings };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(msg, 'error');
+      return { ok: false, error: msg, warnings: loaded.warnings };
+    }
+  }
+
+  /** Remove a surface (undoable). */
+  deleteSurface(id: string): boolean {
+    if (!this.hasActiveSession || this.activeCommandName) return false;
+    const name = this.doc.state.surfaces.get(id)?.name;
+    const ok = this.doc.removeSurface(id);
+    if (ok) {
+      if (this.selectedSurfaceId === id) this.selectedSurfaceId = null;
+      this.log(`Surface removed${name ? `: "${name}"` : ''}. Undo (Ctrl+Z) restores it.`);
+      this.notify();
+    }
+    return ok;
+  }
+
+  /** Rebuild the TIN and validation of a surface. */
+  rebuildSurfaceById(id: string): { ok: boolean; surface?: TerrainSurface; error?: string } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.' };
+    if (!this.doc.state.surfaces.has(id)) return { ok: false, error: 'Surface not found.' };
+    try {
+      const updated = this.runActionCapture('Rebuild surface TIN', () => this.doc.updateSurface(id, (s) => rebuildSurface(s), 'Rebuild surface TIN'));
+      if (!updated) return { ok: false, error: 'Rebuild failed.' };
+      for (const e of updated.validation.errors) this.log(`Surface "${updated.name}": ${e}`, 'error');
+      for (const e of updated.validation.constraintErrors) this.log(`Surface "${updated.name}": ${e}`, 'error');
+      this.log(`Surface "${updated.name}" rebuilt: ${updated.triangles.length} triangles; validation ${updated.validation.ok ? 'passed' : 'has errors'}.`);
+      return { ok: true, surface: updated };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(msg, 'error');
+      return { ok: false, error: msg };
+    }
+  }
+
+  /** Run a document update and return its result (or null when rejected/rolled back). */
+  private runActionCapture<T>(_label: string, fn: () => T): T | null {
+    if (!this.hasActiveSession || this.activeCommandName) return null;
+    try {
+      const r = fn();
+      this.notify();
+      return r;
+    } catch (err) {
+      this.log(err instanceof Error ? err.message : String(err), 'error');
+      return null;
+    }
+  }
+
+  /** Generate contours for a surface and store them on the surface (undoable). */
+  generateSurfaceContours(
+    id: string,
+    options: ContourOptions,
+  ): { ok: boolean; surface?: TerrainSurface; error?: string; lines?: number; maxElevationError?: number } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.' };
+    const surface = this.doc.getSurface(id);
+    if (!surface) return { ok: false, error: 'Surface not found.' };
+    const res = generateContours(surface, options);
+    if (!res.ok || !res.contours) {
+      this.log(res.error ?? 'Contour generation failed.', 'error');
+      return { ok: false, error: res.error };
+    }
+    for (const w of res.warnings) this.log(w, 'warn');
+    try {
+      const updated = this.runActionCapture('Generate contours', () =>
+        this.doc.updateSurface(id, (s) => ({ ...s, contours: res.contours! }), 'Generate contours'),
+      );
+      if (!updated || !updated.contours) return { ok: false, error: 'Contour update failed.' };
+      const lines = updated.contours.lines.length;
+      const err = contourElevationError(updated, updated.contours);
+      this.log(
+        `Contours for "${updated.name}": interval ${updated.contours.interval}, index ${updated.contours.indexInterval}, ${lines} line(s)${updated.contours.smoothed ? `, smoothed copy (${updated.contours.smoothIterations} iteration(s); TIN unchanged)` : ''}${err ? `; max elevation error on the TIN ${err.maxError.toExponential(2)}` : ''}.`,
+      );
+      return { ok: true, surface: updated, lines, maxElevationError: err?.maxError };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(msg, 'error');
+      return { ok: false, error: msg };
+    }
+  }
+
+  /** Query surface elevation(s) at a coordinate. */
+  querySurfaceElevation(x: number, y: number, surfaceId?: string): { surfaceId: string; name: string; z: number | null }[] {
+    if (!this.hasActiveSession) return [];
+    const list = surfaceId ? this.doc.orderedSurfaces().filter((s) => s.id === surfaceId) : this.doc.orderedSurfaces();
+    const out: { surfaceId: string; name: string; z: number | null }[] = [];
+    for (const s of list) {
+      if (!s.triangles.length) {
+        out.push({ surfaceId: s.id, name: s.name, z: null });
+        continue;
+      }
+      const z = indexSurface(s).elevationAt(x, y);
+      out.push({ surfaceId: s.id, name: s.name, z });
+    }
+    if (!Number.isFinite(x) || !Number.isFinite(y)) this.log('Surface query: coordinates must be finite numbers.', 'error');
+    else if (!out.length) this.log('Surface query: no surfaces in this drawing.');
+    else {
+      for (const r of out) {
+        this.log(r.z === null ? `Surface "${r.name}" at (${x}, ${y}): outside the surface (no elevation).` : `Surface "${r.name}" at (${x}, ${y}): elevation ${r.z.toFixed(4)} ${this.doc.getSurface(r.surfaceId)?.metadata.verticalUnit ?? ''}.`);
+      }
+    }
+    return out;
+  }
+
+  /** Compare two surfaces and log the earthwork report. */
+  computeEarthworkSurfaces(existingId: string, proposedId: string, options: EarthworkOptions = {}): { ok: boolean; error?: string; result?: EarthworkResult } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.' };
+    const existing = this.doc.getSurface(existingId);
+    const proposed = this.doc.getSurface(proposedId);
+    if (!existing || !proposed) {
+      const msg = 'Earthwork needs two existing surfaces: select an existing and a proposed surface.';
+      this.log(msg, 'error');
+      return { ok: false, error: msg };
+    }
+    const result = computeEarthwork(existing, proposed, options);
+    const lines = earthworkReport(result, existing.name, proposed.name);
+    for (const line of lines) this.log(line, result.ok ? 'info' : 'error');
+    return result.ok ? { ok: true, result } : { ok: false, error: result.error, result };
+  }
+
+  /** Sample a longitudinal profile on a surface. */
+  sampleSurfaceProfile(id: string, alignment: Vec2[], interval?: number): ProfileResult {
+    const empty: ProfileResult = { ok: false, error: 'Surface not found.', alignment: alignment ?? [], stations: [], samples: [], length: 0, minZ: null, maxZ: null, outsideCount: 0, warnings: [] };
+    if (!this.hasActiveSession) return { ...empty, error: 'No drawing is open.' };
+    const s = this.doc.getSurface(id);
+    if (!s) return empty;
+    const res = sampleProfile(s, alignment, { interval });
+    if (!res.ok) this.log(`Profile: ${res.error}`, 'error');
+    else {
+      for (const w of res.warnings) this.log(w, 'warn');
+      this.log(`Profile on "${s.name}": length ${res.length.toFixed(3)}, ${res.samples.length} station(s), elevations ${res.minZ === null ? 'n/a' : `${res.minZ.toFixed(3)} to ${res.maxZ!.toFixed(3)}`}${res.warnings.length ? `; ${res.outsideCount} station(s) outside the surface` : ''}.`);
+    }
+    return res;
+  }
+
+  /** Sample cross-sections on a surface. */
+  sampleSurfaceSections(id: string, alignment: Vec2[], stations: number[], offsets: number[]): CrossSectionResult {
+    const empty: CrossSectionResult = { ok: false, error: 'Surface not found.', sections: [], warnings: [] };
+    if (!this.hasActiveSession) return { ...empty, error: 'No drawing is open.' };
+    const s = this.doc.getSurface(id);
+    if (!s) return empty;
+    const res = sampleCrossSections(s, alignment, { stations, offsets });
+    if (!res.ok) this.log(`Cross-sections: ${res.error}`, 'error');
+    else {
+      for (const w of res.warnings.slice(0, 12)) this.log(w, 'warn');
+      this.log(`Cross-sections on "${s.name}": ${res.sections.length} section(s), ${offsets.length} offsets each.`);
+    }
+    return res;
+  }
+
+  /** Export contour data of a surface as GeoJSON or DXF text. */
+  exportSurfaceContours(id: string, format: 'geojson' | 'dxf'): { ok: boolean; text?: string; error?: string; fileName?: string } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.' };
+    const s = this.doc.getSurface(id);
+    if (!s) return { ok: false, error: 'Surface not found.' };
+    if (!s.contours || !s.contours.lines.length) return { ok: false, error: 'This surface has no contours. Generate contours first.' };
+    const text = format === 'dxf' ? exportContoursDxf(s) : exportContoursGeoJson(s);
+    const base = `${s.name.replace(/[<>:"/\\|?*]/g, '_')}-contours.${format === 'dxf' ? 'dxf' : 'geojson'}`;
+    this.log(`Contours of "${s.name}" exported as ${format.toUpperCase()} (${s.contours.lines.length} line(s))${format === 'dxf' ? '; DXF R12 does not store a CRS, coordinates are in ' + (s.crs ?? 'the surface coordinates (no CRS)') : s.crs ? '; coordinates are in ' + s.crs : '; the surface has no CRS'}.`);
+    return { ok: true, text, fileName: base };
+  }
+
+  /** Fit the 2D view to the extents of a surface. */
+  fitSurfaceExtents(id: string): boolean {
+    if (!this.hasActiveSession) return false;
+    const s = this.doc.getSurface(id);
+    if (!s) return false;
+    const b = tinBounds(s);
+    if (!b) return false;
+    this.fitViewToBBox(this.session, b, false);
+    this.refreshPreview();
+    this.notify();
+    this.log(`View fitted to the extents of surface "${s.name}".`);
+    return true;
+  }
+
+  /** Surface summary lines for reports. */
+  surfaceReport(id: string): string[] {
+    if (!this.hasActiveSession) return [];
+    const s = this.doc.getSurface(id);
+    if (!s) return [];
+    const lines = surfaceSummary(s);
+    for (const e of s.validation.errors) lines.push(`Error: ${e}`);
+    for (const e of s.validation.constraintErrors) lines.push(`Constraint error: ${e}`);
+    for (const w of s.validation.warnings) lines.push(`Warning: ${w}`);
+    return lines;
+  }
+
+  /** Export profile CSV text for a sampled profile. */
+  profileCsv(surfaceId: string, profile: ProfileResult): string {
+    return profileToCsv(profile, this.doc.getSurface(surfaceId)?.name ?? '');
+  }
+
+  /** Export cross-section CSV text. */
+  sectionsCsv(surfaceId: string, sections: CrossSectionResult): string {
+    return crossSectionsToCsv(sections.sections, this.doc.getSurface(surfaceId)?.name ?? '');
   }
 
   // ---- GIS layers (Phase 5D) ----------------------------------------------

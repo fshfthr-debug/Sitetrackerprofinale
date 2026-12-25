@@ -9,6 +9,7 @@ import { gisLayerDisplay, type GisFeature, type GisGeometry, type GisLayer } fro
 import { arcFrom3Points, geometryGripPoints, sampleGeometry } from '../engine/core/geometry';
 import { transformGeometryGeoref } from '../engine/core/georef';
 import { dist, type Vec2 } from '../engine/core/vec';
+import { formatLevel } from '../engine/core/contours';
 
 const DASH_PX: Record<string, number[]> = {
   continuous: [],
@@ -111,6 +112,7 @@ export class CanvasRenderer {
     if (doc.state.settings.gridVisible) this.drawGrid(s, W);
     this.drawAxes(s, W);
     this.drawGisLayers(doc, W);
+    this.drawSurfaces(doc, W, s.view.scale);
 
     const ordered = doc.orderedLayers();
     const rank = new Map<string, number>();
@@ -371,6 +373,106 @@ export class CanvasRenderer {
       ctx.lineWidth = Math.max(1, layer.lineWidth);
       ctx.lineJoin = 'round';
       for (const f of features) this.traceGisGeometry(f.geometry, W, layer.pointRadius);
+      ctx.restore();
+    }
+  }
+
+  /** 2D terrain overlay: TIN edges, contours, boundary, breaklines and survey points. Read-only view. */
+  private drawSurfaces(doc: DrawingDocument, W: (p: Vec2) => Vec2, scale: number): void {
+    const surfaces = doc.orderedSurfaces();
+    if (!surfaces.length) return;
+    const ctx = this.ctx;
+    const strokePolyline = (pts: Vec2[], closed: boolean, close: boolean) => {
+      if (pts.length < 2) return;
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const q = W(p);
+        if (i === 0) ctx.moveTo(q.x, q.y);
+        else ctx.lineTo(q.x, q.y);
+      });
+      if (closed && close) ctx.closePath();
+      ctx.stroke();
+    };
+    for (const s of surfaces) {
+      if (!s.points.length && !s.triangles.length) continue;
+      const selected = this.engine.selectedSurfaceId === s.id;
+      const display = { showTin: true, showPoints: true, showBreaklines: true, showContours: true, showBoundary: true, ...(s.display ?? {}) };
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      if (display.showTin !== false && s.triangles.length && s.triangles.length <= 8000) {
+        ctx.strokeStyle = selected ? 'rgba(160, 230, 226, 0.35)' : 'rgba(110, 211, 203, 0.2)';
+        ctx.lineWidth = 0.6;
+        ctx.beginPath();
+        for (const t of s.triangles) {
+          const a = W(s.points[t.a]);
+          const b = W(s.points[t.b]);
+          const c = W(s.points[t.c]);
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.lineTo(c.x, c.y);
+          ctx.closePath();
+        }
+        ctx.stroke();
+      }
+
+      if (display.showBoundary !== false && s.boundary) {
+        ctx.strokeStyle = selected ? '#ffffff' : '#63e6ff';
+        ctx.lineWidth = selected ? 2.2 : 1.5;
+        ctx.setLineDash([8, 5]);
+        strokePolyline(s.boundary.vertices, true, true);
+        ctx.setLineDash([]);
+      }
+      if (display.showBoundary !== false) {
+        ctx.strokeStyle = '#ff7a7a';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([5, 4]);
+        for (const h of s.holes) strokePolyline(h.vertices, true, true);
+        ctx.setLineDash([]);
+      }
+      if (display.showBreaklines !== false) {
+        ctx.strokeStyle = '#ffb347';
+        ctx.lineWidth = 1.8;
+        for (const b of s.breaklines) strokePolyline(b.vertices, b.closed && b.vertices.length >= 3, true);
+      }
+
+      if (display.showContours !== false && s.contours) {
+        for (const line of s.contours.lines) {
+          if (line.points.length < 2) continue;
+          ctx.strokeStyle = line.major ? (selected ? '#ffe08a' : '#ffd166') : 'rgba(143, 211, 199, 0.78)';
+          ctx.lineWidth = (line.major ? 1.7 : 0.9) + (selected ? 0.4 : 0);
+          strokePolyline(line.points, line.closed, true);
+        }
+        if (scale > 0) {
+          ctx.fillStyle = '#ffe6a3';
+          ctx.font = '10px ui-monospace, Menlo, Consolas, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          for (const line of s.contours.lines) {
+            if (!line.major) continue;
+            const q = W(line.labelAt);
+            if (q.x < -30 || q.y < -15 || q.x > this.width + 30 || q.y > this.height + 15) continue;
+            ctx.fillStyle = BG;
+            const text = formatLevel(line.level);
+            const w = ctx.measureText(text).width + 4;
+            ctx.fillRect(q.x - w / 2, q.y - 7, w, 13);
+            ctx.fillStyle = '#ffe6a3';
+            ctx.fillText(text, q.x, q.y);
+          }
+        }
+      }
+
+      if (display.showPoints !== false) {
+        ctx.fillStyle = selected ? '#ffffff' : '#ffe08a';
+        for (const p of s.points) {
+          const q = W(p);
+          if (q.x < -4 || q.y < -4 || q.x > this.width + 4 || q.y > this.height + 4) continue;
+          ctx.beginPath();
+          ctx.arc(q.x, q.y, selected ? 2.4 : 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
       ctx.restore();
     }
   }

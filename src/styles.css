@@ -368,6 +368,30 @@ code {
   gap: 0;
 }
 
+/* Phase 6: Survey & Terrain panel scrolls inside the Toolspace. */
+.terrain-panel {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.terrain-panel input,
+.terrain-panel select,
+.terrain-panel textarea {
+  background: var(--bg-0);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 2px 4px;
+  font-size: 11.5px;
+}
+
+.tp-section {
+  border-bottom: 1px solid var(--line-soft);
+  padding-bottom: 7px;
+}
+
 .ribbon-panel::-webkit-scrollbar {
   height: 5px;
 }
@@ -516,19 +540,21 @@ code {
 .panel-tabs {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--line);
   background: var(--bg-0);
 }
 
 .panel-tabs button {
-  flex: 1;
+  flex: 1 1 30%;
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
-  padding: 8px 4px;
+  padding: 6px 4px;
   color: var(--muted);
   font-size: 11.5px;
   white-space: nowrap;
+  min-width: 0;
 }
 
 .panel-tabs button:hover {
