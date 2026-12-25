@@ -14,6 +14,18 @@ export function Viewport3D() {
   const [showWire, setShowWire] = useState(true);
   const [showTerrain, setShowTerrain] = useState(true);
   const [pavementLegend, setPavementLegend] = useState<PavementLegendItem[]>([]);
+  const [hiddenLayers, setHiddenLayers] = useState<Set<string>>(new Set());
+  const hiddenLayersRef = useRef(hiddenLayers);
+  useEffect(() => { hiddenLayersRef.current = hiddenLayers; }, [hiddenLayers]);
+
+  const toggleLayer = (name: string) => {
+    setHiddenLayers((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  };
   const showSolidRef = useRef(showSolid);
   const showWireRef = useRef(showWire);
   const showTerrainRef = useRef(showTerrain);
@@ -65,6 +77,16 @@ export function Viewport3D() {
     let disposed = false;
     let debounce: number | undefined;
 
+    const applyVisibility = (target: THREE.Group | null) => {
+      target?.traverse((o) => {
+        if (o.name === 'TerrainSurfaces') o.visible = showTerrainRef.current;
+        if (o.name === 'CorridorSolids') o.visible = showSolidRef.current;
+        if (o.name === 'Corridors') o.visible = showWireRef.current;
+        const layerName = o.userData?.pavementLayer;
+        if (typeof layerName === 'string') o.visible = showSolidRef.current && !hiddenLayersRef.current.has(layerName);
+      });
+    };
+
     const rebuild = () => {
       needsRebuild = false;
       if (model) {
@@ -86,14 +108,7 @@ export function Viewport3D() {
       scene.add(model);
       const solids = model.getObjectByName('CorridorSolids') as THREE.Group | undefined;
       setPavementLegend((solids?.userData?.pavementLayers as PavementLegendItem[] | undefined) ?? []);
-      const applyVis = () => {
-        model?.traverse((o) => {
-          if (o.name === 'TerrainSurfaces') o.visible = showTerrainRef.current;
-          if (o.name === 'CorridorSolids') o.visible = showSolidRef.current;
-          if (o.name === 'Corridors') o.visible = showWireRef.current;
-        });
-      };
-      applyVis();
+      applyVisibility(model);
       // Fit the camera to the real 3D extents of the model (drawing and terrain, including elevation).
       const box = new THREE.Box3().setFromObject(model);
       const hasBox = Number.isFinite(box.min.x) && Number.isFinite(box.max.x);
@@ -148,11 +163,7 @@ export function Viewport3D() {
       if (disposed) return;
       raf = requestAnimationFrame(loop);
       if (needsRebuild) rebuild();
-      model?.traverse((o) => {
-        if (o.name === 'TerrainSurfaces') o.visible = showTerrainRef.current;
-        if (o.name === 'CorridorSolids') o.visible = showSolidRef.current;
-        if (o.name === 'Corridors') o.visible = showWireRef.current;
-      });
+      applyVisibility(model);
       controls.update();
       renderer.render(scene, camera);
     };
@@ -180,7 +191,8 @@ export function Viewport3D() {
       {showSolid && pavementLegend.length > 0 && (
         <div className="vp-3d-legend" style={{ position:'absolute', bottom:8, left:8, zIndex:5, background:'rgba(4,25,27,0.78)', color:'#e8f4f3', padding:'6px 8px', borderRadius:6, fontSize:12, lineHeight:1.5 }}>
           {pavementLegend.map((layer) => (
-            <div key={layer.name} style={{ display:'flex', alignItems:'center', gap:6 }}>
+            <div key={`${layer.name}-${layer.thickness}`} style={{ display:'flex', alignItems:'center', gap:6 }}>
+              <input type="checkbox" checked={!hiddenLayers.has(layer.name)} onChange={() => toggleLayer(layer.name)} />
               <span style={{ width:12, height:12, background: layer.color, border:'1px solid rgba(255,255,255,0.35)', borderRadius:2 }} />
               <span>{layer.name} ({layer.thickness} m)</span>
             </div>

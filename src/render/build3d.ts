@@ -587,7 +587,9 @@ export function buildDrawingGroup(doc: DrawingDocument, options: { selectedSurfa
           const color = palette[li % palette.length];
           const mat = corridorSolidMaterial(new THREE.Color(color));
           const mesh = new THREE.Mesh(geom, mat);
-          if (!legendLayers.has(layers[li].name)) legendLayers.set(layers[li].name, { name: layers[li].name, color, thickness: layers[li].thickness });
+          mesh.userData.pavementLayer = layers[li].name;
+          const key = `${layers[li].name}|${layers[li].thickness}`;
+          if (!legendLayers.has(key)) legendLayers.set(key, { name: layers[li].name, color, thickness: layers[li].thickness });
           mesh.renderOrder = 2;
           solidGroup.add(mesh);
           topDepth = bottomDepth;
