@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { engine } from '../engineInstance';
-import { buildDrawingGroup, disposeObject } from '../render/build3d';
+import { buildDrawingGroup, disposeObject, type PavementLegendItem } from '../render/build3d';
 
 /**
  * 3D viewport foundation: orbit, pan, zoom of the active drawing on the ground plane.
@@ -13,7 +13,7 @@ export function Viewport3D() {
   const [showSolid, setShowSolid] = useState(true);
   const [showWire, setShowWire] = useState(true);
   const [showTerrain, setShowTerrain] = useState(true);
-  const [pavementLegend, setPavementLegend] = useState<{ name: string; color: string; thickness: number }[]>([]);
+  const [pavementLegend, setPavementLegend] = useState<PavementLegendItem[]>([]);
   const showSolidRef = useRef(showSolid);
   const showWireRef = useRef(showWire);
   const showTerrainRef = useRef(showTerrain);
@@ -85,7 +85,7 @@ export function Viewport3D() {
       model = built.group;
       scene.add(model);
       const solids = model.getObjectByName('CorridorSolids') as THREE.Group | undefined;
-      setPavementLegend((solids?.userData?.pavementLayers as { name: string; color: string; thickness: number }[]) ?? []);
+      setPavementLegend((solids?.userData?.pavementLayers as PavementLegendItem[] | undefined) ?? []);
       const applyVis = () => {
         model?.traverse((o) => {
           if (o.name === 'TerrainSurfaces') o.visible = showTerrainRef.current;
@@ -180,7 +180,7 @@ export function Viewport3D() {
       {showSolid && pavementLegend.length > 0 && (
         <div className="vp-3d-legend" style={{ position:'absolute', bottom:8, left:8, zIndex:5, background:'rgba(4,25,27,0.78)', color:'#e8f4f3', padding:'6px 8px', borderRadius:6, fontSize:12, lineHeight:1.5 }}>
           {pavementLegend.map((layer) => (
-            <div key={`${layer.name}-${layer.color}`} style={{ display:'flex', alignItems:'center', gap:6 }}>
+            <div key={layer.name} style={{ display:'flex', alignItems:'center', gap:6 }}>
               <span style={{ width:12, height:12, background: layer.color, border:'1px solid rgba(255,255,255,0.35)', borderRadius:2 }} />
               <span>{layer.name} ({layer.thickness} m)</span>
             </div>

@@ -13,6 +13,12 @@ import { alignmentLength, pointAtAlignment, distanceToStationValue } from '../en
 import { indexSurface } from '../engine/core/tin';
 import type { Vec2 } from '../engine/core/vec';
 
+export interface PavementLegendItem {
+  name: string;
+  color: string;
+  thickness: number;
+}
+
 export interface Drawing3DBounds {
   minX: number;
   minY: number;
@@ -502,7 +508,7 @@ export function buildDrawingGroup(doc: DrawingDocument, options: { selectedSurfa
   if (corridors.length) {
     const solidGroup = new THREE.Group();
     solidGroup.name = 'CorridorSolids';
-    const legendLayers = new Map<string, { name: string; color: string; thickness: number }>();
+    const legendLayers = new Map<string, PavementLegendItem>();
     for (const c of corridors) {
       if (!c.geometry) continue;
       const cl = c.geometry.centerline;
@@ -581,8 +587,7 @@ export function buildDrawingGroup(doc: DrawingDocument, options: { selectedSurfa
           const color = palette[li % palette.length];
           const mat = corridorSolidMaterial(new THREE.Color(color));
           const mesh = new THREE.Mesh(geom, mat);
-          const key = `${layers[li].name}|${color}`;
-          if (!legendLayers.has(key)) legendLayers.set(key, { name: layers[li].name, color, thickness: layers[li].thickness });
+          if (!legendLayers.has(layers[li].name)) legendLayers.set(layers[li].name, { name: layers[li].name, color, thickness: layers[li].thickness });
           mesh.renderOrder = 2;
           solidGroup.add(mesh);
           topDepth = bottomDepth;
