@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { engine } from '../engineInstance';
@@ -10,6 +10,16 @@ import { buildDrawingGroup, disposeObject } from '../render/build3d';
  */
 export function Viewport3D() {
   const wrapRef = useRef<HTMLDivElement>(null);
+  const [showSolid, setShowSolid] = useState(true);
+  const [showWire, setShowWire] = useState(true);
+  const [showTerrain, setShowTerrain] = useState(true);
+  const [pavementLegend, setPavementLegend] = useState<{ name: string; color: string; thickness: number }[]>([]);
+  const showSolidRef = useRef(showSolid);
+  const showWireRef = useRef(showWire);
+  const showTerrainRef = useRef(showTerrain);
+  useEffect(() => { showSolidRef.current = showSolid; }, [showSolid]);
+  useEffect(() => { showWireRef.current = showWire; }, [showWire]);
+  useEffect(() => { showTerrainRef.current = showTerrain; }, [showTerrain]);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -67,10 +77,23 @@ export function Viewport3D() {
         axes.dispose();
         axes = null;
       }
-      if (!engine.hasActiveSession) return;
+      if (!engine.hasActiveSession) {
+        setPavementLegend([]);
+        return;
+      }
       const built = buildDrawingGroup(engine.doc, { selectedSurfaceId: engine.selectedSurfaceId });
       model = built.group;
       scene.add(model);
+      const solids = model.getObjectByName('CorridorSolids') as THREE.Group | undefined;
+      setPavementLegend((solids?.userData?.pavementLayers as { name: string; color: string; thickness: number }[]) ?? []);
+      const applyVis = () => {
+        model?.traverse((o) => {
+          if (o.name === 'TerrainSurfaces') o.visible = showTerrainRef.current;
+          if (o.name === 'CorridorSolids') o.visible = showSolidRef.current;
+          if (o.name === 'Corridors') o.visible = showWireRef.current;
+        });
+      };
+      applyVis();
       // Fit the camera to the real 3D extents of the model (drawing and terrain, including elevation).
       const box = new THREE.Box3().setFromObject(model);
       const hasBox = Number.isFinite(box.min.x) && Number.isFinite(box.max.x);
@@ -125,6 +148,11 @@ export function Viewport3D() {
       if (disposed) return;
       raf = requestAnimationFrame(loop);
       if (needsRebuild) rebuild();
+      model?.traverse((o) => {
+        if (o.name === 'TerrainSurfaces') o.visible = showTerrainRef.current;
+        if (o.name === 'CorridorSolids') o.visible = showSolidRef.current;
+        if (o.name === 'Corridors') o.visible = showWireRef.current;
+      });
       controls.update();
       renderer.render(scene, camera);
     };
@@ -149,6 +177,21 @@ export function Viewport3D() {
   return (
     <div className="viewport-3d" ref={wrapRef}>
       <div className="vp-3d-help">Left drag: orbit · Right drag: pan · Wheel: zoom</div>
+      {showSolid && pavementLegend.length > 0 && (
+        <div className="vp-3d-legend" style={{ position:'absolute', bottom:8, left:8, zIndex:5, background:'rgba(4,25,27,0.78)', color:'#e8f4f3', padding:'6px 8px', borderRadius:6, fontSize:12, lineHeight:1.5 }}>
+          {pavementLegend.map((layer) => (
+            <div key={`${layer.name}-${layer.color}`} style={{ display:'flex', alignItems:'center', gap:6 }}>
+              <span style={{ width:12, height:12, background: layer.color, border:'1px solid rgba(255,255,255,0.35)', borderRadius:2 }} />
+              <span>{layer.name} ({layer.thickness} m)</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="vp-3d-controls" style={{ position:'absolute', top:8, right:8, display:'flex', gap:6, zIndex:5 }}>
+        <button onClick={() => setShowSolid(v=>!v)}>{showSolid?'Solid: On':'Solid: Off'}</button>
+        <button onClick={() => setShowWire(v=>!v)}>{showWire?'Wire: On':'Wire: Off'}</button>
+        <button onClick={() => setShowTerrain(v=>!v)}>{showTerrain?'Terrain: On':'Terrain: Off'}</button>
+      </div>
     </div>
   );
 }

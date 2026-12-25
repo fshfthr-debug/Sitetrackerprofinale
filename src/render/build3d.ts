@@ -8,6 +8,8 @@ import type { DrawingDocument } from '../engine/core/document';
 import { geometryBBox, sampleGeometry } from '../engine/core/geometry';
 import { gisLayerDisplay, type GisGeometry } from '../engine/core/gis';
 import type { TerrainSurface } from '../engine/core/terrain';
+import { isCorridorStale } from '../engine/core/corridor';
+import { alignmentLength, pointAtAlignment, distanceToStationValue } from '../engine/core/alignment';
 import { indexSurface } from '../engine/core/tin';
 import type { Vec2 } from '../engine/core/vec';
 
@@ -47,6 +49,38 @@ export function elevationColor(z: number, min: number, max: number): [number, nu
 
 function addSegment(arr: number[], x1: number, z1: number, x2: number, z2: number, y: number): void {
   arr.push(x1, y, z1, x2, y, z2);
+}
+
+/** Area of the triangle formed by three vertices (by index) in a flat positions array. */
+function triArea(p: number[], a: number, b: number, c: number): number {
+  const ax = p[a * 3], ay = p[a * 3 + 1], az = p[a * 3 + 2];
+  const bx = p[b * 3], by = p[b * 3 + 1], bz = p[b * 3 + 2];
+  const cx = p[c * 3], cy = p[c * 3 + 1], cz = p[c * 3 + 2];
+  const abx = bx - ax, aby = by - ay, abz = bz - az;
+  const acx = cx - ax, acy = cy - ay, acz = cz - az;
+  const x = aby * acz - abz * acy;
+  const y = abz * acx - abx * acz;
+  const z = abx * acy - aby * acx;
+  return Math.sqrt(x * x + y * y + z * z) * 0.5;
+}
+
+/** Distinct colors for pavement slabs, by layer index. */
+const PAVEMENT_COLORS = ['#4fb3a8', '#d4a373', '#a3b18a', '#b08968', '#8d6e63'];
+const PAVEMENT_ERROR_COLORS = ['#ff9c9c', '#e57373', '#ef5350', '#d32f2f', '#b71c1c'];
+
+/** Standard material for corridor solids, with Z-fighting offsets applied. */
+function corridorSolidMaterial(color: THREE.Color): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color,
+    transparent: true,
+    opacity: 0.85,
+    side: THREE.DoubleSide,
+    roughness: 0.8,
+    metalness: 0.05,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
 }
 
 export function buildDrawingGroup(doc: DrawingDocument, options: { selectedSurfaceId?: string | null } = {}): BuiltDrawing3D {
@@ -156,6 +190,26 @@ export function buildDrawingGroup(doc: DrawingDocument, options: { selectedSurfa
       }
     }
     if (gisLines.length) linesByColor.set(layer.color, lineArr);
+  }
+
+  // Civil alignments are rendered from the engineering model (sampled for display only).
+  for (const a of doc.orderedAlignments()) {
+    const L = alignmentLength(a);
+    const steps = Math.max(2, Math.ceil(L));
+    const pts: Vec2[] = [];
+    for (let i = 0; i <= steps; i++) {
+      const d = (i / steps) * L;
+      const p = pointAtAlignment(a, distanceToStationValue(a, d));
+      pts.push({ x: p.x, y: p.y });
+    }
+    const color = '#a3e635';
+    const arr = linesByColor.get(color) ?? [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      addSegment(arr, pts[i].x, -pts[i].y, pts[i + 1].x, -pts[i + 1].y, 0);
+      extendBounds(pts[i].x, pts[i].y, pts[i].x, pts[i].y);
+      extendBounds(pts[i + 1].x, pts[i + 1].y, pts[i + 1].x, pts[i + 1].y);
+    }
+    linesByColor.set(color, arr);
   }
 
   // Terrain surfaces extend the scene bounds so the view can fit the terrain extents.
@@ -368,6 +422,176 @@ export function buildDrawingGroup(doc: DrawingDocument, options: { selectedSurfa
     terrain.add(sg);
   }
   if (surfaces.length) group.add(terrain);
+
+  // ---- Corridors -----------------------------------------------------------
+  const corridors = doc.orderedCorridors();
+  let corridorCount = 0;
+  if (corridors.length) {
+    const corridorGroup = new THREE.Group();
+    corridorGroup.name = 'Corridors';
+    for (const c of corridors) {
+      corridorCount++;
+      const stale = isCorridorStale(c, c.alignmentId ? doc.getAlignment(c.alignmentId) ?? null : null, c.profileId ? doc.getProfile(c.profileId) ?? null : null, c.existingSurfaceId ? doc.getSurface(c.existingSurfaceId) ?? null : null, c.assemblyId ? doc.getAssembly(c.assemblyId) ?? null : null);
+      const color = stale ? '#ff6b6b' : (c.status === 'error' ? '#ff9c9c' : '#5be0d0');
+      // centerline
+      if (c.geometry) {
+        const cl = c.geometry.centerline;
+        if (cl.length >= 2) {
+          const arr = new Float32Array(cl.length * 3);
+          cl.forEach((p, i) => {
+            arr[i * 3] = p.x - cx;
+            arr[i * 3 + 1] = p.z;
+            arr[i * 3 + 2] = -(p.y - cy);
+          });
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+          corridorGroup.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color, linewidth: 2 })));
+        }
+        for (const edge of [c.geometry.leftEdge, c.geometry.rightEdge]) {
+          if (edge.length < 2) continue;
+          const arr = new Float32Array(edge.length * 3);
+          edge.forEach((p, i) => {
+            arr[i * 3] = p.x - cx;
+            arr[i * 3 + 1] = p.z;
+            arr[i * 3 + 2] = -(p.y - cy);
+          });
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+          corridorGroup.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: '#9fd8d4', transparent: true, opacity: 0.7 })));
+        }
+      }
+      // cross-sections at stations
+      for (const sec of c.sections) {
+        if (sec.centerlineElevation === null) continue;
+        // find centerline point by station: use alignment? geometry has centerline indexed by sections order
+      }
+      // station markers along centerline
+      if (c.geometry) {
+        const cl = c.geometry.centerline;
+        const pts = new Float32Array(cl.length * 3);
+        cl.forEach((p, i) => {
+          pts[i * 3] = p.x - cx;
+          pts[i * 3 + 1] = p.z;
+          pts[i * 3 + 2] = -(p.y - cy);
+        });
+        const pg = new THREE.BufferGeometry();
+        pg.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+        corridorGroup.add(new THREE.Points(pg, new THREE.PointsMaterial({ color: '#ffe08a', size: 5, sizeAttenuation: false })));
+      }
+      // cross-section lines across width at each section station using geometry? approximate from centerline index
+      if (c.geometry && c.sections.length > 0 && c.geometry.centerline.length === c.sections.length) {
+        for (let i = 0; i < c.sections.length; i++) {
+          const sec = c.sections[i];
+          const cp = c.geometry.centerline[i];
+          const lp = c.geometry.leftEdge[i];
+          const rp = c.geometry.rightEdge[i];
+          const arr = new Float32Array(6);
+          arr[0] = lp.x - cx; arr[1] = lp.z; arr[2] = -(lp.y - cy);
+          arr[3] = rp.x - cx; arr[4] = rp.z; arr[5] = -(rp.y - cy);
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+          const col = sec.terrainCoverage ? (sec.cutArea && sec.cutArea > sec.fillArea! ? '#ff9c6b' : '#6bc5ff') : '#888888';
+          corridorGroup.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.8 })));
+        }
+      }
+    }
+    group.add(corridorGroup);
+  }
+
+  // ---- Corridor solid pavement meshes -------------------------------------
+  if (corridors.length) {
+    const solidGroup = new THREE.Group();
+    solidGroup.name = 'CorridorSolids';
+    const legendLayers = new Map<string, { name: string; color: string; thickness: number }>();
+    for (const c of corridors) {
+      if (!c.geometry) continue;
+      const cl = c.geometry.centerline;
+      const le = c.geometry.leftEdge;
+      const re = c.geometry.rightEdge;
+      if (cl.length < 2 || le.length !== cl.length || re.length !== cl.length) continue;
+      const asm = c.assemblyId ? doc.getAssembly(c.assemblyId) : null;
+      const layers = asm
+        ? asm.pavementLayers
+            .map((l) => ({ name: l.name || l.id, thickness: Number.isFinite(l.thickness) && l.thickness > 0 ? l.thickness : 0 }))
+            .filter((l) => l.thickness > 0)
+        : [];
+      const layerThicknesses = layers.map((l) => l.thickness);
+      if (layerThicknesses.length === 0) {
+        // Flat ribbon (no pavement layers).
+        const positions: number[] = [];
+        const indices: number[] = [];
+        for (let i = 0; i < cl.length; i++) {
+          positions.push(le[i].x - cx, le[i].z, -(le[i].y - cy));
+          positions.push(re[i].x - cx, re[i].z, -(re[i].y - cy));
+        }
+        for (let i = 0; i < cl.length - 1; i++) {
+          const a = 2 * i, b = 2 * i + 1, c1 = 2 * (i + 1), d = 2 * (i + 1) + 1;
+          if (triArea(positions, a, b, c1) > 1e-9) indices.push(a, b, c1);
+          if (triArea(positions, b, d, c1) > 1e-9) indices.push(b, d, c1);
+        }
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+        geom.setIndex(indices);
+        geom.computeVertexNormals();
+        const mat = corridorSolidMaterial(new THREE.Color(c.status === 'error' ? '#ff9c9c' : '#4fb3a8'));
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.renderOrder = 2;
+        solidGroup.add(mesh);
+      } else {
+        // One slab per pavement layer, stacked from the surface down.
+        let topDepth = 0;
+        for (let li = 0; li < layerThicknesses.length; li++) {
+          const thick = layerThicknesses[li];
+          const bottomDepth = topDepth + thick;
+          const positions: number[] = [];
+          const indices: number[] = [];
+          for (let i = 0; i < cl.length; i++) {
+            positions.push(le[i].x - cx, le[i].z - topDepth, -(le[i].y - cy));          // 0 top-left
+            positions.push(re[i].x - cx, re[i].z - topDepth, -(re[i].y - cy));          // 1 top-right
+            positions.push(le[i].x - cx, le[i].z - bottomDepth, -(le[i].y - cy));        // 2 bottom-left
+            positions.push(re[i].x - cx, re[i].z - bottomDepth, -(re[i].y - cy));        // 3 bottom-right
+          }
+          for (let i = 0; i < cl.length - 1; i++) {
+            const t0 = 4 * i, t1 = 4 * i + 1, b0 = 4 * i + 2, b1 = 4 * i + 3;
+            const t0n = 4 * (i + 1), t1n = 4 * (i + 1) + 1, b0n = 4 * (i + 1) + 2, b1n = 4 * (i + 1) + 3;
+            const area1 = triArea(positions, t0, t1, t0n);
+            const area2 = triArea(positions, t1, t1n, t0n);
+            if (area1 <= 1e-9 && area2 <= 1e-9) continue;
+            if (area1 > 1e-9) indices.push(t0, t1, t0n);
+            if (area2 > 1e-9) indices.push(t1, t1n, t0n);
+            if (triArea(positions, b0, b0n, b1) > 1e-9) indices.push(b0, b0n, b1);
+            if (triArea(positions, b1, b0n, b1n) > 1e-9) indices.push(b1, b0n, b1n);
+            if (triArea(positions, t0, b0, t0n) > 1e-9) indices.push(t0, b0, t0n);
+            if (triArea(positions, b0, b0n, t0n) > 1e-9) indices.push(b0, b0n, t0n);
+            if (triArea(positions, t1, t1n, b1) > 1e-9) indices.push(t1, t1n, b1);
+            if (triArea(positions, b1, t1n, b1n) > 1e-9) indices.push(b1, t1n, b1n);
+          }
+          // end caps
+          if (triArea(positions, 0, 1, 2) > 1e-9) indices.push(0, 1, 2);
+          if (triArea(positions, 1, 3, 2) > 1e-9) indices.push(1, 3, 2);
+          const last = 4 * (cl.length - 1);
+          if (triArea(positions, last, last + 2, last + 1) > 1e-9) indices.push(last, last + 2, last + 1);
+          if (triArea(positions, last + 1, last + 2, last + 3) > 1e-9) indices.push(last + 1, last + 2, last + 3);
+          const geom = new THREE.BufferGeometry();
+          geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+          geom.setIndex(indices);
+          geom.computeVertexNormals();
+          // distinct color per pavement layer so the stack is readable
+          const palette = c.status === 'error' ? PAVEMENT_ERROR_COLORS : PAVEMENT_COLORS;
+          const color = palette[li % palette.length];
+          const mat = corridorSolidMaterial(new THREE.Color(color));
+          const mesh = new THREE.Mesh(geom, mat);
+          const key = `${layers[li].name}|${color}`;
+          if (!legendLayers.has(key)) legendLayers.set(key, { name: layers[li].name, color, thickness: layers[li].thickness });
+          mesh.renderOrder = 2;
+          solidGroup.add(mesh);
+          topDepth = bottomDepth;
+        }
+      }
+    }
+    solidGroup.userData.pavementLayers = [...legendLayers.values()];
+    group.add(solidGroup);
+  }
 
   return {
     group,
