@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<LandXML version="1.2">
+  <Alignments>
+    <Alignment name="Bad">
+      <CoordGeom>
+        <Line>
+          <Start x="0" y="0" />
+          <!-- missing End -->
+        </Line>
+        <Curve radius="0">
+          <Start x="0" y="0" />
+          <End x="1" y="1" />
+        </Curve>
+        <Spiral length="0" radiusStart="INF" radiusEnd="INF" rot="cw">
+          <Start x="0" y="0" />
+        </Spiral>
+      </CoordGeom>
+    </Alignment>
+  </Alignments>
+  <Surfaces>
+    <Surface name="BadSurface">
+      <Definition>
+        <Pnts>
+          <Pnt id="1">0 0</Pnt>
+        </Pnts>
+      </Definition>
+    </Surface>
+  </Surfaces>
+  <Profiles>
+    <Profile name="BadProfile">
+      <ProfAlign>
+        <PVI sta="abc" elev="10" />
+      </ProfAlign>
+    </Profile>
+  </Profiles>
+</LandXML>
