@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import './LandingPage.css';
-import { SYNC_BASE } from './syncBase';
+import { submitPilotInquiry } from './api';
 
 const LANGUAGES = [
   { code: 'en', label: 'English' },
@@ -50,11 +50,7 @@ export default function LandingPage() {
     setStatus('sending');
     setError('');
     try {
-      const res = await fetch(`${SYNC_BASE}/api/public/pilot-inquiry`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(form),
-      });
+      const res = await submitPilotInquiry(form);
       if (!res.ok) {
         let msg = `Request failed (${res.status})`;
         try { const d = await res.json(); if (d && d.error) msg = d.error; } catch {}

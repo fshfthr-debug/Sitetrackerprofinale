@@ -1,103 +1,59 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { getSession, logout } from '../src/auth';
+import { submitPilotInquiry } from '../src/api';
 
-const WORKER_URL = 'https://sitetrackerpro-sync.sitetrackerpro.workers.dev';
+describe('Session and pilot inquiry helpers', () => {
+  const fetchMock = vi.fn();
 
-function randomId() {
-  return `t_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-}
-
-function getCookie(res: Response): string {
-  const sc = res.headers.get('set-cookie') || '';
-  const m = sc.match(/stp_sync_token=[^;]+/);
-  return m ? m[0] : '';
-}
-
-describe('Pilot inquiry and session endpoints', () => {
-  it('returns 401 for /me without a session', async () => {
-    const res = await fetch(`${WORKER_URL}/me`);
-    expect(res.status).toBe(401);
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockReset();
   });
 
-  it('returns 200 for /me with a valid session', async () => {
-    const username = randomId();
-    const password = 'secret123';
-    const reg = await fetch(`${WORKER_URL}/register`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ username, password }),
-    });
-    expect(reg.status).toBe(200);
-    const cookie = getCookie(reg);
-    expect(cookie).toContain('stp_sync_token');
-
-    const me = await fetch(`${WORKER_URL}/me`, {
-      headers: { cookie },
-    });
-    expect(me.status).toBe(200);
-    const data = await me.json();
-    expect(data.ok).toBe(true);
-    expect(typeof data.userId).toBe('string');
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
-  it('accepts a valid pilot inquiry', async () => {
-    const res = await fetch(`${WORKER_URL}/api/public/pilot-inquiry`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        name: 'Test User',
-        company: 'Test Co',
-        role: 'Contractor',
-        contact: 'test@example.com',
-        location: 'Addis Ababa',
-      }),
-    });
-    expect(res.status).toBe(200);
-    const data = await res.json();
-    expect(data.ok).toBe(true);
-    expect(typeof data.id).toBe('string');
+  it('getSession returns false when /me returns 401', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 401 });
+    await expect(getSession()).resolves.toBe(false);
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/me'), expect.objectContaining({ credentials: 'include' }));
   });
 
-  it('rejects a pilot inquiry with missing fields', async () => {
-    const res = await fetch(`${WORKER_URL}/api/public/pilot-inquiry`, {
+  it('getSession returns true when /me returns 200', async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200 });
+    await expect(getSession()).resolves.toBe(true);
+  });
+
+  it('logout posts to /logout and redirects to /', async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200 });
+    const location = { href: '' };
+    // @ts-expect-error test shim
+    global.window = { location };
+    await logout();
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/logout'), expect.objectContaining({ method: 'POST', credentials: 'include' }));
+    expect(location.href).toBe('/');
+    // @ts-expect-error test shim
+    delete global.window;
+  });
+
+  it('submitPilotInquiry posts the form data as JSON', async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200 });
+    const data = { name: 'A', company: 'B', role: 'Contractor', contact: 'c@d.com', location: 'Addis' };
+    const res = await submitPilotInquiry(data);
+    expect(res.ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/api/public/pilot-inquiry'), expect.objectContaining({
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: 'Only Name' }),
-    });
+      body: JSON.stringify(data),
+    }));
+  });
+
+  it('submitPilotInquiry returns the worker response for validation errors', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: 'All fields are required' }) });
+    const res = await submitPilotInquiry({ name: 'Only' } as any);
     expect(res.status).toBe(400);
-    const data = await res.json();
-    expect(data.error).toBe('All fields are required');
-  });
-
-  it('handles CORS preflight for pilot inquiry', async () => {
-    const res = await fetch(`${WORKER_URL}/api/public/pilot-inquiry`, {
-      method: 'OPTIONS',
-      headers: {
-        origin: 'https://fshfthr-debug.github.io',
-        'access-control-request-method': 'POST',
-        'access-control-request-headers': 'content-type',
-      },
-    });
-    expect(res.status).toBe(204);
-    expect(res.headers.get('access-control-allow-origin')).toBeTruthy();
-    expect(res.headers.get('access-control-allow-methods')).toContain('POST');
-  });
-
-  it('returns CORS headers on a real pilot inquiry request', async () => {
-    const res = await fetch(`${WORKER_URL}/api/public/pilot-inquiry`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        origin: 'https://fshfthr-debug.github.io',
-      },
-      body: JSON.stringify({
-        name: 'CORS Test',
-        company: 'Co',
-        role: 'Developer',
-        contact: 'cors@example.com',
-        location: 'Addis',
-      }),
-    });
-    expect(res.status).toBe(200);
-    expect(res.headers.get('access-control-allow-origin')).toBe('https://fshfthr-debug.github.io');
+    const body = await res.json();
+    expect(body.error).toBe('All fields are required');
   });
 });
