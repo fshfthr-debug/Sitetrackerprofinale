@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1f3b73" />
+  <link rel="manifest" href="manifest.json" />
+  <title>SiteTrackerPro Field Capture</title>
+  <style>
+    :root { color-scheme: light dark; --bg:#f4f6fa; --card:#fff; --text:#111; --muted:#555; --accent:#1f3b73; --danger:#b00020; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+    header { background:var(--accent); color:#fff; padding:12px 16px; position:sticky; top:0; z-index:10; }
+    header h1 { margin:0; font-size:18px; }
+    nav { display:flex; gap:8px; padding:8px 16px; background:var(--card); border-bottom:1px solid #ddd; position:sticky; top:48px; z-index:9; }
+    nav button { flex:1; padding:8px; border:1px solid #ccc; background:#fff; border-radius:8px; font-size:14px; }
+    nav button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    main { padding:12px 16px 80px; }
+    .card { background:var(--card); border-radius:12px; padding:12px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+    label { display:block; font-size:13px; color:var(--muted); margin:8px 0 4px; }
+    input, textarea, select { width:100%; padding:10px; border:1px solid #ccc; border-radius:8px; font-size:16px; }
+    textarea { min-height:70px; }
+    button.primary { background:var(--accent); color:#fff; border:none; border-radius:8px; padding:12px; font-size:16px; width:100%; margin-top:8px; }
+    button.danger { background:var(--danger); color:#fff; border:none; border-radius:8px; padding:8px 12px; }
+    .row { display:flex; gap:8px; }
+    .row > * { flex:1; }
+    .capture { border:2px dashed #bbb; border-radius:10px; padding:10px; text-align:center; margin:8px 0; }
+    .capture img { max-width:100%; border-radius:8px; margin-top:8px; }
+    .list { margin-top:8px; }
+    .item { padding:8px; border-bottom:1px solid #eee; font-size:13px; }
+    .item strong { display:block; }
+    footer { position:fixed; bottom:0; left:0; right:0; background:var(--card); border-top:1px solid #ddd; padding:8px 16px; display:flex; gap:8px; }
+    footer button { flex:1; padding:10px; border-radius:8px; border:1px solid #ccc; background:#fff; }
+    .small { font-size:12px; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <header><h1>Field Capture</h1></header>
+  <nav>
+    <button id="tabProgress" class="active">Progress</button>
+    <button id="tabSurvey">Survey</button>
+    <button id="tabAttrs">Attributes</button>
+    <button id="tabQueue">Queue</button>
+  </nav>
+  <main>
+    <section id="progressSection">
+      <div class="card">
+        <h2>Progress record</h2>
+        <label>Activity ID</label>
+        <input id="pActivity" placeholder="act-1" />
+        <label>Reporting date</label>
+        <input id="pDate" type="date" />
+        <label>Percent complete</label>
+        <input id="pPct" type="number" min="0" max="100" />
+        <label>Actual start date</label>
+        <input id="pStart" type="date" />
+        <label>Actual finish date</label>
+        <input id="pFinish" type="date" />
+        <label>Notes</label>
+        <textarea id="pNotes"></textarea>
+        <div class="capture">
+          <label>Photo</label>
+          <input id="pPhoto" type="file" accept="image/*" capture="environment" />
+          <img id="pPhotoPreview" alt="" />
+        </div>
+        <button class="primary" id="pSave">Save to queue</button>
+      </div>
+    </section>
+
+    <section id="attrSection" style="display:none">
+      <div class="card">
+        <h2>Attribute record</h2>
+        <label>Kind</label>
+        <select id="aKind">
+          <option value="takeoff">Takeoff</option>
+          <option value="socioeconomic">Socio-economic</option>
+          <option value="incident">Road incident</option>
+        </select>
+        <label>Data (key=value, one per line)</label>
+        <textarea id="aPairs" placeholder="Item=Guardrail\nQuantity=10"></textarea>
+        <div class="row">
+          <div><label>X</label><input id="aX" type="number" step="any" /></div>
+          <div><label>Y</label><input id="aY" type="number" step="any" /></div>
+        </div>
+        <label>Notes</label>
+        <textarea id="aNotes"></textarea>
+        <div class="capture">
+          <label>Photo</label>
+          <input id="aPhoto" type="file" accept="image/*" capture="environment" />
+          <img id="aPhotoPreview" alt="" />
+        </div>
+        <button class="primary" id="aSave">Save to queue</button>
+      </div>
+    </section>
+
+    <section id="surveySection" style="display:none">
+      <div class="card">
+        <h2>Survey point</h2>
+        <label>Point ID</label>
+        <input id="sId" placeholder="P-001" />
+        <div class="row">
+          <div><label>X</label><input id="sX" type="number" step="any" /></div>
+          <div><label>Y</label><input id="sY" type="number" step="any" /></div>
+          <div><label>Z</label><input id="sZ" type="number" step="any" /></div>
+        </div>
+        <label>Notes</label>
+        <textarea id="sNotes"></textarea>
+        <div class="capture">
+          <label>Photo</label>
+          <input id="sPhoto" type="file" accept="image/*" capture="environment" />
+          <img id="sPhotoPreview" alt="" />
+        </div>
+        <button class="primary" id="sGps">Use GPS for X/Y</button>
+        <button class="primary" id="sSave">Save to queue</button>
+      </div>
+    </section>
+
+    <section id="queueSection" style="display:none">
+      <div class="card">
+        <h2>Queued captures</h2>
+        <div id="queueList" class="list"></div>
+        <div id="exportStatus" class="small"></div>
+        <button class="danger" id="clearQueue">Clear queue</button>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <button id="exportBtn">Export JSON</button>
+    <button id="syncBtn">Sync</button>
+    <button id="retryBtn">Retry</button>
+    <button id="gpsBtn">GPS now</button>
+  </footer>
+
+  <script>
+    const STORAGE_KEY = 'stp.field.queue.v1';
+    const queue = loadQueue();
+    let gps = null;
+
+    function loadQueue() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+      catch { return []; }
+    }
+    function saveQueue() { localStorage.setItem(STORAGE_KEY, JSON.stringify(queue)); }
+    function nowDate() { return new Date().toISOString().slice(0,10); }
+
+    async function compressPhoto(file, maxDim, quality) {
+      return new Promise((resolve) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            const scale = maxDim / Math.max(w, h);
+            w = Math.round(w * scale);
+            h = Math.round(h * scale);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); resolve(''); };
+        img.src = url;
+      });
+    }
+    async function previewPhoto(input, img) {
+      const f = input.files && input.files[0];
+      if (!f) { img.src = ''; return; }
+      img.src = await compressPhoto(f, 1024, 0.7);
+    }
+    document.getElementById('pPhoto').addEventListener('change', () => { void previewPhoto(document.getElementById('pPhoto'), document.getElementById('pPhotoPreview')); });
+    document.getElementById('sPhoto').addEventListener('change', () => { void previewPhoto(document.getElementById('sPhoto'), document.getElementById('sPhotoPreview')); });
+    document.getElementById('aPhoto').addEventListener('change', () => { void previewPhoto(document.getElementById('aPhoto'), document.getElementById('aPhotoPreview')); });
+
+    async function getGps() {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) { resolve(null); return; }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy }),
+          () => resolve(null),
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
+      });
+    }
+    document.getElementById('gpsBtn').addEventListener('click', async () => {
+      gps = await getGps();
+      alert(gps ? `GPS: ${gps.lat.toFixed(6)}, ${gps.lon.toFixed(6)}` : 'GPS not available');
+    });
+    document.getElementById('sGps').addEventListener('click', async () => {
+      const g = await getGps();
+      if (!g) { alert('GPS not available'); return; }
+      document.getElementById('sX').value = g.lon;
+      document.getElementById('sY').value = g.lat;
+      document.getElementById('sNotes').value = (document.getElementById('sNotes').value + `\nGPS ${g.lat},${g.lon} acc ${g.acc}m`).trim();
+    });
+
+    document.getElementById('pDate').value = nowDate();
+
+    document.getElementById('pSave').addEventListener('click', () => {
+      const item = {
+        type: 'progress',
+        id: 'cap_' + Date.now(),
+        activityId: document.getElementById('pActivity').value.trim(),
+        reportingDate: document.getElementById('pDate').value,
+        percentComplete: Number(document.getElementById('pPct').value),
+        actualStartDate: document.getElementById('pStart').value || null,
+        actualFinishDate: document.getElementById('pFinish').value || null,
+        notes: document.getElementById('pNotes').value.trim(),
+        gps,
+        photo: document.getElementById('pPhotoPreview').src || null,
+        createdAt: new Date().toISOString(),
+      };
+      if (!item.activityId) { alert('Activity ID is required'); return; }
+      queue.push(item);
+      saveQueue();
+      renderQueue();
+      alert('Saved to queue');
+    });
+
+    document.getElementById('sSave').addEventListener('click', () => {
+      const item = {
+        type: 'survey',
+        id: 'cap_' + Date.now(),
+        pointId: document.getElementById('sId').value.trim(),
+        x: Number(document.getElementById('sX').value),
+        y: Number(document.getElementById('sY').value),
+        z: Number(document.getElementById('sZ').value),
+        notes: document.getElementById('sNotes').value.trim(),
+        gps,
+        photo: document.getElementById('sPhotoPreview').src || null,
+        createdAt: new Date().toISOString(),
+      };
+      if (!item.pointId || !Number.isFinite(item.x) || !Number.isFinite(item.y)) { alert('Point ID, X and Y are required'); return; }
+      queue.push(item);
+      saveQueue();
+      renderQueue();
+      alert('Saved to queue');
+    });
+
+    document.getElementById('aSave').addEventListener('click', () => {
+      const kind = document.getElementById('aKind').value;
+      const pairs = document.getElementById('aPairs').value.trim().split('\n').filter(Boolean);
+      const data = {};
+      for (const p of pairs) {
+        const idx = p.indexOf('=');
+        if (idx > 0) data[p.slice(0, idx).trim()] = p.slice(idx + 1).trim();
+      }
+      const item = {
+        type: 'attribute',
+        id: 'cap_' + Date.now(),
+        kind,
+        data,
+        x: Number(document.getElementById('aX').value),
+        y: Number(document.getElementById('aY').value),
+        notes: document.getElementById('aNotes').value.trim(),
+        gps,
+        photo: document.getElementById('aPhotoPreview').src || null,
+        createdAt: new Date().toISOString(),
+      };
+      queue.push(item);
+      saveQueue();
+      renderQueue();
+      alert('Saved to queue');
+    });
+
+    function renderQueue() {
+      const el = document.getElementById('queueList');
+      if (!queue.length) { el.innerHTML = '<div class="small">Queue is empty.</div>'; return; }
+      el.innerHTML = queue.map((q) => `<div class="item"><strong>${q.type.toUpperCase()} ${q.id}</strong><span class="small">${q.createdAt}</span></div>`).join('');
+    }
+    document.getElementById('clearQueue').addEventListener('click', () => {
+      if (!confirm('Clear all queued captures?')) return;
+      queue.length = 0;
+      saveQueue();
+      renderQueue();
+    });
+
+    let exportFailed = false;
+    function exportQueue() {
+      const status = document.getElementById('exportStatus');
+      try {
+        if (!queue.length) {
+          status.textContent = 'Queue is empty.';
+          exportFailed = false;
+          return;
+        }
+        const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), captures: queue }, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'field-captures.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        exportFailed = false;
+        status.textContent = 'Exported ' + queue.length + ' capture(s).';
+      } catch (err) {
+        exportFailed = true;
+        status.textContent = 'Export failed. Tap Retry export.';
+      }
+    }
+    document.getElementById('exportBtn').addEventListener('click', exportQueue);
+    const SYNC_URL = 'https://sitetrackerpro-sync-lyfqfv-preview.freebuff.site/sync';
+    async function syncQueue() {
+      const status = document.getElementById('exportStatus');
+      let projectId = localStorage.getItem('stp.sync.project');
+      if (!projectId) {
+        projectId = prompt('Project ID');
+        if (!projectId) return;
+        localStorage.setItem('stp.sync.project', projectId);
+      }
+      // Ensure signed in (cookie-based).
+      let authed = false;
+      try {
+        const ping = await fetch(SYNC_URL, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, captures: [] }) });
+        authed = ping.ok;
+      } catch (e) { authed = false; }
+      if (!authed) {
+        const username = prompt('Username');
+        if (!username) return;
+        const password = prompt('Password');
+        if (!password) return;
+        let res = await fetch(SYNC_URL.replace('/sync', '/login'), {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+        });
+        if (res.status === 401 || res.status === 409) {
+          res = await fetch(SYNC_URL.replace('/sync', '/register'), {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ username, password }),
+          });
+        }
+        if (!res.ok) throw new Error('Auth failed');
+      }
+      status.textContent = 'Syncing...';
+      try {
+        const res = await fetch(SYNC_URL, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ projectId, captures: queue }),
+        });
+        if (res.status === 401) {
+          status.textContent = 'Session expired. Tap Sync to sign in.';
+          return;
+        }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const conflictIds = new Set(data.conflicts || []);
+        const localConflicts = queue.filter((q) => conflictIds.has(q.id));
+        queue.length = 0;
+        for (const c of data.captures || []) queue.push(c);
+        // Keep both copies on conflict: retain the local version as a new item.
+        for (const lc of localConflicts) {
+          queue.push({ ...lc, id: lc.id + '_conflict_' + Date.now(), conflictWith: lc.id, conflict: true });
+        }
+        saveQueue();
+        renderQueue();
+        exportFailed = false;
+        status.textContent = 'Synced ' + (data.captures || []).length + ' capture(s). Conflicts kept: ' + localConflicts.length;
+      } catch (err) {
+        exportFailed = true;
+        status.textContent = 'Sync failed. Tap Retry.';
+      }
+    }
+    document.getElementById('syncBtn').addEventListener('click', syncQueue);
+    document.getElementById('retryBtn').addEventListener('click', () => {
+      if (exportFailed) syncQueue();
+      else document.getElementById('exportStatus').textContent = 'Nothing to retry.';
+    });
+
+    // tabs
+    function showTab(name) {
+      document.getElementById('progressSection').style.display = name === 'progress' ? '' : 'none';
+      document.getElementById('surveySection').style.display = name === 'survey' ? '' : 'none';
+      document.getElementById('attrSection').style.display = name === 'attrs' ? '' : 'none';
+      document.getElementById('queueSection').style.display = name === 'queue' ? '' : 'none';
+      document.getElementById('tabProgress').classList.toggle('active', name === 'progress');
+      document.getElementById('tabSurvey').classList.toggle('active', name === 'survey');
+      document.getElementById('tabAttrs').classList.toggle('active', name === 'attrs');
+      document.getElementById('tabQueue').classList.toggle('active', name === 'queue');
+    }
+    document.getElementById('tabProgress').addEventListener('click', () => showTab('progress'));
+    document.getElementById('tabSurvey').addEventListener('click', () => showTab('survey'));
+    document.getElementById('tabAttrs').addEventListener('click', () => showTab('attrs'));
+    document.getElementById('tabQueue').addEventListener('click', () => showTab('queue'));
+
+    renderQueue();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
