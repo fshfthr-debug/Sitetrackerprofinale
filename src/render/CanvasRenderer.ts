@@ -36,6 +36,27 @@ const BG = '#052024';
 const ACCENT = '#48f2e2';
 const SNAP_COLOR = '#ffd166';
 
+function gisGeometryBounds(g: GisGeometry): { minX: number; minY: number; maxX: number; maxY: number } | null {
+  const state = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  const walk = (v: unknown) => {
+    if (Array.isArray(v)) {
+      if (v.length >= 2 && typeof v[0] === 'number' && typeof v[1] === 'number') {
+        const x = v[0] as number;
+        const y = v[1] as number;
+        if (x < state.minX) state.minX = x;
+        if (y < state.minY) state.minY = y;
+        if (x > state.maxX) state.maxX = x;
+        if (y > state.maxY) state.maxY = y;
+      } else {
+        for (const item of v) walk(item);
+      }
+    }
+  };
+  walk(g.coordinates);
+  if (!isFinite(state.minX)) return null;
+  return { minX: state.minX, minY: state.minY, maxX: state.maxX, maxY: state.maxY };
+}
+
 function entityWorldBounds(g: Geometry): { minX: number; minY: number; maxX: number; maxY: number } | null {
   if (g.kind === 'line') {
     return {
@@ -400,18 +421,26 @@ export class CanvasRenderer {
   private drawGisLayers(doc: DrawingDocument, W: (p: Vec2) => Vec2): void {
     const layers = doc.orderedGisLayers();
     if (!layers.length) return;
+    const session = this.session();
+    const vb = session ? this.viewportWorldBounds(session.view.scale) : null;
     const ctx = this.ctx;
     for (const layer of layers) {
       if (!layer.visible) continue;
       const features = this.gisDisplayFeatures(doc, layer);
       if (!features.length) continue;
+      const visible = vb ? features.filter((f) => {
+        const b = gisGeometryBounds(f.geometry);
+        if (!b) return true;
+        return b.maxX >= vb.minX && b.minX <= vb.maxX && b.maxY >= vb.minY && b.minY <= vb.maxY;
+      }) : features;
+      if (!visible.length) continue;
       ctx.save();
       ctx.globalAlpha = layer.opacity;
       ctx.strokeStyle = layer.color;
       ctx.fillStyle = layer.color;
       ctx.lineWidth = Math.max(1, layer.lineWidth);
       ctx.lineJoin = 'round';
-      for (const f of features) this.traceGisGeometry(f.geometry, W, layer.pointRadius);
+      for (const f of visible) this.traceGisGeometry(f.geometry, W, layer.pointRadius);
       ctx.restore();
     }
   }
