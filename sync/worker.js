@@ -390,7 +390,7 @@ export default {
         try {
           const serverRow = await env.DB.prepare('SELECT payload FROM captures WHERE project_id = ? AND capture_id = ?').bind(projectId, c.id).first();
           const serverPayload = serverRow && serverRow.payload ? serverRow.payload : '{}';
-          await env.DB.prepare('INSERT OR IGNORE INTO conflicts (project_id, capture_id, server_payload, client_payload, status, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+          await env.DB.prepare('INSERT INTO conflicts (project_id, capture_id, server_payload, client_payload, status, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(project_id, capture_id) DO UPDATE SET client_payload = excluded.client_payload, created_at = excluded.created_at, status = \'open\'')
             .bind(projectId, c.id, serverPayload, JSON.stringify(c), 'open', new Date().toISOString()).run();
         } catch {
           // Do not fail sync if conflict storage fails.

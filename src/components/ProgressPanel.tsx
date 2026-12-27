@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { engine, useEngineVersion } from '../engineInstance';
+import { fetchConflicts, resolveConflict as resolveConflictApi } from '../api';
 import { computeRiskScore } from '../engine/core/riskScore';
 import { SYNC_BASE } from '../syncBase';
 import { downloadText, safeFileName } from '../actions';
@@ -117,7 +118,7 @@ export function ProgressPanel() {
           // Ignore.
         }
         try {
-          const cres = await fetch(`${SYNC_BASE}/conflicts?projectId=${encodeURIComponent(projectId)}`, { method: 'GET', credentials: 'include' });
+          const cres = await fetchConflicts(projectId);
           if (cres.ok) {
             const cdata = await cres.json();
             if (!cancelled) setConflicts(Array.isArray(cdata.conflicts) ? cdata.conflicts : []);
@@ -149,12 +150,7 @@ export function ProgressPanel() {
       delete merged.conflict;
     }
     try {
-      const res = await fetch(`${SYNC_BASE}/conflicts/resolve`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ projectId: doc.state.projectId, captureId, action, merged }),
-      });
+      const res = await resolveConflictApi(doc.state.projectId || '', captureId, action, merged);
       if (res.ok) setConflicts((prev) => prev.filter((c) => c.captureId !== captureId));
     } catch {
       // Ignore.
