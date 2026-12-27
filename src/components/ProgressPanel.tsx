@@ -388,6 +388,31 @@ export function ProgressPanel() {
       </details>
 
       <details className="cost-section" open>
+        <summary>Risk score from field data</summary>
+        {(() => {
+          const spi = perf.metrics.spi.value;
+          const cpi = perf.metrics.cpi.value;
+          let score = 0;
+          if (spi !== null && spi < 0.95) score += 20;
+          if (cpi !== null && cpi < 0.95) score += 20;
+          score += Math.min(30, perf.schedule.behindIds.length * 10);
+          if (perf.schedule.delayedCriticalIds.length > 0) score += 20;
+          score = Math.min(100, score);
+          const level = score >= 60 ? 'High' : score >= 30 ? 'Medium' : 'Low';
+          return (
+            <div className="cost-lines">
+              <div className="cost-line"><span>Risk score</span><span className="val">{score} / 100 ({level})</span></div>
+              <div className="cost-line"><span>SPI</span><span className="val">{spi === null ? '—' : fmtQty(spi)}</span></div>
+              <div className="cost-line"><span>CPI</span><span className="val">{cpi === null ? '—' : fmtQty(cpi)}</span></div>
+              <div className="cost-line"><span>Activities behind plan</span><span className="val">{perf.schedule.behindIds.length}</span></div>
+              <div className="cost-line"><span>Delayed critical activities</span><span className="val">{perf.schedule.delayedCriticalIds.length}</span></div>
+              <div className="cost-meta">Higher score means higher risk. Score uses SPI, CPI, behind-plan count, and delayed critical activities.</div>
+            </div>
+          );
+        })()}
+      </details>
+
+      <details className="cost-section" open>
         <summary>S-curves</summary>
         <div className="cost-grid-2">
           <label className="cost-field">
