@@ -2,20 +2,11 @@ import { useEffect, useState } from 'react';
 import App from './App';
 import LandingPage from './LandingPage.jsx';
 import AuthPage from './AuthPage.jsx';
-
-const SYNC_BASE =
-  (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_SYNC_URL) ||
-  'https://sitetrackerpro-sync.sitetrackerpro.workers.dev';
+import { SYNC_BASE } from './syncBase';
 
 export default function Root() {
-  const [path, setPath] = useState(() => (typeof window !== 'undefined' ? window.location.pathname : '/'));
+  const path = typeof window !== 'undefined' ? window.location.pathname : '/';
   const [authed, setAuthed] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    const onPop = () => setPath(window.location.pathname);
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
