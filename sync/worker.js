@@ -1,3 +1,13 @@
+const ALLOWED_ORIGINS = new Set([
+  'https://fshfthr-debug.github.io',
+  'http://127.0.0.1:5173',
+  'http://localhost:5173',
+  'http://127.0.0.1:5174',
+  'http://localhost:5174',
+  'http://127.0.0.1:5175',
+  'http://localhost:5175',
+]);
+
 function corsHeaders(request) {
   const origin = request.headers.get('origin');
   const headers = {
@@ -6,11 +16,9 @@ function corsHeaders(request) {
     'access-control-allow-headers': 'content-type',
     'access-control-allow-credentials': 'true',
   };
-  if (origin) {
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
     headers['access-control-allow-origin'] = origin;
     headers['vary'] = 'Origin';
-  } else {
-    headers['access-control-allow-origin'] = '*';
   }
   return headers;
 }

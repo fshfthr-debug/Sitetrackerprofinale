@@ -72,7 +72,7 @@ describe('Pilot inquiry and session endpoints', () => {
     const res = await fetch(`${WORKER_URL}/api/public/pilot-inquiry`, {
       method: 'OPTIONS',
       headers: {
-        origin: 'https://example.com',
+        origin: 'https://fshfthr-debug.github.io',
         'access-control-request-method': 'POST',
         'access-control-request-headers': 'content-type',
       },
@@ -87,7 +87,7 @@ describe('Pilot inquiry and session endpoints', () => {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        origin: 'https://example.com',
+        origin: 'https://fshfthr-debug.github.io',
       },
       body: JSON.stringify({
         name: 'CORS Test',
@@ -98,6 +98,6 @@ describe('Pilot inquiry and session endpoints', () => {
       }),
     });
     expect(res.status).toBe(200);
-    expect(res.headers.get('access-control-allow-origin')).toBe('https://example.com');
+    expect(res.headers.get('access-control-allow-origin')).toBe('https://fshfthr-debug.github.io');
   });
 });
