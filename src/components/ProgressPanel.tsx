@@ -141,21 +141,7 @@ export function ProgressPanel() {
 
   const exportCsv = (name: string, text: string) => downloadText(`${safeFileName(doc.state.name)}-${name}.csv`, text, 'text/csv');
 
-  const resolveConflict = async (captureId: string, action: 'keep-server' | 'keep-client' | 'merge') => {
-    const conflict = conflicts.find((c) => c.captureId === captureId);
-    if (!conflict) return;
-    let merged: any = null;
-    if (action === 'merge') {
-      merged = { ...conflict.server, ...conflict.client };
-      delete merged.conflict;
-    }
-    try {
-      const res = await resolveConflictApi(doc.state.projectId || '', captureId, action, merged);
-      if (res.ok) setConflicts((prev) => prev.filter((c) => c.captureId !== captureId));
-    } catch {
-      // Ignore.
-    }
-  };
+
 
   const saveRecord = () => {
     const activity = activities.find((a) => a.id === recordForm.activityId);
@@ -486,9 +472,9 @@ export function ProgressPanel() {
               <div className="cost-meta">Server: {JSON.stringify(c.server)}</div>
               <div className="cost-meta">Client: {JSON.stringify(c.client)}</div>
               <div className="plan-btn-row">
-                <button type="button" className="tb-btn" onClick={() => resolveConflict(c.captureId, 'keep-server')}>Keep server</button>
-                <button type="button" className="tb-btn" onClick={() => resolveConflict(c.captureId, 'keep-client')}>Keep client</button>
-                <button type="button" className="tb-btn primary" onClick={() => resolveConflict(c.captureId, 'merge')}>Merge</button>
+                <button type="button" className="tb-btn" onClick={async () => { const res = await resolveConflictApi(doc.state.projectId || '', c.captureId, 'keep-server'); if (res.ok) setConflicts((p) => p.filter((x) => x.captureId !== c.captureId)); }}>Keep server</button>
+                <button type="button" className="tb-btn" onClick={async () => { const res = await resolveConflictApi(doc.state.projectId || '', c.captureId, 'keep-client'); if (res.ok) setConflicts((p) => p.filter((x) => x.captureId !== c.captureId)); }}>Keep client</button>
+                <button type="button" className="tb-btn primary" onClick={async () => { const merged = { ...c.server, ...c.client }; delete merged.conflict; const res = await resolveConflictApi(doc.state.projectId || '', c.captureId, 'merge', merged); if (res.ok) setConflicts((p) => p.filter((x) => x.captureId !== c.captureId)); }}>Merge</button>
               </div>
             </div>
           ))}
