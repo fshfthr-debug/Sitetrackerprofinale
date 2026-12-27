@@ -220,6 +220,9 @@
         createdAt: new Date().toISOString(),
       };
       if (!item.activityId) { alert('Activity ID is required'); return; }
+      if (!Number.isFinite(item.percentComplete) || item.percentComplete < 0 || item.percentComplete > 100) { alert('Percent complete must be 0-100'); return; }
+      if (item.actualStartDate && isNaN(Date.parse(item.actualStartDate))) { alert('Invalid actual start date'); return; }
+      if (item.actualFinishDate && isNaN(Date.parse(item.actualFinishDate))) { alert('Invalid actual finish date'); return; }
       queue.push(item);
       saveQueue();
       renderQueue();
@@ -233,13 +236,14 @@
         pointId: document.getElementById('sId').value.trim(),
         x: Number(document.getElementById('sX').value),
         y: Number(document.getElementById('sY').value),
-        z: Number(document.getElementById('sZ').value),
+        z: document.getElementById('sZ').value.trim() === '' ? null : Number(document.getElementById('sZ').value),
         notes: document.getElementById('sNotes').value.trim(),
         gps,
         photo: document.getElementById('sPhotoPreview').src || null,
         createdAt: new Date().toISOString(),
       };
       if (!item.pointId || !Number.isFinite(item.x) || !Number.isFinite(item.y)) { alert('Point ID, X and Y are required'); return; }
+      if (item.z !== null && !Number.isFinite(item.z)) { alert('Z must be a number'); return; }
       queue.push(item);
       saveQueue();
       renderQueue();
@@ -252,20 +256,24 @@
       const data = {};
       for (const p of pairs) {
         const idx = p.indexOf('=');
-        if (idx > 0) data[p.slice(0, idx).trim()] = p.slice(idx + 1).trim();
+        if (idx <= 0) { alert('Use key=value format, one per line'); return; }
+        data[p.slice(0, idx).trim()] = p.slice(idx + 1).trim();
       }
       const item = {
         type: 'attribute',
         id: 'cap_' + Date.now(),
         kind,
         data,
-        x: Number(document.getElementById('aX').value),
-        y: Number(document.getElementById('aY').value),
+        x: document.getElementById('aX').value.trim() === '' ? null : Number(document.getElementById('aX').value),
+        y: document.getElementById('aY').value.trim() === '' ? null : Number(document.getElementById('aY').value),
         notes: document.getElementById('aNotes').value.trim(),
         gps,
         photo: document.getElementById('aPhotoPreview').src || null,
         createdAt: new Date().toISOString(),
       };
+      if (pairs.length === 0 && !item.notes) { alert('Add at least one data pair or notes'); return; }
+      if (item.x !== null && !Number.isFinite(item.x)) { alert('X must be a number'); return; }
+      if (item.y !== null && !Number.isFinite(item.y)) { alert('Y must be a number'); return; }
       queue.push(item);
       saveQueue();
       renderQueue();
