@@ -1,4 +1,4 @@
-# SiteTrackerPro Engineering Engine — v5: CAD Foundation + GIS, CRS, Survey Data, Georeferencing and Survey & Terrain (Phase 6)
+# SiteTrackerPro Engineering Engine — v6: Civil Design Completion (Phase 7.2)
 
 An engineering drafting engine for SiteTrackerPro: a real 2D CAD workspace with a command line,
 object snapping, layers, undo/redo, DXF import/export, a native drawing format, a 3D viewport
@@ -715,3 +715,73 @@ needs to replace file download/upload with native dialogs and storage.
 - Earthwork boundary clipping is cell/triangle-centroid based (documented approximation).
 - Profile/section visualization is a compact 2D chart and table; no separate drawing-view section sheets.
 - No project backend exists in this workspace; integration remains through `ProjectAdapter` and the native `.stpdraw.json` (now v4).
+
+---
+
+## 14. Phase 7.2 — Civil design completion (v6)
+
+### 14.1 Scope
+Phase 7.2 adds a usable horizontal/vertical civil design foundation on top of the existing CAD, CRS, survey and terrain systems. It does not start Phase 8 corridor modelling, road surfaces or cross-section assembly.
+
+### 14.2 Features implemented
+- Horizontal alignments: tangents, circular curves (analytical), clothoid entry spirals (numerical), stationing with station equations, coordinate/offset/projection calculations, validation, editing, undo/redo, persistence.
+- Circular curve construction: `ALIGNMENTCURVE` inserts a curve between two connected tangent segments using tangent lengths and centre geometry; validation reports radius and arc length, while the panel Report logs a concise summary.
+- Spiral construction: `ALIGNMENTSPIRAL` inserts an entry clothoid spiral between a tangent and a circular curve using numerical integration and bisection.
+- Vertical profiles: create from alignment, grades, PVIs, crest/sag curves, PVC/PVI/PVT, station/elevation/grade calculations, validation, cut/fill comparison.
+- Existing ground extraction: `VPROFILE` action E / `VPROFILE EXTRACT EXISTING` samples a TIN along an alignment and creates a named existing-ground profile without modifying the surface.
+- Configurable design criteria: `CIVILCRITERIA` creates profiles with thresholds (minimum horizontal radius, grade range, crest/sag K, curve/spiral length) and checks alignments/profiles with pass/warning/fail results.
+- Dedicated Civil Design workspace: `Civil Design` tab in Toolspace plus Civil Design ribbon group.
+- Rendering: 2D sampled alignment/profile geometry and 3D alignment lines from the engineering model.
+- Native schema v6: persists alignments, profiles and criteria; migrates v5 files.
+
+### 14.3 Commands
+`CIVIL`, `ALIGNMENT`, `ALIGNMENTCURVE`, `ALIGNMENTSPIRAL`, `VPROFILE`, `CIVILCRITERIA`. Command names and aliases follow the existing command registry.
+
+### 14.4 Limitations
+- Spiral support is entry (tangent-to-circular) only; circular-to-tangent and spiral-to-spiral transitions are not implemented.
+- Vertical curves use a simple parabolic (K-based) representation; full crest/sag K-value editing UI and K-value checks use configured thresholds only.
+- Criteria are user-configured thresholds; no official road design standard is claimed.
+- Alignment 2D rendering samples geometry for display; the stored entities remain the authoritative geometry.
+- No corridor, road surface or cross-section assembly (Phase 8).
+
+---
+
+## Deployment
+
+### Sync worker (`sync/worker.js`)
+
+1. Install Wrangler once:
+   ```bash
+   npm install -g wrangler
+   wrangler login
+   ```
+
+2. Deploy from the `sync` folder:
+   ```bash
+   cd sync
+   wrangler deploy
+   ```
+
+The worker exposes `POST /api/public/pilot-inquiry` and `GET /me`.
+
+### Landing page form endpoint
+
+The form posts to `VITE_SYNC_URL` when it is set. Otherwise it uses the default preview worker URL.
+
+Set it before build or dev:
+
+```bash
+# Windows (Git Bash)
+export VITE_SYNC_URL=https://your-worker.example.com
+
+# or in a .env file
+VITE_SYNC_URL=https://your-worker.example.com
+```
+
+Then run:
+
+```bash
+npm run build
+```
+
+The built app will post pilot inquiries to `${VITE_SYNC_URL}/api/public/pilot-inquiry`.
