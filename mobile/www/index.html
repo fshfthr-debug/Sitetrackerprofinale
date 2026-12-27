@@ -295,23 +295,21 @@
 
     async function renderCrew() {
       const el = document.getElementById('crewList');
-      const localLocs = queue.filter((q) => q.type === 'location');
-      let remote = [];
-      try {
-        const projectId = localStorage.getItem('stp.sync.project');
-        if (projectId) {
+      const projectId = localStorage.getItem('stp.sync.project');
+      let locations = [];
+      if (projectId) {
+        try {
           const res = await fetch(LOCATIONS_URL + '?projectId=' + encodeURIComponent(projectId), { credentials: 'include' });
-          if (res.ok) { const data = await res.json(); remote = data.locations || []; }
-        }
-      } catch (e) { /* ignore */ }
-      const all = remote.length ? remote : localLocs.map((q) => ({ userId: q.id, lat: q.lat, lon: q.lon, accuracy: q.accuracy, updatedAt: q.createdAt }));
-      if (!all.length) { el.innerHTML = '<div class="small">No shared locations.</div>'; return; }
-      el.innerHTML = all.map((l) => `<div class="item"><strong>${l.userId}</strong><span class="small">${Number(l.lat).toFixed(5)}, ${Number(l.lon).toFixed(5)} (${new Date(l.updatedAt).toLocaleString()})</span></div>`).join('');
-      if (all.length) {
-        const l = all[0];
-        const map = document.getElementById('crewMap');
-        map.src = `https://www.openstreetmap.org/export/embed.html?bbox=${l.lon-0.01},${l.lat-0.01},${l.lon+0.01},${l.lat+0.01}&layer=mapnik&marker=${l.lat},${l.lon}`;
+          if (res.ok) locations = (await res.json()).locations || [];
+        } catch (e) { /* offline: fall back to queued locations */ }
       }
+      if (!locations.length) {
+        locations = queue.filter((q) => q.type === 'location').map((q) => ({ userId: q.id, lat: q.lat, lon: q.lon, updatedAt: q.createdAt }));
+      }
+      if (!locations.length) { el.innerHTML = '<div class="small">No shared locations.</div>'; return; }
+      el.innerHTML = locations.map((l) => `<div class="item"><strong>${l.userId}</strong><span class="small">${Number(l.lat).toFixed(5)}, ${Number(l.lon).toFixed(5)} (${new Date(l.updatedAt).toLocaleString()})</span></div>`).join('');
+      const first = locations[0];
+      document.getElementById('crewMap').src = `https://www.openstreetmap.org/export/embed.html?bbox=${first.lon-0.01},${first.lat-0.01},${first.lon+0.01},${first.lat+0.01}&layer=mapnik&marker=${first.lat},${first.lon}`;
     }
 
     document.getElementById('shareLocation').addEventListener('click', () => {

@@ -6,9 +6,7 @@ const ALLOWED_ORIGINS = new Set([
   'http://localhost:5174',
   'http://127.0.0.1:5175',
   'http://localhost:5175',
-  'http://localhost',
   'capacitor://localhost',
-  'ionic://localhost',
 ]);
 
 function corsHeaders(request) {
