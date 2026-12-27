@@ -204,6 +204,21 @@ export function ProgressPanel() {
   };
 
   const selectedMethod = activities.find((a) => a.id === recordForm.activityId)?.progressMethod ?? 'manual';
+
+  const riskTrends = {
+    conflictCount: fieldCaptures.filter((c) => c && c.conflict).length,
+    lowProgressCount: fieldCaptures.filter((c) => c && c.type === 'progress' && Number(c.percentComplete) < 50).length,
+    missingDataCount: fieldCaptures.filter((c) =>
+      c && ((c.type === 'progress' && !c.activityId) || (c.type === 'survey' && (!Number.isFinite(c.x) || !Number.isFinite(c.y)))),
+    ).length,
+  };
+  const riskResult = computeRiskScore({
+    spi: perf.metrics.spi.value,
+    cpi: perf.metrics.cpi.value,
+    behindCount: perf.schedule.behindIds.length,
+    delayedCriticalCount: perf.schedule.delayedCriticalIds.length,
+    captureTrends: riskTrends,
+  });
   const methodLabel = (m: ProgressMethod) => PROGRESS_METHOD_LABELS[m] ?? m;
 
   return (
@@ -415,26 +430,13 @@ export function ProgressPanel() {
       <details className="cost-section" open>
         <summary>Risk score from field data</summary>
         {(() => {
-          const spi = perf.metrics.spi.value;
-          const cpi = perf.metrics.cpi.value;
-          const trends = {
-            conflictCount: fieldCaptures.filter((c) => c && c.conflict).length,
-            lowProgressCount: fieldCaptures.filter((c) => c && c.type === 'progress' && Number(c.percentComplete) < 50).length,
-            missingDataCount: fieldCaptures.filter((c) => {
-              if (!c || typeof c !== 'object') return true;
-              if (c.type === 'progress' && !c.activityId) return true;
-              if (c.type === 'survey' && (!Number.isFinite(c.x) || !Number.isFinite(c.y))) return true;
-              return false;
-            }).length,
-          };
-          const result = computeRiskScore({ spi, cpi, behindCount: perf.schedule.behindIds.length, delayedCriticalCount: perf.schedule.delayedCriticalIds.length, captureTrends: trends });
-          const score = result.score;
-          const level = result.level;
+          const score = riskResult.score;
+          const level = riskResult.level;
           return (
             <div className="cost-lines">
               <div className="cost-line"><span>Risk score</span><span className="val">{score} / 100 ({level})</span></div>
-              <div className="cost-line"><span>SPI</span><span className="val">{spi === null ? '—' : fmtQty(spi)}</span></div>
-              <div className="cost-line"><span>CPI</span><span className="val">{cpi === null ? '—' : fmtQty(cpi)}</span></div>
+              <div className="cost-line"><span>SPI</span><span className="val">{perf.metrics.spi.value === null ? '—' : fmtQty(perf.metrics.spi.value)}</span></div>
+              <div className="cost-line"><span>CPI</span><span className="val">{perf.metrics.cpi.value === null ? '—' : fmtQty(perf.metrics.cpi.value)}</span></div>
               <div className="cost-line"><span>Activities behind plan</span><span className="val">{perf.schedule.behindIds.length}</span></div>
               <div className="cost-line"><span>Delayed critical activities</span><span className="val">{perf.schedule.delayedCriticalIds.length}</span></div>
               <div className="cost-meta">Higher score means higher risk. Score uses SPI, CPI, behind-plan count, and delayed critical activities.</div>
