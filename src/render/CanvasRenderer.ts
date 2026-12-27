@@ -11,7 +11,7 @@ import { arcFrom3Points, geometryGripPoints, sampleGeometry } from '../engine/co
 import { transformGeometryGeoref } from '../engine/core/georef';
 import { dist, type Vec2 } from '../engine/core/vec';
 import { formatLevel } from '../engine/core/contours';
-import { alignmentLength, pointAtAlignment, distanceToStationValue, type Alignment } from '../engine/core/alignment';
+import { alignmentLength, pointAtAlignment, distanceToStationValue, pointAtEntity, type Alignment } from '../engine/core/alignment';
 
 const DASH_PX: Record<string, number[]> = {
   continuous: [],
@@ -663,7 +663,11 @@ export class CanvasRenderer {
         upd({ x: e.center.x - e.radius, y: e.center.y - e.radius });
         upd({ x: e.center.x + e.radius, y: e.center.y + e.radius });
         upd(e.start); upd(e.end);
-      } else if (e.kind === 'spiral') { upd(e.start); upd(e.end); }
+      }       else if (e.kind === 'spiral') {
+        const L = e.length > 0 ? e.length : 0;
+        const steps = 16;
+        for (let i = 0; i <= steps; i++) upd(pointAtEntity(e, (i / steps) * L));
+      }
     }
     if (!isFinite(state.minX)) return null;
     return { minX: state.minX, minY: state.minY, maxX: state.maxX, maxY: state.maxY };
