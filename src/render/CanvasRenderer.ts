@@ -174,9 +174,7 @@ export class CanvasRenderer {
     const entities = doc.entityList().filter((e) => {
       if (!doc.isEntityVisible(e)) return false;
       if (!vb) return true;
-      const b = entityWorldBounds(e.geometry);
-      if (!b) return true;
-      return b.maxX >= vb.minX && b.minX <= vb.maxX && b.maxY >= vb.minY && b.minY <= vb.maxY;
+      return this.intersectsBounds(entityWorldBounds(e.geometry), vb);
     });
     entities.sort((a, b) => (rank.get(a.layerId) ?? 0) - (rank.get(b.layerId) ?? 0));
     const selected = s.selection;
@@ -428,11 +426,7 @@ export class CanvasRenderer {
       if (!layer.visible) continue;
       const features = this.gisDisplayFeatures(doc, layer);
       if (!features.length) continue;
-      const visible = vb ? features.filter((f) => {
-        const b = gisGeometryBounds(f.geometry);
-        if (!b) return true;
-        return b.maxX >= vb.minX && b.minX <= vb.maxX && b.maxY >= vb.minY && b.minY <= vb.maxY;
-      }) : features;
+      const visible = vb ? features.filter((f) => this.intersectsBounds(gisGeometryBounds(f.geometry), vb)) : features;
       if (!visible.length) continue;
       ctx.save();
       ctx.globalAlpha = layer.opacity;
@@ -465,10 +459,7 @@ export class CanvasRenderer {
     };
     for (const s of surfaces) {
       if (!s.points.length && !s.triangles.length) continue;
-      if (vb) {
-        const b = this.surfaceWorldBounds(s);
-        if (b && (b.maxX < vb.minX || b.minX > vb.maxX || b.maxY < vb.minY || b.minY > vb.maxY)) continue;
-      }
+      if (vb && !this.intersectsBounds(this.surfaceWorldBounds(s), vb)) continue;
       const selected = this.engine.selectedSurfaceId === s.id;
       const display = { showTin: true, showPoints: true, showBreaklines: true, showContours: true, showBoundary: true, ...(s.display ?? {}) };
       ctx.save();
@@ -561,10 +552,7 @@ export class CanvasRenderer {
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     for (const a of alignments) {
-      if (vb) {
-        const b = this.alignmentWorldBounds(a);
-        if (b && (b.maxX < vb.minX || b.minX > vb.maxX || b.maxY < vb.minY || b.minY > vb.maxY)) continue;
-      }
+      if (vb && !this.intersectsBounds(this.alignmentWorldBounds(a), vb)) continue;
       const L = alignmentLength(a);
       const steps = Math.max(2, Math.ceil(L));
       const pts: Vec2[] = [];
@@ -617,6 +605,14 @@ export class CanvasRenderer {
       ctx.moveTo(c.x, c.y - 3.5);
       ctx.lineTo(c.x, c.y + 3.5);
     }
+  }
+
+  private intersectsBounds(
+    b: { minX: number; minY: number; maxX: number; maxY: number } | null,
+    vb: { minX: number; minY: number; maxX: number; maxY: number } | null,
+  ): boolean {
+    if (!b || !vb) return true;
+    return b.maxX >= vb.minX && b.minX <= vb.maxX && b.maxY >= vb.minY && b.minY <= vb.maxY;
   }
 
   private viewportWorldBounds(scale: number): { minX: number; minY: number; maxX: number; maxY: number } | null {
