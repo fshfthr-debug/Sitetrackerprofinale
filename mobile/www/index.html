@@ -509,6 +509,10 @@
         const data = await res.json();
         const conflictIds = new Set(data.conflicts || []);
         const localConflicts = queue.filter((q) => conflictIds.has(q.id));
+        if (conflictIds.size > 0 && 'Notification' in window) {
+          if (Notification.permission === 'default') await Notification.requestPermission();
+          if (Notification.permission === 'granted') new Notification('Sync conflict', { body: `${conflictIds.size} capture(s) need review.` });
+        }
         const serverById = new Map((data.captures || []).map((c) => [c.id, c]));
         queue.length = 0;
         for (const c of data.captures || []) queue.push(c);

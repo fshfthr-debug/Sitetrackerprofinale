@@ -303,6 +303,21 @@ export default {
     } catch (e) {
       return json({ error: 'fetch failed: ' + (e?.message || String(e)) }, 500, request);
     }
+    if (conflicts.length > 0) {
+      const webhookUrl = typeof env?.CONFLICT_WEBHOOK_URL === 'string' ? env.CONFLICT_WEBHOOK_URL.trim() : (typeof env?.PILOT_WEBHOOK_URL === 'string' ? env.PILOT_WEBHOOK_URL.trim() : '');
+      if (webhookUrl) {
+        try {
+          await fetch(webhookUrl, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ type: 'sync-conflict', projectId, conflicts, createdAt: new Date().toISOString() }),
+          });
+        } catch {
+          // Do not fail the sync if the webhook is unavailable.
+        }
+      }
+    }
+
     return json({
       captures: (all.results || []).map((r) => JSON.parse(r.payload)),
       conflicts,
