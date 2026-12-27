@@ -43,6 +43,7 @@
     <button id="tabQueue">Queue</button>
     <button id="tabConflicts">Conflicts</button>
     <button id="tabCrew">Crew</button>
+    <button id="tabCustom">Custom</button>
   </nav>
   <main>
     <section id="progressSection">
@@ -130,6 +131,17 @@
         <div id="crewStatus" class="small"></div>
         <div id="crewMap" style="width:100%;height:240px;margin-top:8px;border:1px solid #ccc;background:#eef"></div>
         <div id="crewList" class="list" style="margin-top:8px"></div>
+      </div>
+    </section>
+    <section id="customSection" style="display:none">
+      <div class="card">
+        <h2>Custom capture</h2>
+        <div id="customForm"></div>
+        <div class="row" style="margin-top:8px">
+          <button id="customSave">Save to queue</button>
+          <button id="customLoadSample">Load sample form</button>
+        </div>
+        <div id="customStatus" class="small"></div>
       </div>
     </section>
     <section id="queueSection" style="display:none">
@@ -531,6 +543,52 @@
     });
 
     // tabs
+    const CUSTOM_FORM_KEY = 'stp.custom.form';
+    const sampleCustomForm = [
+      { name: 'assetId', label: 'Asset ID', type: 'text', required: true },
+      { name: 'condition', label: 'Condition', type: 'select', options: ['Good', 'Fair', 'Poor'], required: true },
+      { name: 'notes', label: 'Notes', type: 'textarea' },
+    ];
+    function getCustomForm() {
+      try { return JSON.parse(localStorage.getItem(CUSTOM_FORM_KEY) || 'null') || sampleCustomForm; }
+      catch { return sampleCustomForm; }
+    }
+    function renderCustom() {
+      const form = getCustomForm();
+      const el = document.getElementById('customForm');
+      el.innerHTML = form.map((f) => {
+        if (f.type === 'select') {
+          return `<label class="cost-field">${f.label}${f.required ? ' *' : ''}<select class="cost-select" data-field="${f.name}">${(f.options || []).map((o) => `<option value="${o}">${o}</option>`).join('')}</select></label>`;
+        }
+        if (f.type === 'textarea') {
+          return `<label class="cost-field">${f.label}${f.required ? ' *' : ''}<textarea class="cost-input" data-field="${f.name}"></textarea></label>`;
+        }
+        return `<label class="cost-field">${f.label}${f.required ? ' *' : ''}<input class="cost-input" data-field="${f.name}" type="${f.type || 'text'}"></label>`;
+      }).join('');
+    }
+    document.getElementById('customLoadSample').addEventListener('click', () => {
+      localStorage.setItem(CUSTOM_FORM_KEY, JSON.stringify(sampleCustomForm));
+      renderCustom();
+      document.getElementById('customStatus').textContent = 'Sample form loaded.';
+    });
+    document.getElementById('customSave').addEventListener('click', () => {
+      const form = getCustomForm();
+      const data = {};
+      let ok = true;
+      form.forEach((f) => {
+        const input = document.querySelector(`[data-field="${f.name}"]`);
+        const val = input ? input.value : '';
+        if (f.required && !val.trim()) { ok = false; }
+        data[f.name] = val;
+      });
+      if (!ok) { alert('Required fields missing'); return; }
+      const item = { id: 'custom_' + Date.now(), type: 'custom', form: form.map((f) => f.name), data, createdAt: new Date().toISOString() };
+      queue.push(item);
+      saveQueue();
+      renderQueue();
+      document.getElementById('customStatus').textContent = 'Saved custom capture.';
+    });
+
     function showTab(name) {
       document.getElementById('progressSection').style.display = name === 'progress' ? '' : 'none';
       document.getElementById('surveySection').style.display = name === 'survey' ? '' : 'none';
@@ -538,14 +596,17 @@
       document.getElementById('queueSection').style.display = name === 'queue' ? '' : 'none';
       document.getElementById('conflictSection').style.display = name === 'conflicts' ? '' : 'none';
       document.getElementById('crewSection').style.display = name === 'crew' ? '' : 'none';
+      document.getElementById('customSection').style.display = name === 'custom' ? '' : 'none';
       document.getElementById('tabProgress').classList.toggle('active', name === 'progress');
       document.getElementById('tabSurvey').classList.toggle('active', name === 'survey');
       document.getElementById('tabAttrs').classList.toggle('active', name === 'attrs');
       document.getElementById('tabQueue').classList.toggle('active', name === 'queue');
       document.getElementById('tabConflicts').classList.toggle('active', name === 'conflicts');
       document.getElementById('tabCrew').classList.toggle('active', name === 'crew');
+      document.getElementById('tabCustom').classList.toggle('active', name === 'custom');
       if (name === 'conflicts') renderConflicts();
       if (name === 'crew') renderCrew();
+      if (name === 'custom') renderCustom();
     }
     document.getElementById('tabProgress').addEventListener('click', () => showTab('progress'));
     document.getElementById('tabSurvey').addEventListener('click', () => showTab('survey'));
@@ -553,6 +614,7 @@
     document.getElementById('tabQueue').addEventListener('click', () => showTab('queue'));
     document.getElementById('tabConflicts').addEventListener('click', () => showTab('conflicts'));
     document.getElementById('tabCrew').addEventListener('click', () => showTab('crew'));
+    document.getElementById('tabCustom').addEventListener('click', () => showTab('custom'));
 
     renderQueue();
   </script>
