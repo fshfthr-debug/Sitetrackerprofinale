@@ -6,6 +6,9 @@ const ALLOWED_ORIGINS = new Set([
   'http://localhost:5174',
   'http://127.0.0.1:5175',
   'http://localhost:5175',
+  'http://localhost',
+  'capacitor://localhost',
+  'ionic://localhost',
 ]);
 
 function corsHeaders(request) {
@@ -72,6 +75,17 @@ async function ensureTables(env) {
       contact TEXT NOT NULL,
       location TEXT NOT NULL,
       created_at TEXT NOT NULL
+    )`,
+  ).run();
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS crew_locations (
+      project_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      lat REAL NOT NULL,
+      lon REAL NOT NULL,
+      accuracy REAL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (project_id, user_id)
     )`,
   ).run();
   try {
@@ -221,6 +235,34 @@ export default {
       const userId = await getUserByToken(env, token);
       if (!userId) return json({ error: 'Unauthorized' }, 401, request);
       return json({ ok: true, userId }, 200, request);
+    }
+
+    if (url.pathname === '/locations' && request.method === 'POST') {
+      const token = readCookie(request, 'stp_sync_token');
+      const userId = await getUserByToken(env, token);
+      if (!userId) return json({ error: 'Unauthorized' }, 401, request);
+      let body;
+      try { body = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400, request); }
+      const projectId = typeof body?.projectId === 'string' ? body.projectId.trim() : '';
+      const lat = Number(body?.lat);
+      const lon = Number(body?.lon);
+      const accuracy = body?.accuracy == null ? null : Number(body.accuracy);
+      if (!projectId || !Number.isFinite(lat) || !Number.isFinite(lon)) return json({ error: 'projectId, lat and lon required' }, 400, request);
+      const now = new Date().toISOString();
+      await env.DB.prepare(
+        'INSERT OR REPLACE INTO crew_locations (project_id, user_id, lat, lon, accuracy, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      ).bind(projectId, userId, lat, lon, accuracy, now).run();
+      return json({ ok: true }, 200, request);
+    }
+
+    if (url.pathname === '/locations' && request.method === 'GET') {
+      const token = readCookie(request, 'stp_sync_token');
+      const userId = await getUserByToken(env, token);
+      if (!userId) return json({ error: 'Unauthorized' }, 401, request);
+      const projectId = (url.searchParams.get('projectId') || '').trim();
+      if (!projectId) return json({ error: 'projectId required' }, 400, request);
+      const rows = await env.DB.prepare('SELECT user_id, lat, lon, accuracy, updated_at FROM crew_locations WHERE project_id = ?').bind(projectId).all();
+      return json({ locations: (rows.results || []).map((r) => ({ userId: r.user_id, lat: r.lat, lon: r.lon, accuracy: r.accuracy, updatedAt: r.updated_at })) }, 200, request);
     }
 
     if (url.pathname !== '/sync' || request.method !== 'POST') return json({ error: 'Not found' }, 404, request);

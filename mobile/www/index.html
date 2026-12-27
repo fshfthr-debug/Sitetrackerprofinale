@@ -293,11 +293,25 @@
       el.innerHTML = queue.map((q) => `<div class="item"><strong>${q.type.toUpperCase()} ${q.id}</strong><span class="small">${q.createdAt}</span></div>`).join('');
     }
 
-    function renderCrew() {
+    async function renderCrew() {
       const el = document.getElementById('crewList');
-      const locs = queue.filter((q) => q.type === 'location');
-      if (!locs.length) { el.innerHTML = '<div class="small">No shared locations.</div>'; return; }
-      el.innerHTML = locs.slice(-10).reverse().map((q) => `<div class="item"><strong>${q.id}</strong><span class="small">${q.lat}, ${q.lon} (${new Date(q.createdAt).toLocaleString()})</span></div>`).join('');
+      const localLocs = queue.filter((q) => q.type === 'location');
+      let remote = [];
+      try {
+        const projectId = localStorage.getItem('stp.sync.project');
+        if (projectId) {
+          const res = await fetch(LOCATIONS_URL + '?projectId=' + encodeURIComponent(projectId), { credentials: 'include' });
+          if (res.ok) { const data = await res.json(); remote = data.locations || []; }
+        }
+      } catch (e) { /* ignore */ }
+      const all = remote.length ? remote : localLocs.map((q) => ({ userId: q.id, lat: q.lat, lon: q.lon, accuracy: q.accuracy, updatedAt: q.createdAt }));
+      if (!all.length) { el.innerHTML = '<div class="small">No shared locations.</div>'; return; }
+      el.innerHTML = all.map((l) => `<div class="item"><strong>${l.userId}</strong><span class="small">${Number(l.lat).toFixed(5)}, ${Number(l.lon).toFixed(5)} (${new Date(l.updatedAt).toLocaleString()})</span></div>`).join('');
+      if (all.length) {
+        const l = all[0];
+        const map = document.getElementById('crewMap');
+        map.src = `https://www.openstreetmap.org/export/embed.html?bbox=${l.lon-0.01},${l.lat-0.01},${l.lon+0.01},${l.lat+0.01}&layer=mapnik&marker=${l.lat},${l.lon}`;
+      }
     }
 
     document.getElementById('shareLocation').addEventListener('click', () => {
@@ -318,6 +332,13 @@
         const map = document.getElementById('crewMap');
         map.src = `https://www.openstreetmap.org/export/embed.html?bbox=${pos.coords.longitude-0.01},${pos.coords.latitude-0.01},${pos.coords.longitude+0.01},${pos.coords.latitude+0.01}&layer=mapnik&marker=${pos.coords.latitude},${pos.coords.longitude}`;
         document.getElementById('crewStatus').textContent = `Shared location: ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
+        (async () => {
+          try {
+            let projectId = localStorage.getItem('stp.sync.project');
+            if (!projectId) return;
+            await fetch(LOCATIONS_URL, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ projectId, lat: pos.coords.latitude, lon: pos.coords.longitude, accuracy: pos.coords.accuracy }) });
+          } catch (e) { /* ignore */ }
+        })();
       }, (err) => { alert('Location error: ' + err.message); });
     });
 
@@ -406,7 +427,8 @@
       }
     }
     document.getElementById('exportBtn').addEventListener('click', exportQueue);
-    const SYNC_URL = 'https://sitetrackerpro-sync-lyfqfv-preview.freebuff.site/sync';
+    const SYNC_URL = 'https://sitetrackerpro-sync.sitetrackerpro.workers.dev/sync';
+    const LOCATIONS_URL = SYNC_URL.replace('/sync', '/locations');
     async function syncQueue() {
       const status = document.getElementById('exportStatus');
       let projectId = localStorage.getItem('stp.sync.project');
