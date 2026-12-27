@@ -10,6 +10,7 @@ import { arcFrom3Points, geometryGripPoints, sampleGeometry } from '../engine/co
 import { transformGeometryGeoref } from '../engine/core/georef';
 import { dist, type Vec2 } from '../engine/core/vec';
 import { formatLevel } from '../engine/core/contours';
+import { alignmentLength, pointAtAlignment, distanceToStationValue } from '../engine/core/alignment';
 
 const DASH_PX: Record<string, number[]> = {
   continuous: [],
@@ -33,6 +34,46 @@ const SNAP_LABEL: Record<string, string> = {
 const BG = '#052024';
 const ACCENT = '#48f2e2';
 const SNAP_COLOR = '#ffd166';
+
+function entityWorldBounds(g: Geometry): { minX: number; minY: number; maxX: number; maxY: number } | null {
+  switch (g.kind) {
+    case 'line':
+      return {
+        minX: Math.min(g.a.x, g.b.x),
+        minY: Math.min(g.a.y, g.b.y),
+        maxX: Math.max(g.a.x, g.b.x),
+        maxY: Math.max(g.a.y, g.b.y),
+      };
+    case 'polyline': {
+      if (!g.vertices.length) return null;
+      let minX = g.vertices[0].x,
+        minY = g.vertices[0].y,
+        maxX = g.vertices[0].x,
+        maxY = g.vertices[0].y;
+      for (const v of g.vertices) {
+        if (v.x < minX) minX = v.x;
+        if (v.y < minY) minY = v.y;
+        if (v.x > maxX) maxX = v.x;
+        if (v.y > maxY) maxY = v.y;
+      }
+      return { minX, minY, maxX, maxY };
+    }
+    case 'circle':
+    case 'arc':
+      return {
+        minX: g.c.x - g.r,
+        minY: g.c.y - g.r,
+        maxX: g.c.x + g.r,
+        maxY: g.c.y + g.r,
+      };
+    case 'point':
+      return { minX: g.x, minY: g.y, maxX: g.x, maxY: g.y };
+    case 'text':
+      return { minX: g.at.x, minY: g.at.y, maxX: g.at.x, maxY: g.at.y };
+    default:
+      return null;
+  }
+}
 
 export class CanvasRenderer {
   private ctx: CanvasRenderingContext2D;
@@ -113,11 +154,24 @@ export class CanvasRenderer {
     this.drawAxes(s, W);
     this.drawGisLayers(doc, W);
     this.drawSurfaces(doc, W, s.view.scale);
+    this.drawAlignments(doc, W);
 
     const ordered = doc.orderedLayers();
     const rank = new Map<string, number>();
     ordered.forEach((l, i) => rank.set(l.id, i));
-    const entities = doc.entityList().filter((e) => doc.isEntityVisible(e));
+    const tl = this.engine.screenToWorld(s, { x: 0, y: 0 });
+    const br = this.engine.screenToWorld(s, { x: this.width, y: this.height });
+    const margin = 64 / Math.max(s.view.scale, 1e-6);
+    const vx0 = Math.min(tl.x, br.x) - margin;
+    const vx1 = Math.max(tl.x, br.x) + margin;
+    const vy0 = Math.min(tl.y, br.y) - margin;
+    const vy1 = Math.max(tl.y, br.y) + margin;
+    const entities = doc.entityList().filter((e) => {
+      if (!doc.isEntityVisible(e)) return false;
+      const b = entityWorldBounds(e.geometry);
+      if (!b) return true;
+      return b.maxX >= vx0 && b.minX <= vx1 && b.maxY >= vy0 && b.minY <= vy1;
+    });
     entities.sort((a, b) => (rank.get(a.layerId) ?? 0) - (rank.get(b.layerId) ?? 0));
     const selected = s.selection;
 
@@ -475,6 +529,38 @@ export class CanvasRenderer {
       }
       ctx.restore();
     }
+  }
+
+  private drawAlignments(doc: DrawingDocument, W: (p: Vec2) => Vec2): void {
+    const alignments = doc.orderedAlignments();
+    if (!alignments.length) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    for (const a of alignments) {
+      const L = alignmentLength(a);
+      const steps = Math.max(2, Math.ceil(L));
+      const pts: Vec2[] = [];
+      for (let i = 0; i <= steps; i++) {
+        const d = (i / steps) * L;
+        const p = pointAtAlignment(a, distanceToStationValue(a, d));
+        pts.push({ x: p.x, y: p.y });
+      }
+      if (pts.length < 2) continue;
+      ctx.strokeStyle = this.engine.selectedAlignmentId === a.id ? '#48f2e2' : '#a3e635';
+      ctx.lineWidth = this.engine.selectedAlignmentId === a.id ? 2.2 : 1.6;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const q = W(p);
+        if (i === 0) ctx.moveTo(q.x, q.y);
+        else ctx.lineTo(q.x, q.y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
   }
 
   private tracePath(g: Geometry, W: (p: Vec2) => Vec2, scale: number): void {
