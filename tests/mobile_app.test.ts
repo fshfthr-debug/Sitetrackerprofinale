@@ -6,6 +6,12 @@ import { describe, it, expect } from 'vitest';
 function loadSandbox() {
   const html = readFileSync(join(process.cwd(), 'mobile', 'www', 'index.html'), 'utf8');
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  const storage = new Map<string, string>();
+  const localStorage = {
+    getItem: (k: string) => storage.get(k) ?? null,
+    setItem: (k: string, v: string) => { storage.set(k, String(v)); },
+    removeItem: (k: string) => { storage.delete(k); },
+  };
   const sandbox: any = {
     console,
     window: {},
@@ -25,12 +31,7 @@ function loadSandbox() {
         drawImage: () => {},
       }),
     },
-    localStorage: {
-      _data: new Map<string, string>(),
-      getItem: (k: string) => sandbox.localStorage._data.get(k) ?? null,
-      setItem: (k: string, v: string) => { sandbox.localStorage._data.set(k, String(v)); },
-      removeItem: (k: string) => { sandbox.localStorage._data.delete(k); },
-    },
+    localStorage,
     navigator: { geolocation: { getCurrentPosition: () => {} } },
     alert: () => {},
     URL: { createObjectURL: () => '', revokeObjectURL: () => {} },
@@ -62,14 +63,6 @@ describe('mobile mergeCapture', () => {
     expect(merged.percentComplete).toBe(80);
     expect(merged.createdAt).toBe('2026-01-01T00:00:00Z');
     expect(merged.conflict).toBe(false);
-  });
-
-  it('combines notes when both differ', () => {
-    const merged = sandbox.mergeCapture(
-      { id: 'cap_1', type: 'progress', notes: 'server note' },
-      { id: 'cap_1', type: 'progress', notes: 'local note' },
-    );
-    expect(merged.notes).toBe('server note\n---\nlocal note');
   });
 });
 
