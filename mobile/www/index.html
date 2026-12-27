@@ -437,16 +437,28 @@
         const data = await res.json();
         const conflictIds = new Set(data.conflicts || []);
         const localConflicts = queue.filter((q) => conflictIds.has(q.id));
+        const serverById = new Map((data.captures || []).map((c) => [c.id, c]));
         queue.length = 0;
         for (const c of data.captures || []) queue.push(c);
-        // Keep both copies on conflict: retain the local version as a new item.
+        let autoMerged = 0;
         for (const lc of localConflicts) {
-          queue.push({ ...lc, id: lc.id + '_conflict_' + Date.now(), conflictWith: lc.id, conflict: true });
+          const sc = serverById.get(lc.id);
+          const localNewer = sc && typeof lc.createdAt === 'string' && typeof sc.createdAt === 'string' && new Date(lc.createdAt) > new Date(sc.createdAt);
+          const localHigherPct = sc && typeof lc.percentComplete === 'number' && typeof sc.percentComplete === 'number' && lc.percentComplete > sc.percentComplete;
+          if (sc && (localNewer || localHigherPct)) {
+            const idx = queue.findIndex((q) => q.id === lc.id);
+            if (idx >= 0) queue[idx] = mergeCapture(sc, lc);
+            autoMerged++;
+          } else if (!sc) {
+            queue.push(lc);
+          } else {
+            queue.push({ ...lc, id: lc.id + '_conflict_' + Date.now(), conflictWith: lc.id, conflict: true });
+          }
         }
         saveQueue();
         renderQueue();
         exportFailed = false;
-        status.textContent = 'Synced ' + (data.captures || []).length + ' capture(s). Conflicts kept: ' + localConflicts.length;
+        status.textContent = 'Synced ' + (data.captures || []).length + ' capture(s). Auto-merged: ' + autoMerged + '. Conflicts kept: ' + (localConflicts.length - autoMerged);
       } catch (err) {
         exportFailed = true;
         status.textContent = 'Sync failed. Tap Retry.';
