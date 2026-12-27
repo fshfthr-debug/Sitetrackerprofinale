@@ -2,7 +2,7 @@ function corsHeaders(request) {
   const origin = request.headers.get('origin');
   const headers = {
     'content-type': 'application/json',
-    'access-control-allow-methods': 'POST, OPTIONS',
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
     'access-control-allow-headers': 'content-type',
     'access-control-allow-credentials': 'true',
   };
@@ -191,6 +191,13 @@ export default {
         'INSERT INTO pilot_inquiries (id, name, company, role, contact, location, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
       ).bind(id, name, company, role, contact, location, now).run();
       return json({ ok: true, id }, 200, request);
+    }
+
+    if (url.pathname === '/me' && request.method === 'GET') {
+      const token = readCookie(request, 'stp_sync_token');
+      const userId = await getUserByToken(env, token);
+      if (!userId) return json({ error: 'Unauthorized' }, 401, request);
+      return json({ ok: true, userId }, 200, request);
     }
 
     if (url.pathname !== '/sync' || request.method !== 'POST') return json({ error: 'Not found' }, 404, request);

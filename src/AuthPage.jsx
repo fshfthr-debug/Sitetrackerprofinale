@@ -25,7 +25,6 @@ export default function AuthPage({ mode }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
-      try { localStorage.setItem('stp_authed', '1'); } catch {}
       window.location.href = '/';
     } catch (err) {
       setError(err && err.message ? err.message : 'Authentication failed.');
