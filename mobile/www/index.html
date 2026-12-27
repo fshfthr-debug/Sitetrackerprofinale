@@ -42,6 +42,7 @@
     <button id="tabAttrs">Attributes</button>
     <button id="tabQueue">Queue</button>
     <button id="tabConflicts">Conflicts</button>
+    <button id="tabCrew">Crew</button>
   </nav>
   <main>
     <section id="progressSection">
@@ -120,6 +121,15 @@
       <div class="card">
         <h2>Conflicted captures</h2>
         <div id="conflictList" class="list"></div>
+      </div>
+    </section>
+    <section id="crewSection" style="display:none">
+      <div class="card">
+        <h2>Crew location</h2>
+        <button id="shareLocation">Share my location</button>
+        <div id="crewStatus" class="small"></div>
+        <iframe id="crewMap" width="100%" height="240" style="border:0;margin-top:8px" loading="lazy"></iframe>
+        <div id="crewList" class="list" style="margin-top:8px"></div>
       </div>
     </section>
     <section id="queueSection" style="display:none">
@@ -282,6 +292,34 @@
       if (!queue.length) { el.innerHTML = '<div class="small">Queue is empty.</div>'; return; }
       el.innerHTML = queue.map((q) => `<div class="item"><strong>${q.type.toUpperCase()} ${q.id}</strong><span class="small">${q.createdAt}</span></div>`).join('');
     }
+
+    function renderCrew() {
+      const el = document.getElementById('crewList');
+      const locs = queue.filter((q) => q.type === 'location');
+      if (!locs.length) { el.innerHTML = '<div class="small">No shared locations.</div>'; return; }
+      el.innerHTML = locs.slice(-10).reverse().map((q) => `<div class="item"><strong>${q.id}</strong><span class="small">${q.lat}, ${q.lon} (${new Date(q.createdAt).toLocaleString()})</span></div>`).join('');
+    }
+
+    document.getElementById('shareLocation').addEventListener('click', () => {
+      if (!navigator.geolocation) { alert('Geolocation not available'); return; }
+      navigator.geolocation.getCurrentPosition((pos) => {
+        const item = {
+          id: 'loc_' + Date.now(),
+          type: 'location',
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+          createdAt: new Date().toISOString(),
+        };
+        queue.push(item);
+        saveQueue();
+        renderQueue();
+        renderCrew();
+        const map = document.getElementById('crewMap');
+        map.src = `https://www.openstreetmap.org/export/embed.html?bbox=${pos.coords.longitude-0.01},${pos.coords.latitude-0.01},${pos.coords.longitude+0.01},${pos.coords.latitude+0.01}&layer=mapnik&marker=${pos.coords.latitude},${pos.coords.longitude}`;
+        document.getElementById('crewStatus').textContent = `Shared location: ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
+      }, (err) => { alert('Location error: ' + err.message); });
+    });
 
     function conflictPairs() {
       const conflicts = queue.filter((q) => q.conflict);
@@ -460,18 +498,22 @@
       document.getElementById('attrSection').style.display = name === 'attrs' ? '' : 'none';
       document.getElementById('queueSection').style.display = name === 'queue' ? '' : 'none';
       document.getElementById('conflictSection').style.display = name === 'conflicts' ? '' : 'none';
+      document.getElementById('crewSection').style.display = name === 'crew' ? '' : 'none';
       document.getElementById('tabProgress').classList.toggle('active', name === 'progress');
       document.getElementById('tabSurvey').classList.toggle('active', name === 'survey');
       document.getElementById('tabAttrs').classList.toggle('active', name === 'attrs');
       document.getElementById('tabQueue').classList.toggle('active', name === 'queue');
       document.getElementById('tabConflicts').classList.toggle('active', name === 'conflicts');
+      document.getElementById('tabCrew').classList.toggle('active', name === 'crew');
       if (name === 'conflicts') renderConflicts();
+      if (name === 'crew') renderCrew();
     }
     document.getElementById('tabProgress').addEventListener('click', () => showTab('progress'));
     document.getElementById('tabSurvey').addEventListener('click', () => showTab('survey'));
     document.getElementById('tabAttrs').addEventListener('click', () => showTab('attrs'));
     document.getElementById('tabQueue').addEventListener('click', () => showTab('queue'));
     document.getElementById('tabConflicts').addEventListener('click', () => showTab('conflicts'));
+    document.getElementById('tabCrew').addEventListener('click', () => showTab('crew'));
 
     renderQueue();
   </script>
