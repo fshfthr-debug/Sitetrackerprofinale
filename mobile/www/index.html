@@ -138,7 +138,8 @@
     <button id="gpsBtn">GPS now</button>
   </footer>
 
-  <script>
+  <script type="module">
+    import { mergeCapture, validateProgress, validateSurvey, validateAttribute } from './logic.js';
     const STORAGE_KEY = 'stp.field.queue.v1';
     const queue = loadQueue();
     let gps = null;
@@ -219,10 +220,8 @@
         photo: document.getElementById('pPhotoPreview').src || null,
         createdAt: new Date().toISOString(),
       };
-      if (!item.activityId) { alert('Activity ID is required'); return; }
-      if (!Number.isFinite(item.percentComplete) || item.percentComplete < 0 || item.percentComplete > 100) { alert('Percent complete must be 0-100'); return; }
-      if (item.actualStartDate && isNaN(Date.parse(item.actualStartDate))) { alert('Invalid actual start date'); return; }
-      if (item.actualFinishDate && isNaN(Date.parse(item.actualFinishDate))) { alert('Invalid actual finish date'); return; }
+      const progressError = validateProgress(item);
+      if (progressError) { alert(progressError); return; }
       queue.push(item);
       saveQueue();
       renderQueue();
@@ -242,8 +241,8 @@
         photo: document.getElementById('sPhotoPreview').src || null,
         createdAt: new Date().toISOString(),
       };
-      if (!item.pointId || !Number.isFinite(item.x) || !Number.isFinite(item.y)) { alert('Point ID, X and Y are required'); return; }
-      if (item.z !== null && !Number.isFinite(item.z)) { alert('Z must be a number'); return; }
+      const surveyError = validateSurvey(item);
+      if (surveyError) { alert(surveyError); return; }
       queue.push(item);
       saveQueue();
       renderQueue();
@@ -256,8 +255,7 @@
       const data = {};
       for (const p of pairs) {
         const idx = p.indexOf('=');
-        if (idx <= 0) { alert('Use key=value format, one per line'); return; }
-        data[p.slice(0, idx).trim()] = p.slice(idx + 1).trim();
+        if (idx > 0) data[p.slice(0, idx).trim()] = p.slice(idx + 1).trim();
       }
       const item = {
         type: 'attribute',
@@ -271,9 +269,8 @@
         photo: document.getElementById('aPhotoPreview').src || null,
         createdAt: new Date().toISOString(),
       };
-      if (pairs.length === 0 && !item.notes) { alert('Add at least one data pair or notes'); return; }
-      if (item.x !== null && !Number.isFinite(item.x)) { alert('X must be a number'); return; }
-      if (item.y !== null && !Number.isFinite(item.y)) { alert('Y must be a number'); return; }
+      const attributeError = validateAttribute(item, pairs);
+      if (attributeError) { alert(attributeError); return; }
       queue.push(item);
       saveQueue();
       renderQueue();
@@ -286,28 +283,6 @@
       el.innerHTML = queue.map((q) => `<div class="item"><strong>${q.type.toUpperCase()} ${q.id}</strong><span class="small">${q.createdAt}</span></div>`).join('');
     }
 
-    function mergeCapture(server, local) {
-      const base = server ? { ...server } : {};
-      if (!local) return base;
-      const pick = (field) => {
-        const v = local[field];
-        if (v === undefined || v === null) return;
-        if (typeof v === 'string' && v.trim() === '') return;
-        base[field] = v;
-      };
-      ['activityId', 'reportingDate', 'percentComplete', 'actualStartDate', 'actualFinishDate',
-       'pointId', 'x', 'y', 'z', 'kind', 'notes', 'photo', 'gps'].forEach(pick);
-      if (local.data && typeof local.data === 'object') {
-        base.data = { ...(base.data || {}), ...local.data };
-      }
-      if (server && server.notes && local.notes && server.notes !== local.notes) {
-        base.notes = server.notes + '\n---\n' + local.notes;
-      }
-      if (!local.photo && server && server.photo) base.photo = server.photo;
-      base.conflict = false;
-      delete base.conflictWith;
-      return base;
-    }
     function conflictPairs() {
       const conflicts = queue.filter((q) => q.conflict);
       return conflicts.map((c) => ({ local: c, server: queue.find((q) => q.id === c.conflictWith) || null }));

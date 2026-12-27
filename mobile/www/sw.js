@@ -1,5 +1,5 @@
-const CACHE_NAME = 'stp-field-capture-v16';
-const APP_SHELL = ['./index.html', './manifest.json', './icon.svg', './icon.png', './icon-512.png'];
+const CACHE_NAME = 'stp-field-capture-v18';
+const APP_SHELL = ['./index.html', './logic.js', './manifest.json', './icon.svg', './icon.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
