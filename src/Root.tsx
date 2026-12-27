@@ -5,7 +5,7 @@ import AuthPage from './AuthPage.jsx';
 
 const SYNC_BASE =
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_SYNC_URL) ||
-  'https://sitetrackerpro-sync-lyfqfv-preview.freebuff.site';
+  'https://sitetrackerprofinale-caqf.onrender.com';
 
 export default function Root() {
   const [path, setPath] = useState(() => (typeof window !== 'undefined' ? window.location.pathname : '/'));

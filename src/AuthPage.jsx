@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 const SYNC_BASE =
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_SYNC_URL) ||
-  'https://sitetrackerpro-sync-lyfqfv-preview.freebuff.site';
+  'https://sitetrackerprofinale-caqf.onrender.com';
 
 export default function AuthPage({ mode }) {
   const isRegister = mode === '/register';
