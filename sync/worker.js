@@ -283,6 +283,31 @@ export default {
       return json({ locations: (rows.results || []).map((r) => ({ userId: r.user_id, lat: r.lat, lon: r.lon, accuracy: r.accuracy, updatedAt: r.updated_at })) }, 200, request);
     }
 
+    if (url.pathname === '/audit' && request.method === 'GET') {
+      const token = readCookie(request, 'stp_sync_token');
+      const userId = await getUserByToken(env, token);
+      if (!userId) return json({ error: 'Unauthorized' }, 401, request);
+      const projectId = (url.searchParams.get('projectId') || '').trim();
+      if (!projectId) return json({ error: 'projectId required' }, 400, request);
+      const role = await getUserRole(env, userId);
+      let rows;
+      try {
+        if (role === 'manager') {
+          rows = await env.DB.prepare('SELECT capture_id, payload, created_at, owner_id FROM captures WHERE project_id = ? ORDER BY created_at').bind(projectId).all();
+        } else {
+          rows = await env.DB.prepare('SELECT capture_id, payload, created_at, owner_id FROM captures WHERE project_id = ? AND (owner_id = ? OR owner_id IS NULL) ORDER BY created_at').bind(projectId, userId).all();
+        }
+      } catch (e) {
+        return json({ error: 'fetch failed: ' + (e?.message || String(e)) }, 500, request);
+      }
+      const entries = (rows.results || []).map((r) => {
+        let type = 'unknown';
+        try { type = JSON.parse(r.payload)?.type || type; } catch {}
+        return { captureId: r.capture_id, ownerId: r.owner_id || 'unknown', createdAt: r.created_at, type };
+      });
+      return json({ entries }, 200, request);
+    }
+
     if (url.pathname !== '/sync' || request.method !== 'POST') return json({ error: 'Not found' }, 404, request);
 
     const token = readCookie(request, 'stp_sync_token');

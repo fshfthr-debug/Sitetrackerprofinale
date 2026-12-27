@@ -55,6 +55,7 @@ export function ProgressPanel() {
   const [scurvePeriod, setScurvePeriod] = useState<SCurvePeriod>('weekly');
   const [scurveResult, setScurveResult] = useState<SCurveResult | null>(null);
   const [fieldCaptures, setFieldCaptures] = useState<any[]>([]);
+  const [auditEntries, setAuditEntries] = useState<any[]>([]);
   const [scurveError, setScurveError] = useState<string | null>(null);
 
   const planning = engine.hasActiveSession ? engine.doc.state.planning : null;
@@ -105,6 +106,15 @@ export function ProgressPanel() {
         if (!res.ok) return;
         const data = await res.json();
         if (!cancelled) setFieldCaptures(Array.isArray(data.captures) ? data.captures : []);
+        try {
+          const ares = await fetch(`${SYNC_BASE}/audit?projectId=${encodeURIComponent(projectId)}`, { method: 'GET', credentials: 'include' });
+          if (ares.ok) {
+            const adata = await ares.json();
+            if (!cancelled) setAuditEntries(Array.isArray(adata.entries) ? adata.entries : []);
+          }
+        } catch {
+          // Ignore.
+        }
       } catch {
         // Ignore network/auth errors; risk score falls back to EVM only.
       }
@@ -437,6 +447,19 @@ export function ProgressPanel() {
           <div className="cost-line"><span>Delayed critical activities</span><span className="val">{perf.schedule.delayedCriticalIds.length}</span></div>
           <div className="cost-line"><span>Field conflicts</span><span className="val">{riskTrends.conflictCount}</span></div>
           <div className="cost-meta">Higher score means higher risk. Score uses SPI, CPI, behind-plan count, delayed critical activities, and field capture trends.</div>
+        </div>
+      </details>
+
+      <details className="cost-section">
+        <summary>Audit trail ({auditEntries.length})</summary>
+        <div className="cost-lines">
+          {auditEntries.slice(0, 20).map((e) => (
+            <div className="cost-line" key={e.captureId}>
+              <span>{e.type} · {e.captureId}</span>
+              <span className="val">{e.ownerId} · {e.createdAt}</span>
+            </div>
+          ))}
+          {auditEntries.length > 20 && <div className="cost-meta">… {auditEntries.length - 20} more entries.</div>}
         </div>
       </details>
 
