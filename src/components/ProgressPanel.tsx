@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { engine, useEngineVersion } from '../engineInstance';
 import { fetchConflicts, resolveConflict as resolveConflictApi } from '../api';
+import { mergeCapture } from '../engine/core/mergeCapture';
 import { computeRiskScore } from '../engine/core/riskScore';
 import { SYNC_BASE } from '../syncBase';
 import { downloadText, safeFileName } from '../actions';
@@ -474,7 +475,7 @@ export function ProgressPanel() {
               <div className="plan-btn-row">
                 <button type="button" className="tb-btn" onClick={async () => { const res = await resolveConflictApi(doc.state.projectId || '', c.captureId, 'keep-server'); if (res.ok) setConflicts((p) => p.filter((x) => x.captureId !== c.captureId)); }}>Keep server</button>
                 <button type="button" className="tb-btn" onClick={async () => { const res = await resolveConflictApi(doc.state.projectId || '', c.captureId, 'keep-client'); if (res.ok) setConflicts((p) => p.filter((x) => x.captureId !== c.captureId)); }}>Keep client</button>
-                <button type="button" className="tb-btn primary" onClick={async () => { const merged = { ...c.server, ...c.client }; delete merged.conflict; const res = await resolveConflictApi(doc.state.projectId || '', c.captureId, 'merge', merged); if (res.ok) setConflicts((p) => p.filter((x) => x.captureId !== c.captureId)); }}>Merge</button>
+                <button type="button" className="tb-btn primary" onClick={async () => { const merged = mergeCapture(c.server, c.client); const res = await resolveConflictApi(doc.state.projectId || '', c.captureId, 'merge', merged); if (res.ok) setConflicts((p) => p.filter((x) => x.captureId !== c.captureId)); }}>Merge</button>
               </div>
             </div>
           ))}
