@@ -36,43 +36,21 @@ const ACCENT = '#48f2e2';
 const SNAP_COLOR = '#ffd166';
 
 function entityWorldBounds(g: Geometry): { minX: number; minY: number; maxX: number; maxY: number } | null {
-  switch (g.kind) {
-    case 'line':
-      return {
-        minX: Math.min(g.a.x, g.b.x),
-        minY: Math.min(g.a.y, g.b.y),
-        maxX: Math.max(g.a.x, g.b.x),
-        maxY: Math.max(g.a.y, g.b.y),
-      };
-    case 'polyline': {
-      if (!g.vertices.length) return null;
-      let minX = g.vertices[0].x,
-        minY = g.vertices[0].y,
-        maxX = g.vertices[0].x,
-        maxY = g.vertices[0].y;
-      for (const v of g.vertices) {
-        if (v.x < minX) minX = v.x;
-        if (v.y < minY) minY = v.y;
-        if (v.x > maxX) maxX = v.x;
-        if (v.y > maxY) maxY = v.y;
-      }
-      return { minX, minY, maxX, maxY };
-    }
-    case 'circle':
-    case 'arc':
-      return {
-        minX: g.c.x - g.r,
-        minY: g.c.y - g.r,
-        maxX: g.c.x + g.r,
-        maxY: g.c.y + g.r,
-      };
-    case 'point':
-      return { minX: g.x, minY: g.y, maxX: g.x, maxY: g.y };
-    case 'text':
-      return { minX: g.at.x, minY: g.at.y, maxX: g.at.x, maxY: g.at.y };
-    default:
-      return null;
+  let pts: { x: number; y: number }[] = [];
+  if (g.kind === 'line') pts = [g.a, g.b];
+  else if (g.kind === 'polyline') pts = g.vertices;
+  else if (g.kind === 'circle' || g.kind === 'arc') pts = [{ x: g.c.x - g.r, y: g.c.y - g.r }, { x: g.c.x + g.r, y: g.c.y + g.r }];
+  else if (g.kind === 'point') pts = [{ x: g.x, y: g.y }];
+  else if (g.kind === 'text') pts = [g.at];
+  if (!pts.length) return null;
+  let minX = pts[0].x, minY = pts[0].y, maxX = pts[0].x, maxY = pts[0].y;
+  for (const p of pts) {
+    if (p.x < minX) minX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y > maxY) maxY = p.y;
   }
+  return { minX, minY, maxX, maxY };
 }
 
 export class CanvasRenderer {
