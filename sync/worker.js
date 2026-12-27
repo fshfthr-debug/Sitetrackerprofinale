@@ -38,6 +38,7 @@ async function ensureTables(env) {
       username TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
       salt TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'crew',
       created_at TEXT NOT NULL
     )`,
   ).run();
@@ -91,6 +92,16 @@ async function ensureTables(env) {
   } catch {
     // Column already exists.
   }
+  try {
+    await env.DB.prepare('ALTER TABLE users ADD COLUMN role TEXT').run();
+  } catch {
+    // Column already exists.
+  }
+  try {
+    await env.DB.prepare("UPDATE users SET role = 'crew' WHERE role IS NULL").run();
+  } catch {
+    // Ignore.
+  }
 }
 
 function b64(buf) {
@@ -141,6 +152,12 @@ async function getUserByToken(env, token) {
   return row.user_id;
 }
 
+async function getUserRole(env, userId) {
+  if (!userId) return 'crew';
+  const row = await env.DB.prepare('SELECT role FROM users WHERE id = ?').bind(userId).first();
+  return row && row.role ? row.role : 'crew';
+}
+
 function expiryDate() {
   return new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 }
@@ -166,8 +183,10 @@ export default {
       const hash = await hashPassword(password, salt);
       const id = randomToken();
       const now = new Date().toISOString();
-      await env.DB.prepare('INSERT INTO users (id, username, password_hash, salt, created_at) VALUES (?, ?, ?, ?, ?)')
-        .bind(id, username, hash, salt, now).run();
+      const managerNames = (typeof env?.MANAGER_USERNAMES === 'string' ? env.MANAGER_USERNAMES : '').split(',').map((s) => s.trim()).filter(Boolean);
+      const role = managerNames.includes(username) ? 'manager' : 'crew';
+      await env.DB.prepare('INSERT INTO users (id, username, password_hash, salt, role, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .bind(id, username, hash, salt, role, now).run();
       const token = randomToken();
       await env.DB.prepare('INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').bind(token, id, now, expiryDate()).run();
       return json({ ok: true, userId: id }, 200, request, { 'set-cookie': cookieHeader(token) });
@@ -232,7 +251,8 @@ export default {
       const token = readCookie(request, 'stp_sync_token');
       const userId = await getUserByToken(env, token);
       if (!userId) return json({ error: 'Unauthorized' }, 401, request);
-      return json({ ok: true, userId }, 200, request);
+      const role = await getUserRole(env, userId);
+      return json({ ok: true, userId, role }, 200, request);
     }
 
     if (url.pathname === '/locations' && request.method === 'POST') {
@@ -297,9 +317,14 @@ export default {
         return json({ error: 'insert failed: ' + (e?.message || String(e)) }, 500, request);
       }
     }
+    const role = await getUserRole(env, userId);
     let all;
     try {
-      all = await env.DB.prepare('SELECT payload FROM captures WHERE project_id = ? ORDER BY created_at').bind(projectId).all();
+      if (role === 'manager') {
+        all = await env.DB.prepare('SELECT payload FROM captures WHERE project_id = ? ORDER BY created_at').bind(projectId).all();
+      } else {
+        all = await env.DB.prepare('SELECT payload FROM captures WHERE project_id = ? AND (owner_id = ? OR owner_id IS NULL) ORDER BY created_at').bind(projectId, userId).all();
+      }
     } catch (e) {
       return json({ error: 'fetch failed: ' + (e?.message || String(e)) }, 500, request);
     }
