@@ -41,6 +41,7 @@
     <button id="tabSurvey">Survey</button>
     <button id="tabAttrs">Attributes</button>
     <button id="tabQueue">Queue</button>
+    <button id="tabConflicts">Conflicts</button>
   </nav>
   <main>
     <section id="progressSection">
@@ -115,6 +116,12 @@
       </div>
     </section>
 
+    <section id="conflictSection" style="display:none">
+      <div class="card">
+        <h2>Conflicted captures</h2>
+        <div id="conflictList" class="list"></div>
+      </div>
+    </section>
     <section id="queueSection" style="display:none">
       <div class="card">
         <h2>Queued captures</h2>
@@ -270,6 +277,57 @@
       if (!queue.length) { el.innerHTML = '<div class="small">Queue is empty.</div>'; return; }
       el.innerHTML = queue.map((q) => `<div class="item"><strong>${q.type.toUpperCase()} ${q.id}</strong><span class="small">${q.createdAt}</span></div>`).join('');
     }
+
+    function conflictPairs() {
+      const conflicts = queue.filter((q) => q.conflict);
+      return conflicts.map((c) => ({ local: c, server: queue.find((q) => q.id === c.conflictWith) || null }));
+    }
+    function renderConflicts() {
+      const el = document.getElementById('conflictList');
+      const pairs = conflictPairs();
+      if (!pairs.length) { el.innerHTML = '<div class="small">No conflicts.</div>'; return; }
+      el.innerHTML = pairs.map((p, i) => `
+        <div class="card">
+          <strong>Conflict ${i + 1}</strong>
+          <div class="row">
+            <div><div class="small">Server</div><pre style="white-space:pre-wrap;font-size:12px">${escapeHtml(JSON.stringify(p.server, null, 2))}</pre></div>
+            <div><div class="small">Local</div><pre style="white-space:pre-wrap;font-size:12px">${escapeHtml(JSON.stringify(p.local, null, 2))}</pre></div>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button onclick="resolveConflict(${i}, 'keepServer')">Keep server</button>
+            <button onclick="resolveConflict(${i}, 'keepLocal')">Keep local</button>
+            <button onclick="resolveConflict(${i}, 'merge')">Merge</button>
+            <button onclick="resolveConflict(${i}, 'discard')">Discard both</button>
+          </div>
+        </div>
+      `).join('');
+    }
+    function escapeHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    window.resolveConflict = function(index, action) {
+      const pairs = conflictPairs();
+      const p = pairs[index];
+      if (!p) return;
+      if (action === 'keepServer') {
+        queue.splice(queue.indexOf(p.local), 1);
+      } else if (action === 'keepLocal') {
+        if (p.server) queue.splice(queue.indexOf(p.server), 1);
+        const idx = queue.indexOf(p.local);
+        if (idx >= 0) { delete queue[idx].conflict; delete queue[idx].conflictWith; }
+      } else if (action === 'merge') {
+        if (p.server) queue.splice(queue.indexOf(p.server), 1);
+        const idx = queue.indexOf(p.local);
+        if (idx >= 0) {
+          queue[idx] = { ...p.server, ...p.local, conflict: false, conflictWith: undefined };
+          delete queue[idx].conflictWith;
+        }
+      } else if (action === 'discard') {
+        if (p.server) queue.splice(queue.indexOf(p.server), 1);
+        queue.splice(queue.indexOf(p.local), 1);
+      }
+      saveQueue();
+      renderQueue();
+      renderConflicts();
+    };
     document.getElementById('clearQueue').addEventListener('click', () => {
       if (!confirm('Clear all queued captures?')) return;
       queue.length = 0;
@@ -380,15 +438,19 @@
       document.getElementById('surveySection').style.display = name === 'survey' ? '' : 'none';
       document.getElementById('attrSection').style.display = name === 'attrs' ? '' : 'none';
       document.getElementById('queueSection').style.display = name === 'queue' ? '' : 'none';
+      document.getElementById('conflictSection').style.display = name === 'conflicts' ? '' : 'none';
       document.getElementById('tabProgress').classList.toggle('active', name === 'progress');
       document.getElementById('tabSurvey').classList.toggle('active', name === 'survey');
       document.getElementById('tabAttrs').classList.toggle('active', name === 'attrs');
       document.getElementById('tabQueue').classList.toggle('active', name === 'queue');
+      document.getElementById('tabConflicts').classList.toggle('active', name === 'conflicts');
+      if (name === 'conflicts') renderConflicts();
     }
     document.getElementById('tabProgress').addEventListener('click', () => showTab('progress'));
     document.getElementById('tabSurvey').addEventListener('click', () => showTab('survey'));
     document.getElementById('tabAttrs').addEventListener('click', () => showTab('attrs'));
     document.getElementById('tabQueue').addEventListener('click', () => showTab('queue'));
+    document.getElementById('tabConflicts').addEventListener('click', () => showTab('conflicts'));
 
     renderQueue();
   </script>
