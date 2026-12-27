@@ -620,7 +620,7 @@ export class CanvasRenderer {
     if (!s) return null;
     const tl = this.engine.screenToWorld(s, { x: 0, y: 0 });
     const br = this.engine.screenToWorld(s, { x: this.width, y: this.height });
-    const margin = 64 / Math.max(scale || s.view.scale, 1e-6);
+    const margin = 32 / Math.max(scale || s.view.scale, 1e-6);
     return {
       minX: Math.min(tl.x, br.x) - margin,
       minY: Math.min(tl.y, br.y) - margin,
