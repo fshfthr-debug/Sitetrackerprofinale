@@ -56,6 +56,7 @@ export function ProgressPanel() {
   const [scurveResult, setScurveResult] = useState<SCurveResult | null>(null);
   const [fieldCaptures, setFieldCaptures] = useState<any[]>([]);
   const [auditEntries, setAuditEntries] = useState<any[]>([]);
+  const [conflicts, setConflicts] = useState<any[]>([]);
   const [scurveError, setScurveError] = useState<string | null>(null);
 
   const planning = engine.hasActiveSession ? engine.doc.state.planning : null;
@@ -115,6 +116,15 @@ export function ProgressPanel() {
         } catch {
           // Ignore.
         }
+        try {
+          const cres = await fetch(`${SYNC_BASE}/conflicts?projectId=${encodeURIComponent(projectId)}`, { method: 'GET', credentials: 'include' });
+          if (cres.ok) {
+            const cdata = await cres.json();
+            if (!cancelled) setConflicts(Array.isArray(cdata.conflicts) ? cdata.conflicts : []);
+          }
+        } catch {
+          // Ignore.
+        }
       } catch {
         // Ignore network/auth errors; risk score falls back to EVM only.
       }
@@ -129,6 +139,27 @@ export function ProgressPanel() {
   }, [perf.activeBaseline.id]);
 
   const exportCsv = (name: string, text: string) => downloadText(`${safeFileName(doc.state.name)}-${name}.csv`, text, 'text/csv');
+
+  const resolveConflict = async (captureId: string, action: 'keep-server' | 'keep-client' | 'merge') => {
+    const conflict = conflicts.find((c) => c.captureId === captureId);
+    if (!conflict) return;
+    let merged: any = null;
+    if (action === 'merge') {
+      merged = { ...conflict.server, ...conflict.client };
+      delete merged.conflict;
+    }
+    try {
+      const res = await fetch(`${SYNC_BASE}/conflicts/resolve`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ projectId: doc.state.projectId, captureId, action, merged }),
+      });
+      if (res.ok) setConflicts((prev) => prev.filter((c) => c.captureId !== captureId));
+    } catch {
+      // Ignore.
+    }
+  };
 
   const saveRecord = () => {
     const activity = activities.find((a) => a.id === recordForm.activityId);
@@ -447,6 +478,25 @@ export function ProgressPanel() {
           <div className="cost-line"><span>Delayed critical activities</span><span className="val">{perf.schedule.delayedCriticalIds.length}</span></div>
           <div className="cost-line"><span>Field conflicts</span><span className="val">{riskTrends.conflictCount}</span></div>
           <div className="cost-meta">Higher score means higher risk. Score uses SPI, CPI, behind-plan count, delayed critical activities, and field capture trends.</div>
+        </div>
+      </details>
+
+      <details className="cost-section" open>
+        <summary>Conflict inbox ({conflicts.length})</summary>
+        <div className="cost-lines">
+          {conflicts.map((c) => (
+            <div className="cost-card" key={c.captureId}>
+              <div className="cost-card-head"><strong>{c.captureId}</strong><span className="cost-badge">{c.createdAt}</span></div>
+              <div className="cost-meta">Server: {JSON.stringify(c.server)}</div>
+              <div className="cost-meta">Client: {JSON.stringify(c.client)}</div>
+              <div className="plan-btn-row">
+                <button type="button" className="tb-btn" onClick={() => resolveConflict(c.captureId, 'keep-server')}>Keep server</button>
+                <button type="button" className="tb-btn" onClick={() => resolveConflict(c.captureId, 'keep-client')}>Keep client</button>
+                <button type="button" className="tb-btn primary" onClick={() => resolveConflict(c.captureId, 'merge')}>Merge</button>
+              </div>
+            </div>
+          ))}
+          {conflicts.length === 0 && <div className="cost-meta">No open conflicts.</div>}
         </div>
       </details>
 

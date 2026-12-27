@@ -97,6 +97,17 @@ async function ensureTables(env) {
   } catch {
     // Column already exists.
   }
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS conflicts (
+      project_id TEXT NOT NULL,
+      capture_id TEXT NOT NULL,
+      server_payload TEXT NOT NULL,
+      client_payload TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (project_id, capture_id)
+    )`,
+  ).run();
   try {
     await env.DB.prepare("UPDATE users SET role = 'crew' WHERE role IS NULL").run();
   } catch {
@@ -308,6 +319,50 @@ export default {
       return json({ entries }, 200, request);
     }
 
+    if (url.pathname === '/conflicts' && request.method === 'GET') {
+      const token = readCookie(request, 'stp_sync_token');
+      const userId = await getUserByToken(env, token);
+      if (!userId) return json({ error: 'Unauthorized' }, 401, request);
+      const projectId = (url.searchParams.get('projectId') || '').trim();
+      if (!projectId) return json({ error: 'projectId required' }, 400, request);
+      const role = await getUserRole(env, userId);
+      if (role !== 'manager') return json({ error: 'Forbidden' }, 403, request);
+      const rows = await env.DB.prepare("SELECT capture_id, server_payload, client_payload, created_at FROM conflicts WHERE project_id = ? AND status = 'open' ORDER BY created_at").bind(projectId).all();
+      const items = (rows.results || []).map((r) => ({
+        captureId: r.capture_id,
+        server: JSON.parse(r.server_payload),
+        client: JSON.parse(r.client_payload),
+        createdAt: r.created_at,
+      }));
+      return json({ conflicts: items }, 200, request);
+    }
+
+    if (url.pathname === '/conflicts/resolve' && request.method === 'POST') {
+      const token = readCookie(request, 'stp_sync_token');
+      const userId = await getUserByToken(env, token);
+      if (!userId) return json({ error: 'Unauthorized' }, 401, request);
+      const role = await getUserRole(env, userId);
+      if (role !== 'manager') return json({ error: 'Forbidden' }, 403, request);
+      let body;
+      try { body = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400, request); }
+      const projectId = typeof body?.projectId === 'string' ? body.projectId.trim() : '';
+      const captureId = typeof body?.captureId === 'string' ? body.captureId.trim() : '';
+      const action = typeof body?.action === 'string' ? body.action : '';
+      if (!projectId || !captureId) return json({ error: 'projectId and captureId required' }, 400, request);
+      const row = await env.DB.prepare('SELECT server_payload, client_payload FROM conflicts WHERE project_id = ? AND capture_id = ?').bind(projectId, captureId).first();
+      if (!row) return json({ error: 'Conflict not found' }, 404, request);
+      if (action === 'keep-client') {
+        await env.DB.prepare('UPDATE captures SET payload = ? WHERE project_id = ? AND capture_id = ?').bind(row.client_payload, projectId, captureId).run();
+      } else if (action === 'merge') {
+        const merged = body?.merged;
+        if (!merged || typeof merged !== 'object') return json({ error: 'merged payload required' }, 400, request);
+        await env.DB.prepare('UPDATE captures SET payload = ? WHERE project_id = ? AND capture_id = ?').bind(JSON.stringify(merged), projectId, captureId).run();
+      }
+      // keep-server: no capture change.
+      await env.DB.prepare("UPDATE conflicts SET status = 'resolved' WHERE project_id = ? AND capture_id = ?").bind(projectId, captureId).run();
+      return json({ ok: true }, 200, request);
+    }
+
     if (url.pathname !== '/sync' || request.method !== 'POST') return json({ error: 'Not found' }, 404, request);
 
     const token = readCookie(request, 'stp_sync_token');
@@ -332,6 +387,14 @@ export default {
       if (!c || typeof c.id !== 'string') continue;
       if (existingIds.has(c.id)) {
         conflicts.push(c.id);
+        try {
+          const serverRow = await env.DB.prepare('SELECT payload FROM captures WHERE project_id = ? AND capture_id = ?').bind(projectId, c.id).first();
+          const serverPayload = serverRow && serverRow.payload ? serverRow.payload : '{}';
+          await env.DB.prepare('INSERT OR IGNORE INTO conflicts (project_id, capture_id, server_payload, client_payload, status, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+            .bind(projectId, c.id, serverPayload, JSON.stringify(c), 'open', new Date().toISOString()).run();
+        } catch {
+          // Do not fail sync if conflict storage fails.
+        }
         continue;
       }
       try {
