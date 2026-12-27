@@ -785,3 +785,25 @@ npm run build
 ```
 
 The built app will post pilot inquiries to `${VITE_SYNC_URL}/api/public/pilot-inquiry`.
+
+### Admin notifications for pilot inquiries
+
+Set the `PILOT_WEBHOOK_URL` environment variable (or Wrangler var) to an HTTPS endpoint.
+When a new pilot inquiry is saved, the worker sends a JSON POST to that URL.
+
+Example `wrangler.toml`:
+
+```toml
+[vars]
+PILOT_WEBHOOK_URL = "https://example.com/webhook"
+```
+
+Then deploy:
+
+```bash
+cd sync
+wrangler deploy
+```
+
+The webhook receives: `id`, `name`, `company`, `role`, `contact`, `location`, `createdAt`.
+If the webhook fails, the inquiry is still saved.

@@ -190,6 +190,21 @@ export default {
       await env.DB.prepare(
         'INSERT INTO pilot_inquiries (id, name, company, role, contact, location, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
       ).bind(id, name, company, role, contact, location, now).run();
+
+      // Notify admins through a configured webhook (optional).
+      const webhookUrl = typeof env?.PILOT_WEBHOOK_URL === 'string' ? env.PILOT_WEBHOOK_URL.trim() : '';
+      if (webhookUrl) {
+        try {
+          await fetch(webhookUrl, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ id, name, company, role, contact, location, createdAt: now }),
+          });
+        } catch {
+          // Do not fail the inquiry if the webhook is unavailable.
+        }
+      }
+
       return json({ ok: true, id }, 200, request);
     }
 
