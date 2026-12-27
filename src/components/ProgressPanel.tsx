@@ -429,20 +429,15 @@ export function ProgressPanel() {
 
       <details className="cost-section" open>
         <summary>Risk score from field data</summary>
-        {(() => {
-          const score = riskResult.score;
-          const level = riskResult.level;
-          return (
-            <div className="cost-lines">
-              <div className="cost-line"><span>Risk score</span><span className="val">{score} / 100 ({level})</span></div>
-              <div className="cost-line"><span>SPI</span><span className="val">{perf.metrics.spi.value === null ? '—' : fmtQty(perf.metrics.spi.value)}</span></div>
-              <div className="cost-line"><span>CPI</span><span className="val">{perf.metrics.cpi.value === null ? '—' : fmtQty(perf.metrics.cpi.value)}</span></div>
-              <div className="cost-line"><span>Activities behind plan</span><span className="val">{perf.schedule.behindIds.length}</span></div>
-              <div className="cost-line"><span>Delayed critical activities</span><span className="val">{perf.schedule.delayedCriticalIds.length}</span></div>
-              <div className="cost-meta">Higher score means higher risk. Score uses SPI, CPI, behind-plan count, and delayed critical activities.</div>
-            </div>
-          );
-        })()}
+        <div className="cost-lines">
+          <div className="cost-line"><span>Risk score</span><span className="val">{riskResult.score} / 100 ({riskResult.level})</span></div>
+          <div className="cost-line"><span>SPI</span><span className="val">{perf.metrics.spi.value === null ? '—' : fmtQty(perf.metrics.spi.value)}</span></div>
+          <div className="cost-line"><span>CPI</span><span className="val">{perf.metrics.cpi.value === null ? '—' : fmtQty(perf.metrics.cpi.value)}</span></div>
+          <div className="cost-line"><span>Activities behind plan</span><span className="val">{perf.schedule.behindIds.length}</span></div>
+          <div className="cost-line"><span>Delayed critical activities</span><span className="val">{perf.schedule.delayedCriticalIds.length}</span></div>
+          <div className="cost-line"><span>Field conflicts</span><span className="val">{riskTrends.conflictCount}</span></div>
+          <div className="cost-meta">Higher score means higher risk. Score uses SPI, CPI, behind-plan count, delayed critical activities, and field capture trends.</div>
+        </div>
       </details>
 
       <details className="cost-section" open>
