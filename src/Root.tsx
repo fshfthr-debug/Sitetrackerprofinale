@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import App from './App';
 import LandingPage from './LandingPage.jsx';
 import AuthPage from './AuthPage.jsx';
-import { SYNC_BASE } from './syncBase';
+import { getSession } from './auth';
 
 export default function Root() {
   const path = typeof window !== 'undefined' ? window.location.pathname : '/';
@@ -10,13 +10,9 @@ export default function Root() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`${SYNC_BASE}/me`, { credentials: 'include' })
-      .then((res) => {
-        if (!cancelled) setAuthed(res.ok);
-      })
-      .catch(() => {
-        if (!cancelled) setAuthed(false);
-      });
+    getSession().then((ok) => {
+      if (!cancelled) setAuthed(ok);
+    });
     return () => {
       cancelled = true;
     };
