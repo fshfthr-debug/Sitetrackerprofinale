@@ -92,7 +92,7 @@ export default function LandingPage() {
           <button className="landing-theme" onClick={toggleTheme} aria-label="Toggle theme">
             {theme === 'dark' ? 'Light' : 'Dark'}
           </button>
-          <a className="landing-btn landing-btn-ghost" href="/login">
+          <a className="landing-btn landing-btn-ghost" href={`${import.meta.env.BASE_URL}login`}>
             Sign In
           </a>
           <button className="landing-btn landing-btn-primary" onClick={scrollToForm}>
@@ -113,7 +113,7 @@ export default function LandingPage() {
             <button className="landing-btn landing-btn-primary landing-btn-lg" onClick={scrollToForm}>
               Request a 60-Day Site Pilot
             </button>
-            <a className="landing-btn landing-btn-ghost landing-btn-lg" href="/login">
+            <a className="landing-btn landing-btn-ghost landing-btn-lg" href={`${import.meta.env.BASE_URL}login`}>
               Sign In to Workspace
             </a>
           </div>
@@ -203,7 +203,7 @@ export default function LandingPage() {
           <p>Contact: +251 90 000 0000 · hello@sitetrackerpro.com</p>
         </div>
         <div className="landing-footer-links">
-          <a href="/login">Sign In</a>
+          <a href={`${import.meta.env.BASE_URL}login`}>Sign In</a>
           <a href="#pilot-form">Demo Walkthrough</a>
         </div>
       </footer>

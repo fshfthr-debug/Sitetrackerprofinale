@@ -22,7 +22,7 @@ export default function AuthPage({ mode }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
-      window.location.href = '/';
+      window.location.href = import.meta.env.BASE_URL;
     } catch (err) {
       setError(err && err.message ? err.message : 'Authentication failed.');
     } finally {
@@ -46,10 +46,10 @@ export default function AuthPage({ mode }) {
         <button type="submit" disabled={busy} style={{ background: 'linear-gradient(180deg,#1a8d89,#116a68)', border: '1px solid #168f8a', color: '#eafffd', borderRadius: 6, padding: '10px 16px', fontWeight: 600, cursor: 'pointer' }}>
           {busy ? 'Working…' : isRegister ? 'Register' : 'Sign In'}
         </button>
-        <a href={isRegister ? '/login' : '/register'} style={{ color: '#1fd1c8', fontSize: 13, textAlign: 'center' }}>
+        <a href={isRegister ? `${import.meta.env.BASE_URL}login` : `${import.meta.env.BASE_URL}register`} style={{ color: '#1fd1c8', fontSize: 13, textAlign: 'center' }}>
           {isRegister ? 'Already have an account? Sign in' : 'Need an account? Register'}
         </a>
-        <a href="/" style={{ color: '#9cc4c2', fontSize: 12, textAlign: 'center' }}>Back to landing</a>
+        <a href={import.meta.env.BASE_URL} style={{ color: '#9cc4c2', fontSize: 12, textAlign: 'center' }}>Back to landing</a>
       </form>
     </div>
   );

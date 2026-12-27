@@ -15,5 +15,5 @@ export async function logout(): Promise<void> {
   } catch {
     // Ignore network errors and still return to the landing page.
   }
-  window.location.href = '/';
+      window.location.href = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
 }

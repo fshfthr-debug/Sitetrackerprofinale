@@ -5,7 +5,9 @@ import AuthPage from './AuthPage.jsx';
 import { getSession } from './auth';
 
 export default function Root() {
-  const path = typeof window !== 'undefined' ? window.location.pathname : '/';
+  const base = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/';
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
+  const path = pathname.startsWith(base) ? (pathname.slice(base.length - 1) || '/') : pathname;
   const [authed, setAuthed] = useState<boolean | null>(null);
 
   useEffect(() => {
