@@ -330,20 +330,25 @@
       const p = pairs[index];
       if (!p) return;
       if (action === 'keepServer') {
-        queue.splice(queue.indexOf(p.local), 1);
+        const idx = queue.indexOf(p.local);
+        if (idx >= 0) queue.splice(idx, 1);
       } else if (action === 'keepLocal') {
-        if (p.server) queue.splice(queue.indexOf(p.server), 1);
+        const sIdx = p.server ? queue.indexOf(p.server) : -1;
+        if (sIdx >= 0) queue.splice(sIdx, 1);
         const idx = queue.indexOf(p.local);
         if (idx >= 0) { delete queue[idx].conflict; delete queue[idx].conflictWith; }
       } else if (action === 'merge') {
-        if (p.server) queue.splice(queue.indexOf(p.server), 1);
+        const sIdx = p.server ? queue.indexOf(p.server) : -1;
+        if (sIdx >= 0) queue.splice(sIdx, 1);
         const idx = queue.indexOf(p.local);
         if (idx >= 0) {
           queue[idx] = mergeCapture(p.server, p.local);
         }
       } else if (action === 'discard') {
-        if (p.server) queue.splice(queue.indexOf(p.server), 1);
-        queue.splice(queue.indexOf(p.local), 1);
+        const sIdx = p.server ? queue.indexOf(p.server) : -1;
+        if (sIdx >= 0) queue.splice(sIdx, 1);
+        const lIdx = queue.indexOf(p.local);
+        if (lIdx >= 0) queue.splice(lIdx, 1);
       }
       saveQueue();
       renderQueue();
