@@ -1,6 +1,7 @@
 import { engine, useEngineVersion } from '../engineInstance';
 import { focusCommand } from '../ui/focus';
 import type { ProjectInfo } from '../engine/projects';
+import { SYNC_BASE } from '../syncBase';
 
 interface Props {
   projects: ProjectInfo[];
@@ -41,6 +42,20 @@ export function TopBar({ projects, projectId, onProjectChange }: Props) {
         </div>
       )}
       <div className="topbar-spacer" />
+      <button
+        className="tb-btn"
+        title="Sign out"
+        onClick={async () => {
+          try {
+            await fetch(`${SYNC_BASE}/logout`, { method: 'POST', credentials: 'include' });
+          } catch {
+            // Ignore network errors and still return to the landing page.
+          }
+          window.location.href = '/';
+        }}
+      >
+        Logout
+      </button>
       <button
         className="tb-btn"
         title="Undo (Ctrl+Z)"
