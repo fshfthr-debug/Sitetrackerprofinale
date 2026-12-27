@@ -36,6 +36,22 @@ export function validateSurvey(item) {
   return null;
 }
 
+export function validateCustomForm(form, values) {
+  for (const f of form || []) {
+    if (f.required) {
+      const v = values ? values[f.name] : '';
+      if (v === undefined || v === null || String(v).trim() === '') return (f.label || f.name) + ' is required';
+    }
+  }
+  return null;
+}
+
+export function buildCustomCapture(form, values) {
+  const data = {};
+  for (const f of form || []) data[f.name] = values && values[f.name] !== undefined ? values[f.name] : '';
+  return { id: 'custom_' + Date.now(), type: 'custom', form: (form || []).map((f) => f.name), data, createdAt: new Date().toISOString() };
+}
+
 export function validateAttribute(item, pairs) {
   for (const p of pairs) {
     const idx = p.indexOf('=');

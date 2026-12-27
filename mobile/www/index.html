@@ -161,7 +161,7 @@
   </footer>
 
   <script type="module">
-    import { mergeCapture, validateProgress, validateSurvey, validateAttribute } from './logic.js';
+    import { mergeCapture, validateProgress, validateSurvey, validateAttribute, validateCustomForm, buildCustomCapture } from './logic.js';
     const STORAGE_KEY = 'stp.field.queue.v1';
     const queue = loadQueue();
     let gps = null;
@@ -577,16 +577,14 @@
     });
     document.getElementById('customSave').addEventListener('click', () => {
       const form = getCustomForm();
-      const data = {};
-      let ok = true;
+      const values = {};
       form.forEach((f) => {
         const input = document.querySelector(`[data-field="${f.name}"]`);
-        const val = input ? input.value : '';
-        if (f.required && !val.trim()) { ok = false; }
-        data[f.name] = val;
+        values[f.name] = input ? input.value : '';
       });
-      if (!ok) { alert('Required fields missing'); return; }
-      const item = { id: 'custom_' + Date.now(), type: 'custom', form: form.map((f) => f.name), data, createdAt: new Date().toISOString() };
+      const err = validateCustomForm(form, values);
+      if (err) { alert(err); return; }
+      const item = buildCustomCapture(form, values);
       queue.push(item);
       saveQueue();
       renderQueue();
