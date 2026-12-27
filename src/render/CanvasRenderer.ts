@@ -102,6 +102,7 @@ export class CanvasRenderer {
     private canvas: HTMLCanvasElement,
     private engine: DrawingEngine,
     private sessionId: string,
+    private cullMarginPx: number = 64,
   ) {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D context unavailable.');
@@ -620,7 +621,7 @@ export class CanvasRenderer {
     if (!s) return null;
     const tl = this.engine.screenToWorld(s, { x: 0, y: 0 });
     const br = this.engine.screenToWorld(s, { x: this.width, y: this.height });
-    const margin = 32 / Math.max(scale || s.view.scale, 1e-6);
+    const margin = this.cullMarginPx / Math.max(scale || s.view.scale, 1e-6);
     return {
       minX: Math.min(tl.x, br.x) - margin,
       minY: Math.min(tl.y, br.y) - margin,
