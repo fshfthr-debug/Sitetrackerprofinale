@@ -11,7 +11,7 @@ const LANGUAGES = [
 
 const SYNC_BASE =
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_SYNC_URL) ||
-  'https://sitetrackerprofinale-caqf.onrender.com';
+  'https://sitetrackerpro-sync.sitetrackerpro.workers.dev';
 
 export default function LandingPage() {
   const [theme, setTheme] = useState(() => {
