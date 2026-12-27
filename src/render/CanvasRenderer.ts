@@ -36,7 +36,7 @@ const BG = '#052024';
 const ACCENT = '#48f2e2';
 const SNAP_COLOR = '#ffd166';
 
-function gisGeometryBounds(g: GisGeometry): { minX: number; minY: number; maxX: number; maxY: number } | null {
+function gisGeometryBounds(g: GisGeometry): Bounds | null {
   const state = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
   const walk = (v: unknown) => {
     if (Array.isArray(v)) {
@@ -57,7 +57,7 @@ function gisGeometryBounds(g: GisGeometry): { minX: number; minY: number; maxX: 
   return { minX: state.minX, minY: state.minY, maxX: state.maxX, maxY: state.maxY };
 }
 
-function entityWorldBounds(g: Geometry): { minX: number; minY: number; maxX: number; maxY: number } | null {
+function entityWorldBounds(g: Geometry): Bounds | null {
   if (g.kind === 'line') {
     return {
       minX: Math.min(g.a.x, g.b.x),
@@ -85,6 +85,8 @@ function entityWorldBounds(g: Geometry): { minX: number; minY: number; maxX: num
   if (g.kind === 'text') return { minX: g.at.x, minY: g.at.y, maxX: g.at.x, maxY: g.at.y };
   return null;
 }
+
+type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
 
 export class CanvasRenderer {
   private ctx: CanvasRenderingContext2D;
@@ -608,15 +610,12 @@ export class CanvasRenderer {
     }
   }
 
-  private intersectsBounds(
-    b: { minX: number; minY: number; maxX: number; maxY: number } | null,
-    vb: { minX: number; minY: number; maxX: number; maxY: number } | null,
-  ): boolean {
+  private intersectsBounds(b: Bounds | null, vb: Bounds | null): boolean {
     if (!b || !vb) return true;
     return b.maxX >= vb.minX && b.minX <= vb.maxX && b.maxY >= vb.minY && b.minY <= vb.maxY;
   }
 
-  private viewportWorldBounds(scale: number): { minX: number; minY: number; maxX: number; maxY: number } | null {
+  private viewportWorldBounds(scale: number): Bounds | null {
     const s = this.session();
     if (!s) return null;
     const tl = this.engine.screenToWorld(s, { x: 0, y: 0 });
@@ -630,7 +629,7 @@ export class CanvasRenderer {
     };
   }
 
-  private surfaceWorldBounds(surf: TerrainSurface): { minX: number; minY: number; maxX: number; maxY: number } | null {
+  private surfaceWorldBounds(surf: TerrainSurface): Bounds | null {
     const upd = (p: { x: number; y: number }, state: { minX: number; minY: number; maxX: number; maxY: number }) => {
       if (p.x < state.minX) state.minX = p.x;
       if (p.y < state.minY) state.minY = p.y;
@@ -646,7 +645,7 @@ export class CanvasRenderer {
     return { minX: state.minX, minY: state.minY, maxX: state.maxX, maxY: state.maxY };
   }
 
-  private alignmentWorldBounds(a: Alignment): { minX: number; minY: number; maxX: number; maxY: number } | null {
+  private alignmentWorldBounds(a: Alignment): Bounds | null {
     const state = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
     const upd = (p: { x: number; y: number }) => {
       if (p.x < state.minX) state.minX = p.x;
