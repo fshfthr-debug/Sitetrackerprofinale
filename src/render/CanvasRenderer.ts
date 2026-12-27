@@ -4,13 +4,14 @@
  */
 import type { DrawingEngine, Session } from '../engine/engine';
 import type { DrawingDocument } from '../engine/core/document';
+import type { TerrainSurface } from '../engine/core/terrain';
 import type { Entity, Geometry, Layer } from '../engine/core/types';
 import { gisLayerDisplay, type GisFeature, type GisGeometry, type GisLayer } from '../engine/core/gis';
 import { arcFrom3Points, geometryGripPoints, sampleGeometry } from '../engine/core/geometry';
 import { transformGeometryGeoref } from '../engine/core/georef';
 import { dist, type Vec2 } from '../engine/core/vec';
 import { formatLevel } from '../engine/core/contours';
-import { alignmentLength, pointAtAlignment, distanceToStationValue } from '../engine/core/alignment';
+import { alignmentLength, pointAtAlignment, distanceToStationValue, type Alignment } from '../engine/core/alignment';
 
 const DASH_PX: Record<string, number[]> = {
   continuous: [],
@@ -148,18 +149,13 @@ export class CanvasRenderer {
     const ordered = doc.orderedLayers();
     const rank = new Map<string, number>();
     ordered.forEach((l, i) => rank.set(l.id, i));
-    const tl = this.engine.screenToWorld(s, { x: 0, y: 0 });
-    const br = this.engine.screenToWorld(s, { x: this.width, y: this.height });
-    const margin = 64 / Math.max(s.view.scale, 1e-6);
-    const vx0 = Math.min(tl.x, br.x) - margin;
-    const vx1 = Math.max(tl.x, br.x) + margin;
-    const vy0 = Math.min(tl.y, br.y) - margin;
-    const vy1 = Math.max(tl.y, br.y) + margin;
+    const vb = this.viewportWorldBounds(s.view.scale);
     const entities = doc.entityList().filter((e) => {
       if (!doc.isEntityVisible(e)) return false;
+      if (!vb) return true;
       const b = entityWorldBounds(e.geometry);
       if (!b) return true;
-      return b.maxX >= vx0 && b.minX <= vx1 && b.maxY >= vy0 && b.minY <= vy1;
+      return b.maxX >= vb.minX && b.minX <= vb.maxX && b.maxY >= vb.minY && b.minY <= vb.maxY;
     });
     entities.sort((a, b) => (rank.get(a.layerId) ?? 0) - (rank.get(b.layerId) ?? 0));
     const selected = s.selection;
@@ -425,16 +421,7 @@ export class CanvasRenderer {
     const surfaces = doc.orderedSurfaces();
     if (!surfaces.length) return;
     const session = this.session();
-    let vx0 = -Infinity, vx1 = Infinity, vy0 = -Infinity, vy1 = Infinity;
-    if (session) {
-      const tl = this.engine.screenToWorld(session, { x: 0, y: 0 });
-      const br = this.engine.screenToWorld(session, { x: this.width, y: this.height });
-      const margin = 64 / Math.max(session.view.scale, 1e-6);
-      vx0 = Math.min(tl.x, br.x) - margin;
-      vx1 = Math.max(tl.x, br.x) + margin;
-      vy0 = Math.min(tl.y, br.y) - margin;
-      vy1 = Math.max(tl.y, br.y) + margin;
-    }
+    const vb = session ? this.viewportWorldBounds(session.view.scale) : null;
     const ctx = this.ctx;
     const strokePolyline = (pts: Vec2[], closed: boolean, close: boolean) => {
       if (pts.length < 2) return;
@@ -449,9 +436,9 @@ export class CanvasRenderer {
     };
     for (const s of surfaces) {
       if (!s.points.length && !s.triangles.length) continue;
-      if (session) {
+      if (vb) {
         const b = this.surfaceWorldBounds(s);
-        if (b && (b.maxX < vx0 || b.minX > vx1 || b.maxY < vy0 || b.minY > vy1)) continue;
+        if (b && (b.maxX < vb.minX || b.minX > vb.maxX || b.maxY < vb.minY || b.minY > vb.maxY)) continue;
       }
       const selected = this.engine.selectedSurfaceId === s.id;
       const display = { showTin: true, showPoints: true, showBreaklines: true, showContours: true, showBoundary: true, ...(s.display ?? {}) };
@@ -539,24 +526,15 @@ export class CanvasRenderer {
     const alignments = doc.orderedAlignments();
     if (!alignments.length) return;
     const session = this.session();
-    let ax0 = -Infinity, ax1 = Infinity, ay0 = -Infinity, ay1 = Infinity;
-    if (session) {
-      const tl = this.engine.screenToWorld(session, { x: 0, y: 0 });
-      const br = this.engine.screenToWorld(session, { x: this.width, y: this.height });
-      const margin = 64 / Math.max(session.view.scale, 1e-6);
-      ax0 = Math.min(tl.x, br.x) - margin;
-      ax1 = Math.max(tl.x, br.x) + margin;
-      ay0 = Math.min(tl.y, br.y) - margin;
-      ay1 = Math.max(tl.y, br.y) + margin;
-    }
+    const vb = session ? this.viewportWorldBounds(session.view.scale) : null;
     const ctx = this.ctx;
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     for (const a of alignments) {
-      if (session) {
+      if (vb) {
         const b = this.alignmentWorldBounds(a);
-        if (b && (b.maxX < ax0 || b.minX > ax1 || b.maxY < ay0 || b.minY > ay1)) continue;
+        if (b && (b.maxX < vb.minX || b.minX > vb.maxX || b.maxY < vb.minY || b.minY > vb.maxY)) continue;
       }
       const L = alignmentLength(a);
       const steps = Math.max(2, Math.ceil(L));
@@ -612,7 +590,21 @@ export class CanvasRenderer {
     }
   }
 
-  private surfaceWorldBounds(surf: any): { minX: number; minY: number; maxX: number; maxY: number } | null {
+  private viewportWorldBounds(scale: number): { minX: number; minY: number; maxX: number; maxY: number } | null {
+    const s = this.session();
+    if (!s) return null;
+    const tl = this.engine.screenToWorld(s, { x: 0, y: 0 });
+    const br = this.engine.screenToWorld(s, { x: this.width, y: this.height });
+    const margin = 64 / Math.max(scale || s.view.scale, 1e-6);
+    return {
+      minX: Math.min(tl.x, br.x) - margin,
+      minY: Math.min(tl.y, br.y) - margin,
+      maxX: Math.max(tl.x, br.x) + margin,
+      maxY: Math.max(tl.y, br.y) + margin,
+    };
+  }
+
+  private surfaceWorldBounds(surf: TerrainSurface): { minX: number; minY: number; maxX: number; maxY: number } | null {
     const upd = (p: { x: number; y: number }, state: { minX: number; minY: number; maxX: number; maxY: number }) => {
       if (p.x < state.minX) state.minX = p.x;
       if (p.y < state.minY) state.minY = p.y;
@@ -628,7 +620,7 @@ export class CanvasRenderer {
     return { minX: state.minX, minY: state.minY, maxX: state.maxX, maxY: state.maxY };
   }
 
-  private alignmentWorldBounds(a: any): { minX: number; minY: number; maxX: number; maxY: number } | null {
+  private alignmentWorldBounds(a: Alignment): { minX: number; minY: number; maxX: number; maxY: number } | null {
     const state = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
     const upd = (p: { x: number; y: number }) => {
       if (p.x < state.minX) state.minX = p.x;
