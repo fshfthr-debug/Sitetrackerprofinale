@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { engine, useEngineVersion } from '../engineInstance';
+import { computeRiskScore } from '../engine/core/riskScore';
+import { SYNC_BASE } from '../syncBase';
 import { downloadText, safeFileName } from '../actions';
 import { formatCostNumber } from '../engine/core/costing';
 import type { ProgressMethod } from '../engine/core/planning';
@@ -52,6 +54,7 @@ export function ProgressPanel() {
   const [scurveEnd, setScurveEnd] = useState('');
   const [scurvePeriod, setScurvePeriod] = useState<SCurvePeriod>('weekly');
   const [scurveResult, setScurveResult] = useState<SCurveResult | null>(null);
+  const [fieldCaptures, setFieldCaptures] = useState<any[]>([]);
   const [scurveError, setScurveError] = useState<string | null>(null);
 
   const planning = engine.hasActiveSession ? engine.doc.state.planning : null;
@@ -86,6 +89,28 @@ export function ProgressPanel() {
       setRecordForm((f) => ({ ...f, activityId: activities[0].id }));
     }
   }, [activities.length]);
+
+  useEffect(() => {
+    const projectId = doc.state.projectId;
+    if (!projectId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${SYNC_BASE}/sync`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ projectId, captures: [] }),
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled) setFieldCaptures(Array.isArray(data.captures) ? data.captures : []);
+      } catch {
+        // Ignore network/auth errors; risk score falls back to EVM only.
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [doc.state.projectId]);
 
   useEffect(() => {
     const base = perf.activeBaseline;
@@ -392,13 +417,19 @@ export function ProgressPanel() {
         {(() => {
           const spi = perf.metrics.spi.value;
           const cpi = perf.metrics.cpi.value;
-          let score = 0;
-          if (spi !== null && spi < 0.95) score += 20;
-          if (cpi !== null && cpi < 0.95) score += 20;
-          score += Math.min(30, perf.schedule.behindIds.length * 10);
-          if (perf.schedule.delayedCriticalIds.length > 0) score += 20;
-          score = Math.min(100, score);
-          const level = score >= 60 ? 'High' : score >= 30 ? 'Medium' : 'Low';
+          const trends = {
+            conflictCount: fieldCaptures.filter((c) => c && c.conflict).length,
+            lowProgressCount: fieldCaptures.filter((c) => c && c.type === 'progress' && Number(c.percentComplete) < 50).length,
+            missingDataCount: fieldCaptures.filter((c) => {
+              if (!c || typeof c !== 'object') return true;
+              if (c.type === 'progress' && !c.activityId) return true;
+              if (c.type === 'survey' && (!Number.isFinite(c.x) || !Number.isFinite(c.y))) return true;
+              return false;
+            }).length,
+          };
+          const result = computeRiskScore({ spi, cpi, behindCount: perf.schedule.behindIds.length, delayedCriticalCount: perf.schedule.delayedCriticalIds.length, captureTrends: trends });
+          const score = result.score;
+          const level = result.level;
           return (
             <div className="cost-lines">
               <div className="cost-line"><span>Risk score</span><span className="val">{score} / 100 ({level})</span></div>
