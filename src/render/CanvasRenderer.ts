@@ -424,6 +424,17 @@ export class CanvasRenderer {
   private drawSurfaces(doc: DrawingDocument, W: (p: Vec2) => Vec2, scale: number): void {
     const surfaces = doc.orderedSurfaces();
     if (!surfaces.length) return;
+    const session = this.session();
+    let vx0 = -Infinity, vx1 = Infinity, vy0 = -Infinity, vy1 = Infinity;
+    if (session) {
+      const tl = this.engine.screenToWorld(session, { x: 0, y: 0 });
+      const br = this.engine.screenToWorld(session, { x: this.width, y: this.height });
+      const margin = 64 / Math.max(session.view.scale, 1e-6);
+      vx0 = Math.min(tl.x, br.x) - margin;
+      vx1 = Math.max(tl.x, br.x) + margin;
+      vy0 = Math.min(tl.y, br.y) - margin;
+      vy1 = Math.max(tl.y, br.y) + margin;
+    }
     const ctx = this.ctx;
     const strokePolyline = (pts: Vec2[], closed: boolean, close: boolean) => {
       if (pts.length < 2) return;
@@ -438,6 +449,10 @@ export class CanvasRenderer {
     };
     for (const s of surfaces) {
       if (!s.points.length && !s.triangles.length) continue;
+      if (session) {
+        const b = this.surfaceWorldBounds(s);
+        if (b && (b.maxX < vx0 || b.minX > vx1 || b.maxY < vy0 || b.minY > vy1)) continue;
+      }
       const selected = this.engine.selectedSurfaceId === s.id;
       const display = { showTin: true, showPoints: true, showBreaklines: true, showContours: true, showBoundary: true, ...(s.display ?? {}) };
       ctx.save();
@@ -523,11 +538,26 @@ export class CanvasRenderer {
   private drawAlignments(doc: DrawingDocument, W: (p: Vec2) => Vec2): void {
     const alignments = doc.orderedAlignments();
     if (!alignments.length) return;
+    const session = this.session();
+    let ax0 = -Infinity, ax1 = Infinity, ay0 = -Infinity, ay1 = Infinity;
+    if (session) {
+      const tl = this.engine.screenToWorld(session, { x: 0, y: 0 });
+      const br = this.engine.screenToWorld(session, { x: this.width, y: this.height });
+      const margin = 64 / Math.max(session.view.scale, 1e-6);
+      ax0 = Math.min(tl.x, br.x) - margin;
+      ax1 = Math.max(tl.x, br.x) + margin;
+      ay0 = Math.min(tl.y, br.y) - margin;
+      ay1 = Math.max(tl.y, br.y) + margin;
+    }
     const ctx = this.ctx;
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     for (const a of alignments) {
+      if (session) {
+        const b = this.alignmentWorldBounds(a);
+        if (b && (b.maxX < ax0 || b.minX > ax1 || b.maxY < ay0 || b.minY > ay1)) continue;
+      }
       const L = alignmentLength(a);
       const steps = Math.max(2, Math.ceil(L));
       const pts: Vec2[] = [];
@@ -580,6 +610,42 @@ export class CanvasRenderer {
       ctx.moveTo(c.x, c.y - 3.5);
       ctx.lineTo(c.x, c.y + 3.5);
     }
+  }
+
+  private surfaceWorldBounds(surf: any): { minX: number; minY: number; maxX: number; maxY: number } | null {
+    const upd = (p: { x: number; y: number }, state: { minX: number; minY: number; maxX: number; maxY: number }) => {
+      if (p.x < state.minX) state.minX = p.x;
+      if (p.y < state.minY) state.minY = p.y;
+      if (p.x > state.maxX) state.maxX = p.x;
+      if (p.y > state.maxY) state.maxY = p.y;
+    };
+    const state = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    for (const p of surf.points ?? []) upd(p, state);
+    if (surf.boundary) for (const v of surf.boundary.vertices) upd(v, state);
+    for (const h of surf.holes ?? []) for (const v of h.vertices) upd(v, state);
+    for (const b of surf.breaklines ?? []) for (const v of b.vertices) upd(v, state);
+    if (!isFinite(state.minX)) return null;
+    return { minX: state.minX, minY: state.minY, maxX: state.maxX, maxY: state.maxY };
+  }
+
+  private alignmentWorldBounds(a: any): { minX: number; minY: number; maxX: number; maxY: number } | null {
+    const state = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    const upd = (p: { x: number; y: number }) => {
+      if (p.x < state.minX) state.minX = p.x;
+      if (p.y < state.minY) state.minY = p.y;
+      if (p.x > state.maxX) state.maxX = p.x;
+      if (p.y > state.maxY) state.maxY = p.y;
+    };
+    for (const e of a.entities ?? []) {
+      if (e.kind === 'tangent') { upd(e.start); upd(e.end); }
+      else if (e.kind === 'circular') {
+        upd({ x: e.center.x - e.radius, y: e.center.y - e.radius });
+        upd({ x: e.center.x + e.radius, y: e.center.y + e.radius });
+        upd(e.start); upd(e.end);
+      } else if (e.kind === 'spiral') { upd(e.start); upd(e.end); }
+    }
+    if (!isFinite(state.minX)) return null;
+    return { minX: state.minX, minY: state.minY, maxX: state.maxX, maxY: state.maxY };
   }
 
   private drawEntity(
