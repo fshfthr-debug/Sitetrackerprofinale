@@ -278,6 +278,28 @@
       el.innerHTML = queue.map((q) => `<div class="item"><strong>${q.type.toUpperCase()} ${q.id}</strong><span class="small">${q.createdAt}</span></div>`).join('');
     }
 
+    function mergeCapture(server, local) {
+      const base = server ? { ...server } : {};
+      if (!local) return base;
+      const pick = (field) => {
+        const v = local[field];
+        if (v === undefined || v === null) return;
+        if (typeof v === 'string' && v.trim() === '') return;
+        base[field] = v;
+      };
+      ['activityId', 'reportingDate', 'percentComplete', 'actualStartDate', 'actualFinishDate',
+       'pointId', 'x', 'y', 'z', 'kind', 'notes', 'photo', 'gps'].forEach(pick);
+      if (local.data && typeof local.data === 'object') {
+        base.data = { ...(base.data || {}), ...local.data };
+      }
+      if (server && server.notes && local.notes && server.notes !== local.notes) {
+        base.notes = server.notes + '\n---\n' + local.notes;
+      }
+      if (!local.photo && server && server.photo) base.photo = server.photo;
+      base.conflict = false;
+      delete base.conflictWith;
+      return base;
+    }
     function conflictPairs() {
       const conflicts = queue.filter((q) => q.conflict);
       return conflicts.map((c) => ({ local: c, server: queue.find((q) => q.id === c.conflictWith) || null }));
@@ -317,8 +339,7 @@
         if (p.server) queue.splice(queue.indexOf(p.server), 1);
         const idx = queue.indexOf(p.local);
         if (idx >= 0) {
-          queue[idx] = { ...p.server, ...p.local, conflict: false, conflictWith: undefined };
-          delete queue[idx].conflictWith;
+          queue[idx] = mergeCapture(p.server, p.local);
         }
       } else if (action === 'discard') {
         if (p.server) queue.splice(queue.indexOf(p.server), 1);
