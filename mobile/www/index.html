@@ -136,6 +136,28 @@
     <section id="customSection" style="display:none">
       <div class="card">
         <h2>Custom capture</h2>
+        <div class="card">
+          <h3>Form builder</h3>
+          <div class="cost-grid-2">
+            <input id="bfName" class="cost-input" placeholder="Field name" />
+            <input id="bfLabel" class="cost-input" placeholder="Label" />
+          </div>
+          <div class="cost-grid-2" style="margin-top:6px">
+            <select id="bfType" class="cost-select">
+              <option value="text">Text</option>
+              <option value="number">Number</option>
+              <option value="textarea">Textarea</option>
+              <option value="select">Select</option>
+            </select>
+            <label class="small"><input type="checkbox" id="bfRequired" /> Required</label>
+          </div>
+          <input id="bfOptions" class="cost-input" placeholder="Options (comma, for select)" style="margin-top:6px" />
+          <div class="row" style="margin-top:6px">
+            <button id="bfAdd">Add field</button>
+            <button id="bfSave">Save form</button>
+          </div>
+          <div id="bfList" class="list" style="margin-top:6px"></div>
+        </div>
         <div id="customForm"></div>
         <div class="row" style="margin-top:8px">
           <button id="customSave">Save to queue</button>
@@ -570,6 +592,41 @@
         return `<label class="cost-field">${f.label}${f.required ? ' *' : ''}<input class="cost-input" data-field="${f.name}" type="${f.type || 'text'}"></label>`;
       }).join('');
     }
+    let builderFields = getCustomForm().slice();
+    function renderBuilderList() {
+      const el = document.getElementById('bfList');
+      el.innerHTML = builderFields.map((f, i) => `<div class="cost-line"><span>${f.label || f.name} (${f.type})${f.required ? ' *' : ''}</span><button data-del="${i}">Delete</button></div>`).join('');
+      el.querySelectorAll('button[data-del]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const i = Number(b.getAttribute('data-del'));
+          builderFields.splice(i, 1);
+          renderBuilderList();
+        });
+      });
+    }
+    document.getElementById('bfAdd').addEventListener('click', () => {
+      const name = document.getElementById('bfName').value.trim();
+      const label = document.getElementById('bfLabel').value.trim() || name;
+      const type = document.getElementById('bfType').value;
+      const required = document.getElementById('bfRequired').checked;
+      const options = document.getElementById('bfOptions').value.split(',').map((s) => s.trim()).filter(Boolean);
+      if (!name) { alert('Field name required'); return; }
+      if (builderFields.some((f) => f.name === name)) { alert('Field name already used'); return; }
+      const field = { name, label, type, required };
+      if (type === 'select') field.options = options.length ? options : ['Option 1'];
+      builderFields.push(field);
+      renderBuilderList();
+      document.getElementById('bfName').value = '';
+      document.getElementById('bfLabel').value = '';
+      document.getElementById('bfOptions').value = '';
+    });
+    document.getElementById('bfSave').addEventListener('click', () => {
+      localStorage.setItem(CUSTOM_FORM_KEY, JSON.stringify(builderFields));
+      renderCustom();
+      document.getElementById('customStatus').textContent = 'Form saved.';
+    });
+    renderBuilderList();
+
     document.getElementById('customLoadSample').addEventListener('click', () => {
       localStorage.setItem(CUSTOM_FORM_KEY, JSON.stringify(sampleCustomForm));
       renderCustom();

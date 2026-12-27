@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stp-field-capture-v25';
+const CACHE_NAME = 'stp-field-capture-v26';
 const APP_SHELL = ['./index.html', './logic.js', './manifest.json', './icon.svg', './icon.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
