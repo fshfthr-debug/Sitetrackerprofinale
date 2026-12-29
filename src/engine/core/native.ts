@@ -10,6 +10,13 @@
  *        (transform, inverse, residuals, RMS, audit metadata). v1/v2 files are migrated on load.
  *   v4 — Phase 6 Survey & Terrain: engineering surfaces (points, CRS, boundaries, breaklines,
  *        TIN, contours, metadata, provenance, validation). v1–v3 files are migrated on load.
+ *   v5 — Phase 7 Civil design: horizontal alignments and vertical profiles. v1–v4 files are migrated on load.
+ *   v6 — Phase 7.2 Civil design criteria. v1–v5 files are migrated on load.
+ *   v7 — Phase 8 Road corridor and road assembly foundations. v1–v6 files are migrated on load.
+ *   v8 — Pavement layer visibility view state. v1–v7 files are migrated on load.
+ *   v9 — Bill of quantities (BOQ) persistence. v1–v8 files are migrated on load.
+ *   v10 — Construction cost estimation (estimates, rate library, cost settings). v1–v9 files are migrated on load.
+ *   v11 — Resource planning, productivity, WBS, scheduling, cash flow and actual records. v1–v10 files are migrated on load.
  */
 import { DrawingDocument, type AuditEntry } from './document';
 import { nowIso } from './ids';
@@ -28,6 +35,18 @@ import { validateGeometry } from './geometry';
 import { normalizeCrsCode, tryDescribeCrs } from './crs';
 import { sanitizeGisLayer, type GisLayer } from './gis';
 import { sanitizeSurface, type TerrainSurface } from './terrain';
+import { sanitizeAlignment, type Alignment } from './alignment';
+import { sanitizeVerticalProfile, type VerticalProfile } from './vertical';
+import { sanitizeCivilDesignCriteria, type CivilDesignCriteria } from './criteria';
+import { sanitizeRoadAssembly, type RoadAssembly } from './assembly';
+import { sanitizeCorridor, type Corridor } from './corridor';
+import type { BoqItem } from './boq';
+import type { AttributeRecord } from './document';
+import { sanitizeCosting, type CostingState } from './costing';
+import { sanitizePlanning } from './planningSanitize';
+import type { PlanningState } from './planning';
+import { sanitizeProgress } from './progressSanitize';
+import type { ProgressState } from './progress';
 import {
   sanitizeGeorefRecord,
   type ControlPoint,
@@ -35,7 +54,7 @@ import {
 } from './georef';
 
 export const NATIVE_FORMAT = 'SiteTrackerPro.Drawing';
-export const NATIVE_VERSION = 4;
+export const NATIVE_VERSION = 12;
 
 export interface NativeDrawing {
   format: typeof NATIVE_FORMAT;
@@ -61,7 +80,31 @@ export interface NativeDrawing {
   georef: GeorefRecord | null;
   surfaces: TerrainSurface[];
   surfaceOrder: string[];
+  alignments: Alignment[];
+  alignmentOrder: string[];
+  profiles: VerticalProfile[];
+  profileOrder: string[];
+  criteria: CivilDesignCriteria[];
+  criteriaOrder: string[];
+  assemblies: RoadAssembly[];
+  assemblyOrder: string[];
+  corridors: Corridor[];
+  corridorOrder: string[];
   audit: AuditEntry[];
+  /** View-state data that does not affect geometry. Optional for v7 compatibility. */
+  viewState?: {
+    hiddenPavementLayers?: string[];
+  };
+  /** Bill of quantities / quantity takeoff rows. Optional for v8 compatibility. */
+  boq?: BoqItem[];
+  /** Cost estimates, rate library and project cost settings. Optional for v9 compatibility. */
+  costing?: CostingState;
+  /** Resource planning, productivity, WBS, scheduling, cash flow and actual records. Optional for v10 compatibility. */
+  planning?: PlanningState;
+  /** Progress records, baselines and forecast settings. Optional for v11 compatibility. */
+  progress?: ProgressState;
+  /** Attribute data collection records. Optional for v12 compatibility. */
+  attributeRecords?: AttributeRecord[];
 }
 
 /** Migration steps: each entry upgrades the raw object from the keyed version to key + 1. */
@@ -84,6 +127,53 @@ const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string
     version: 4,
     surfaces: raw.surfaces ?? [],
     surfaceOrder: raw.surfaceOrder ?? [],
+  }),
+  4: (raw) => ({
+    ...raw,
+    version: 5,
+    alignments: raw.alignments ?? [],
+    alignmentOrder: raw.alignmentOrder ?? [],
+    profiles: raw.profiles ?? [],
+    profileOrder: raw.profileOrder ?? [],
+  }),
+  5: (raw) => ({
+    ...raw,
+    version: 6,
+    criteria: raw.criteria ?? [],
+    criteriaOrder: raw.criteriaOrder ?? [],
+  }),
+  6: (raw) => ({
+    ...raw,
+    version: 7,
+    assemblies: raw.assemblies ?? [],
+    assemblyOrder: raw.assemblyOrder ?? [],
+    corridors: raw.corridors ?? [],
+    corridorOrder: raw.corridorOrder ?? [],
+  }),
+  7: (raw) => ({
+    ...raw,
+    version: 8,
+    viewState: raw.viewState ?? { hiddenPavementLayers: [] },
+  }),
+  8: (raw) => ({
+    ...raw,
+    version: 9,
+    boq: Array.isArray(raw.boq) ? raw.boq : [],
+  }),
+  9: (raw) => ({
+    ...raw,
+    version: 10,
+    costing: raw.costing,
+  }),
+  10: (raw) => ({
+    ...raw,
+    version: 11,
+    planning: raw.planning,
+  }),
+  11: (raw) => ({
+    ...raw,
+    version: 12,
+    progress: raw.progress,
   }),
 };
 
@@ -136,7 +226,25 @@ export function serializeDocument(doc: DrawingDocument): NativeDrawing {
     georef: s.georef ? (JSON.parse(JSON.stringify(s.georef)) as GeorefRecord) : null,
     surfaces: doc.orderedSurfaces().map((surface) => JSON.parse(JSON.stringify(surface)) as TerrainSurface),
     surfaceOrder: [...s.surfaceOrder],
+    alignments: doc.orderedAlignments().map((a) => JSON.parse(JSON.stringify(a)) as Alignment),
+    alignmentOrder: [...s.alignmentOrder],
+    profiles: doc.orderedProfiles().map((p) => JSON.parse(JSON.stringify(p)) as VerticalProfile),
+    profileOrder: [...s.profileOrder],
+    criteria: doc.orderedCriteria().map((c) => JSON.parse(JSON.stringify(c)) as CivilDesignCriteria),
+    criteriaOrder: [...s.criteriaOrder],
+    assemblies: doc.orderedAssemblies().map((a) => JSON.parse(JSON.stringify(a)) as RoadAssembly),
+    assemblyOrder: [...s.assemblyOrder],
+    corridors: doc.orderedCorridors().map((c) => JSON.parse(JSON.stringify(c)) as Corridor),
+    corridorOrder: [...s.corridorOrder],
+    attributeRecords: s.attributeRecords.map((r) => ({ ...r, data: { ...r.data } })),
     audit: s.audit.slice(-200).map((a) => ({ ...a })),
+    viewState: {
+      hiddenPavementLayers: [...s.viewState.hiddenPavementLayers],
+    },
+    boq: s.boq.map((item) => ({ ...item })),
+    costing: JSON.parse(JSON.stringify(s.costing)) as CostingState,
+    planning: JSON.parse(JSON.stringify(s.planning)) as PlanningState,
+    progress: JSON.parse(JSON.stringify(s.progress)) as ProgressState,
   };
 }
 
@@ -391,6 +499,104 @@ export function documentFromNative(raw: unknown): { doc: DrawingDocument; warnin
     : surfaces.map((s) => s.id);
   for (const s of surfaces) if (!surfaceOrder.includes(s.id)) surfaceOrder.push(s.id);
 
+  const alignments: Alignment[] = [];
+  const alignmentIds = new Set<string>();
+  if (Array.isArray(data.alignments)) {
+    for (const rawA of data.alignments) {
+      const a = sanitizeAlignment(rawA, warnings);
+      if (!a) continue;
+      if (alignmentIds.has(a.id)) { warnings.push(`Skipped duplicate alignment id "${a.id}".`); continue; }
+      alignmentIds.add(a.id);
+      alignments.push(a);
+    }
+  } else if (data.alignments !== undefined) {
+    warnings.push('Alignments field was invalid and was ignored.');
+  }
+  const alignmentOrder = Array.isArray(data.alignmentOrder)
+    ? data.alignmentOrder.filter((id): id is string => typeof id === 'string' && alignmentIds.has(id))
+    : alignments.map((a) => a.id);
+  for (const a of alignments) if (!alignmentOrder.includes(a.id)) alignmentOrder.push(a.id);
+
+  const profiles: VerticalProfile[] = [];
+  const profileIds = new Set<string>();
+  if (Array.isArray(data.profiles)) {
+    for (const rawP of data.profiles) {
+      const p = sanitizeVerticalProfile(rawP, warnings);
+      if (!p) continue;
+      if (profileIds.has(p.id)) { warnings.push(`Skipped duplicate profile id "${p.id}".`); continue; }
+      profileIds.add(p.id);
+      profiles.push(p);
+    }
+  } else if (data.profiles !== undefined) {
+    warnings.push('Profiles field was invalid and was ignored.');
+  }
+  const profileOrder = Array.isArray(data.profileOrder)
+    ? data.profileOrder.filter((id): id is string => typeof id === 'string' && profileIds.has(id))
+    : profiles.map((p) => p.id);
+  for (const p of profiles) if (!profileOrder.includes(p.id)) profileOrder.push(p.id);
+
+  const criteria: CivilDesignCriteria[] = [];
+  const criteriaIds = new Set<string>();
+  if (Array.isArray(data.criteria)) {
+    for (const rawC of data.criteria) {
+      const c = sanitizeCivilDesignCriteria(rawC, warnings);
+      if (!c) continue;
+      if (criteriaIds.has(c.id)) { warnings.push(`Skipped duplicate criteria id "${c.id}".`); continue; }
+      criteriaIds.add(c.id);
+      criteria.push(c);
+    }
+  } else if (data.criteria !== undefined) {
+    warnings.push('Design criteria field was invalid and was ignored.');
+  }
+  const criteriaOrder = Array.isArray(data.criteriaOrder)
+    ? data.criteriaOrder.filter((id): id is string => typeof id === 'string' && criteriaIds.has(id))
+    : criteria.map((c) => c.id);
+  for (const c of criteria) if (!criteriaOrder.includes(c.id)) criteriaOrder.push(c.id);
+
+  const assemblies: RoadAssembly[] = [];
+  const assemblyIds = new Set<string>();
+  if (Array.isArray(data.assemblies)) {
+    for (const rawA of data.assemblies) {
+      const a = sanitizeRoadAssembly(rawA, warnings);
+      if (!a) continue;
+      if (assemblyIds.has(a.id)) { warnings.push(`Skipped duplicate assembly id "${a.id}".`); continue; }
+      assemblyIds.add(a.id);
+      assemblies.push(a);
+    }
+  } else if (data.assemblies !== undefined) {
+    warnings.push('Road assemblies field was invalid and was ignored.');
+  }
+  const assemblyOrder = Array.isArray(data.assemblyOrder)
+    ? data.assemblyOrder.filter((id): id is string => typeof id === 'string' && assemblyIds.has(id))
+    : assemblies.map((a) => a.id);
+  for (const a of assemblies) if (!assemblyOrder.includes(a.id)) assemblyOrder.push(a.id);
+
+  const corridors: Corridor[] = [];
+  const corridorIds = new Set<string>();
+  if (Array.isArray(data.corridors)) {
+    for (const rawC of data.corridors) {
+      const c = sanitizeCorridor(rawC, warnings);
+      if (!c) continue;
+      if (corridorIds.has(c.id)) { warnings.push(`Skipped duplicate corridor id "${c.id}".`); continue; }
+      corridorIds.add(c.id);
+      corridors.push(c);
+    }
+  } else if (data.corridors !== undefined) {
+    warnings.push('Road corridors field was invalid and was ignored.');
+  }
+  const corridorOrder = Array.isArray(data.corridorOrder)
+    ? data.corridorOrder.filter((id): id is string => typeof id === 'string' && corridorIds.has(id))
+    : corridors.map((c) => c.id);
+  for (const c of corridors) if (!corridorOrder.includes(c.id)) corridorOrder.push(c.id);
+
+  const costing = sanitizeCosting(data.costing, warnings);
+  const planning = sanitizePlanning(data.planning, warnings);
+  const progress = sanitizeProgress(data.progress, warnings);
+  const attributeRecords = Array.isArray(data.attributeRecords)
+    ? data.attributeRecords.filter((r) => r && typeof r === 'object' && typeof (r as AttributeRecord).id === 'string' && typeof (r as AttributeRecord).kind === 'string')
+        .map((r) => ({ ...(r as AttributeRecord), data: { ...(r as AttributeRecord).data } }))
+    : [];
+
   const doc = new DrawingDocument({
     id: typeof data.id === 'string' ? data.id : undefined,
     name: typeof data.name === 'string' && data.name.trim() ? data.name.trim() : 'Untitled drawing',
@@ -407,10 +613,34 @@ export function documentFromNative(raw: unknown): { doc: DrawingDocument; warnin
     georef,
     surfaces,
     surfaceOrder,
+    alignments,
+    alignmentOrder,
+    profiles,
+    profileOrder,
+    criteria,
+    criteriaOrder,
+    assemblies,
+    assemblyOrder,
+    corridors,
+    corridorOrder,
     createdAt: typeof data.createdAt === 'string' ? data.createdAt : undefined,
     modifiedAt: typeof data.modifiedAt === 'string' ? data.modifiedAt : undefined,
     settings: sanitizeSettings(data.settings, warnings),
     audit,
+    viewState: {
+      hiddenPavementLayers: Array.isArray(data.viewState?.hiddenPavementLayers)
+        ? [...new Set(data.viewState.hiddenPavementLayers.filter((x): x is string => typeof x === 'string'))]
+        : [],
+    },
+    boq: Array.isArray(data.boq)
+      ? data.boq
+          .filter((item) => item && typeof item === 'object' && typeof (item as BoqItem).id === 'string' && typeof (item as BoqItem).code === 'string' && typeof (item as BoqItem).description === 'string' && typeof (item as BoqItem).unit === 'string' && typeof (item as BoqItem).quantity === 'number' && Number.isFinite((item as BoqItem).quantity))
+          .map((item) => ({ ...(item as BoqItem) }))
+      : [],
+    costing,
+    planning,
+    progress,
+    attributeRecords,
   });
 
   return { doc, warnings };

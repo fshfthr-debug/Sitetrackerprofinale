@@ -110,7 +110,7 @@ describe('Phase 5B — CRS engine with proj4js', () => {
     expect(describeCrs('EPSG:32638').centralMeridian).toBe(45);
   });
 
-  it('converts units without changing stored coordinate values', () => {
+  it('rescales units for a CRS-less drawing and refuses units that conflict with a metre CRS', () => {
     expect(convertLength(1, 'km', 'm')).toBe(1000);
     expect(convertLength(1, 'ft', 'm')).toBeCloseTo(0.3048, 9);
     expect(convertArea(1, 'km', 'm')).toBe(1e6);
@@ -119,18 +119,25 @@ describe('Phase 5B — CRS engine with proj4js', () => {
 
     const engine = new DrawingEngine();
     engine.newDrawing();
-    engine.assignCrs('EPSG:32637');
-    engine.runAction('add', (d) => d.addEntity({ kind: 'line', a: { x: 471000, y: 998000 }, b: { x: 471100, y: 998100 } }));
+    engine.runAction('add', (d) => d.addEntity({ kind: 'line', a: { x: 1000, y: 2000 }, b: { x: 1100, y: 2100 } }));
     const before = engine.doc.entityList()[0].geometry as LineGeometry;
     const x1 = before.a.x;
     const y1 = before.a.y;
     engine.doc.setUnits('km');
     const after = engine.doc.entityList()[0].geometry as LineGeometry;
-    // Changing the unit label does not rescale coordinates.
-    expect(after.a.x).toBe(x1);
-    expect(after.a.y).toBe(y1);
+    // Changing units rescales coordinates from metres to kilometres.
+    expect(after.a.x).toBeCloseTo(x1 / 1000, 9);
+    expect(after.a.y).toBeCloseTo(y1 / 1000, 9);
     expect(engine.doc.state.units).toBe('km');
-    expect(engine.doc.state.crs).toBe('EPSG:32637');
+
+    const utm = new DrawingEngine();
+    utm.newDrawing();
+    utm.assignCrs('EPSG:32637');
+    utm.runAction('add', (d) => d.addEntity({ kind: 'line', a: { x: 471000, y: 998000 }, b: { x: 471100, y: 998100 } }));
+    expect(() => utm.doc.setUnits('km')).toThrow(/uses metre coordinates/i);
+    expect(utm.doc.state.units).toBe('m');
+    expect(utm.doc.state.crs).toBe('EPSG:32637');
+    expect((utm.doc.entityList()[0].geometry as LineGeometry).a.x).toBe(471000);
   });
 });
 
@@ -166,7 +173,7 @@ describe('Phase 5A — document foundation', () => {
   });
 
   it('writes schema v3 and migrates v1 drawings with a warning', () => {
-    expect(NATIVE_VERSION).toBe(4);
+    expect(NATIVE_VERSION).toBe(12);
     const v1 = {
       format: 'SiteTrackerPro.Drawing',
       version: 1,
@@ -178,9 +185,9 @@ describe('Phase 5A — document foundation', () => {
     };
     const mig = migrateNative(v1, 1);
     expect(mig.migrated).toBe(true);
-    expect(mig.raw.version).toBe(4);
+    expect(mig.raw.version).toBe(12);
     const { doc, warnings } = parseNativeJson(JSON.stringify(v1));
-    expect(warnings.some((w) => /migrated from v1 to v4/i.test(w))).toBe(true);
+    expect(warnings.some((w) => /migrated from v1 to v12/i.test(w))).toBe(true);
     expect(doc.state.crs).toBe('EPSG:32637');
     expect(doc.state.origin).toEqual({ x: 0, y: 0 });
     expect(doc.state.entities.size).toBe(1);

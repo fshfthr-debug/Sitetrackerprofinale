@@ -9,6 +9,7 @@
  * Duplicate points are detected and reported; they are excluded from the triangulation. Degenerate
  * triangles (collinear vertices, zero area) are removed and reported.
  */
+import Delaunator from 'delaunator';
 import type { SurfacePoint, SurfaceValidation, TerrainSurface, TinTriangle } from './terrain';
 import { pointInPolygon } from './terrain';
 import type { Vec2 } from './vec';
@@ -42,24 +43,6 @@ type Tri = [number, number, number];
 
 function orient2d(a: Vec2, b: Vec2, c: Vec2): number {
   return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-}
-
-/** Positive when d is strictly inside the circumcircle of the counter-clockwise triangle a,b,c. */
-function inCircle(a: Vec2, b: Vec2, c: Vec2, d: Vec2): number {
-  const ax = a.x - d.x;
-  const ay = a.y - d.y;
-  const bx = b.x - d.x;
-  const by = b.y - d.y;
-  const cx = c.x - d.x;
-  const cy = c.y - d.y;
-  const a2 = ax * ax + ay * ay;
-  const b2 = bx * bx + by * by;
-  const c2 = cx * cx + cy * cy;
-  return (
-    ax * (by * c2 - b2 * cy) -
-    ay * (bx * c2 - b2 * cx) +
-    a2 * (bx * cy - by * cx)
-  );
 }
 
 const edgeKey = (a: number, b: number) => (a < b ? `${a}_${b}` : `${b}_${a}`);
@@ -185,69 +168,19 @@ export function buildTin(points: SurfacePoint[], options: TinBuildOptions = {}):
     }
   }
 
-  // ---- Bowyer-Watson --------------------------------------------------------
-  // Super-triangle in the local frame.
-  let radius = 0;
-  for (const p of local) radius = Math.max(radius, Math.hypot(p.x, p.y));
-  radius = Math.max(radius, 1) * 10;
-  const s0 = n;
-  const s1 = n + 1;
-  const s2 = n + 2;
-  const pts: Vec2[] = [...local, { x: -20 * radius, y: -10 * radius }, { x: 20 * radius, y: -10 * radius }, { x: 0, y: 25 * radius }];
-  let tris: Tri[] = [[s0, s1, s2]];
-
-  for (let pi = 0; pi < n; pi++) {
-    const p = pts[pi];
-    const bad: number[] = [];
-    for (let t = 0; t < tris.length; t++) {
-      const [a, b, c] = tris[t];
-      // Deterministic tie-break: a point on the circumcircle is treated as inside for the
-      // current triangle only when the index order makes it unique (prevents slivers).
-      const det = inCircle(pts[a], pts[b], pts[c], p);
-      if (det > 0) bad.push(t);
-    }
-    if (bad.length === 0) {
-      // Numerical fallback: locate the containing triangle and split it.
-      let split = -1;
-      for (let t = 0; t < tris.length; t++) {
-        const [a, b, c] = tris[t];
-        const d1 = orient2d(pts[a], pts[b], p);
-        const d2 = orient2d(pts[b], pts[c], p);
-        const d3 = orient2d(pts[c], pts[a], p);
-        if (d1 >= -1e-12 && d2 >= -1e-12 && d3 >= -1e-12) {
-          split = t;
-          break;
-        }
-      }
-      if (split < 0) {
-        errors.push(`Could not insert point ${points[uniqueIndex[pi]].label ?? uniqueIndex[pi]} into the triangulation.`);
-        return result([], duplicates, 0);
-      }
-      const [a, b, c] = tris[split];
-      tris.splice(split, 1);
-      tris.push([a, b, pi], [b, c, pi], [c, a, pi]);
-      continue;
-    }
-    const badSet = new Set(bad);
-    const edgeCount = new Map<string, { a: number; b: number; count: number }>();
-    for (const t of bad) {
-      const [a, b, c] = tris[t];
-      for (const [u, v] of [[a, b], [b, c], [c, a]] as [number, number][]) {
-        const k = edgeKey(u, v);
-        const e = edgeCount.get(k);
-        if (e) e.count++;
-        else edgeCount.set(k, { a: u, b: v, count: 1 });
-      }
-    }
-    tris = tris.filter((_, t) => !badSet.has(t));
-    for (const e of edgeCount.values()) {
-      if (e.count === 1) {
-        const t = triCCW([e.a, e.b, pi], pts);
-        if (Math.abs(orient2d(pts[t[0]], pts[t[1]], pts[t[2]])) > 0) tris.push(t);
-      }
-    }
+  // ---- Delaunay triangulation ------------------------------------------------
+  // Delaunator uses a fast sweep-hull algorithm. It runs in the local frame for stability.
+  const coords = new Float64Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    coords[i * 2] = local[i].x;
+    coords[i * 2 + 1] = local[i].y;
   }
-  tris = tris.filter((t) => t[0] < n && t[1] < n && t[2] < n).map((t) => triCCW(t, pts));
+  const del = new Delaunator(coords);
+  const pts: Vec2[] = local;
+  let tris: Tri[] = [];
+  for (let i = 0; i < del.triangles.length; i += 3) {
+    tris.push(triCCW([del.triangles[i], del.triangles[i + 1], del.triangles[i + 2]], pts));
+  }
 
   // ---- Constraint matching --------------------------------------------------
   const nearestVertex = (p: Vec2): number => {
@@ -434,6 +367,9 @@ export function buildTin(points: SurfacePoint[], options: TinBuildOptions = {}):
   }
 
   // ---- Remove degenerate triangles and clip to boundary/holes ----------------
+  let radius = 0;
+  for (const p of local) radius = Math.max(radius, Math.hypot(p.x, p.y));
+  radius = Math.max(radius, 1);
   let degenerate = 0;
   const scale = Math.max(1e-12, radius * radius);
   const kept: Tri[] = [];

@@ -6,6 +6,7 @@ import { GIS_COMMANDS } from './gis';
 import { PHASE5_COMMANDS } from './phase5';
 import { GEOREF_COMMANDS } from './georef';
 import { TERRAIN_COMMANDS } from './terrain';
+import { CIVIL_COMMANDS } from './civil';
 import { VIEW_COMMANDS } from './view';
 import type { CommandDef } from './types';
 
@@ -17,6 +18,7 @@ export const COMMANDS: CommandDef[] = [
   ...PHASE5_COMMANDS,
   ...GEOREF_COMMANDS,
   ...TERRAIN_COMMANDS,
+  ...CIVIL_COMMANDS,
   ...VIEW_COMMANDS,
 ];
 
@@ -32,7 +34,7 @@ export function findCommand(name: string): CommandDef | undefined {
 
 export function helpText(): string[] {
   const lines: string[] = [];
-  for (const group of ['draw', 'modify', 'query', 'view', 'survey', 'gis', 'terrain'] as const) {
+  for (const group of ['draw', 'modify', 'query', 'view', 'survey', 'gis', 'terrain', 'civil'] as const) {
     const items = COMMANDS.filter((c) => c.group === group).map((c) => c.name);
     lines.push(`${group.toUpperCase()}: ${items.join(', ')}`);
   }

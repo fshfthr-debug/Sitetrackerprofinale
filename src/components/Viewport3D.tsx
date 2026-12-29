@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { engine } from '../engineInstance';
 import { buildDrawingGroup, disposeObject, type PavementLegendItem } from '../render/build3d';
 
+
 /**
  * 3D viewport foundation: orbit, pan, zoom of the active drawing on the ground plane.
  * Terrain surfaces, alignments, corridors and IFC models plug into this same scene later.
@@ -16,15 +17,17 @@ export function Viewport3D() {
   const [pavementLegend, setPavementLegend] = useState<PavementLegendItem[]>([]);
   const [hiddenLayers, setHiddenLayers] = useState<Set<string>>(new Set());
   const hiddenLayersRef = useRef(hiddenLayers);
-  useEffect(() => { hiddenLayersRef.current = hiddenLayers; }, [hiddenLayers]);
+  const applyHidden = (next: Set<string>) => {
+    hiddenLayersRef.current = next;
+    setHiddenLayers(next);
+  };
 
-  const toggleLayer = (name: string) => {
-    setHiddenLayers((prev) => {
-      const next = new Set(prev);
-      if (next.has(name)) next.delete(name);
-      else next.add(name);
-      return next;
-    });
+  const toggleLayer = (key: string) => {
+    const next = new Set(hiddenLayersRef.current);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    applyHidden(next);
+    engine.doc?.setPavementHiddenLayers(Array.from(next));
   };
   const showSolidRef = useRef(showSolid);
   const showWireRef = useRef(showWire);
@@ -101,13 +104,22 @@ export function Viewport3D() {
       }
       if (!engine.hasActiveSession) {
         setPavementLegend([]);
+        if (hiddenLayersRef.current.size > 0) applyHidden(new Set());
         return;
       }
       const built = buildDrawingGroup(engine.doc, { selectedSurfaceId: engine.selectedSurfaceId });
       model = built.group;
       scene.add(model);
       const solids = model.getObjectByName('CorridorSolids') as THREE.Group | undefined;
-      setPavementLegend((solids?.userData?.pavementLayers as PavementLegendItem[] | undefined) ?? []);
+      const legend = (solids?.userData?.pavementLayers as PavementLegendItem[] | undefined) ?? [];
+      setPavementLegend(legend);
+      const validIds = new Set(legend.map((layer) => layer.id));
+      const loadedHidden = new Set(engine.doc.state.viewState.hiddenPavementLayers);
+      const filteredHidden = new Set(Array.from(loadedHidden).filter((id) => validIds.has(id)));
+      const currentHidden = hiddenLayersRef.current;
+      const sameHidden = currentHidden.size === filteredHidden.size && Array.from(filteredHidden).every((id) => currentHidden.has(id));
+      if (!sameHidden) applyHidden(filteredHidden);
+      engine.doc?.setPavementHiddenLayers(Array.from(filteredHidden));
       applyVisibility(model);
       // Fit the camera to the real 3D extents of the model (drawing and terrain, including elevation).
       const box = new THREE.Box3().setFromObject(model);
@@ -191,8 +203,8 @@ export function Viewport3D() {
       {showSolid && pavementLegend.length > 0 && (
         <div className="vp-3d-legend" style={{ position:'absolute', bottom:8, left:8, zIndex:5, background:'rgba(4,25,27,0.78)', color:'#e8f4f3', padding:'6px 8px', borderRadius:6, fontSize:12, lineHeight:1.5 }}>
           {pavementLegend.map((layer) => (
-            <div key={`${layer.name}-${layer.thickness}`} style={{ display:'flex', alignItems:'center', gap:6 }}>
-              <input type="checkbox" checked={!hiddenLayers.has(layer.name)} onChange={() => toggleLayer(layer.name)} />
+            <div key={layer.id} style={{ display:'flex', alignItems:'center', gap:6 }}>
+              <input type="checkbox" checked={!hiddenLayers.has(layer.id)} onChange={() => toggleLayer(layer.id)} />
               <span style={{ width:12, height:12, background: layer.color, border:'1px solid rgba(255,255,255,0.35)', borderRadius:2 }} />
               <span>{layer.name} ({layer.thickness} m)</span>
             </div>

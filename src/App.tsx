@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { engine, useEngineVersion } from './engineInstance';
 import { restoreAutosave, saveAutosave } from './engine/autosave';
 import { createProjectAdapter, type ProjectAdapter, type ProjectInfo } from './engine/projects';
@@ -8,11 +8,12 @@ import { Ribbon } from './components/Ribbon';
 import { Toolspace, type LeftTab } from './components/Toolspace';
 import { DrawingTabs } from './components/DrawingTabs';
 import { Viewport2D } from './components/Viewport2D';
-import { Viewport3D } from './components/Viewport3D';
 import { PropertiesPanel } from './components/PropertiesPanel';
 import { CommandLine } from './components/CommandLine';
 import { StatusBar } from './components/StatusBar';
 import { CrsDialog } from './components/CrsDialog';
+const Viewport3D = lazy(() => import('./components/Viewport3D').then((m) => ({ default: m.Viewport3D })));
+
 
 export default function App() {
   useEngineVersion();
@@ -44,6 +45,8 @@ export default function App() {
   useEffect(() => {
     engine.openGeoref = () => setLeftTab('georef');
     engine.openTerrain = () => setLeftTab('terrain');
+    engine.openCivil = () => setLeftTab('civil');
+    engine.openProgress = () => setLeftTab('progress');
     return () => {
       if (engine.openGeoref) engine.openGeoref = null;
       if (engine.openTerrain) engine.openTerrain = null;
@@ -169,6 +172,7 @@ export default function App() {
         onOpenCrs={() => setCrsOpen(true)}
         onOpenGeoref={() => setLeftTab('georef')}
         onOpenTerrain={() => setLeftTab('terrain')}
+        onOpenCivil={() => setLeftTab('civil')}
       />
       <div
         className="workspace"
@@ -183,7 +187,9 @@ export default function App() {
               viewMode === '2d' ? (
                 <Viewport2D key={activeId} />
               ) : (
-                <Viewport3D key={`3d-${activeId}`} />
+                <Suspense fallback={null}>
+                  <Viewport3D key={`3d-${activeId}`} />
+                </Suspense>
               )
             ) : (
               <div className="empty-viewport">

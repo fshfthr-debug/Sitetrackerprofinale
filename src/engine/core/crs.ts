@@ -119,6 +119,22 @@ function utmInfo(epsg: number, zone: number, hemisphere: 'N' | 'S'): CrsInfo {
   };
 }
 
+export function isGeographicCrs(code: string | null | undefined): boolean {
+  const info = tryDescribeCrs(code);
+  return info?.kind === 'geographic';
+}
+
+/** Errors that block planar engineering calculations (lengths, areas, volumes) for a CRS. */
+export function engineeringCrsErrors(code: string | null | undefined, label: string): string[] {
+  if (!code) return [];
+  const info = tryDescribeCrs(code);
+  if (!info) return [`${label} CRS "${code}" is not supported by the CRS engine, so planar engineering quantities cannot be checked.`];
+  if (info.kind === 'geographic') {
+    return [`${label} CRS ${info.code} is geographic (degrees). Planar lengths, areas and volumes need projected metre coordinates; reproject to a UTM CRS first.`];
+  }
+  return [];
+}
+
 export function tryDescribeCrs(code: string | null | undefined): CrsInfo | null {
   if (!code) return null;
   try {
@@ -271,6 +287,20 @@ export function transformPoint(p: Vec2, fromCode: string, toCode: string): Vec2 
   if (to.kind === 'geographic') return { x: geo.lon, y: geo.lat };
   const u = geographicToUtm(geo.lat, geo.lon, to.zone!, to.hemisphere!);
   return { x: u.easting, y: u.northing };
+}
+
+/** Check whether drawing units are consistent with a CRS's coordinate unit. */
+export function crsUnitWarnings(crsCode: string, units: string): string[] {
+  const info = tryDescribeCrs(crsCode);
+  if (!info) return [];
+  const out: string[] = [];
+  if (info.coordinateUnit === 'metre' && units !== 'm') {
+    out.push(`CRS ${info.code} coordinates are metres but drawing units are "${units}".`);
+  }
+  if (info.coordinateUnit === 'degree') {
+    out.push(`CRS ${info.code} coordinates are degrees; drawing length unit "${units}" is not a coordinate unit.`);
+  }
+  return out;
 }
 
 /** Non-fatal checks: does a coordinate look plausible for the given CRS? */

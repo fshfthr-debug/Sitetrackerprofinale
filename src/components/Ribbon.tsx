@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { engine, useEngineVersion } from '../engineInstance';
 import { focusCommand } from '../ui/focus';
+import { useIsManager } from '../auth';
 import type { ProjectAdapter, ProjectInfo } from '../engine/projects';
 import { FileMenu } from './FileMenu';
 
@@ -20,6 +21,7 @@ interface Props {
   onOpenCrs: () => void;
   onOpenGeoref: () => void;
   onOpenTerrain: () => void;
+  onOpenCivil: () => void;
 }
 
 function RibbonBtn({ btn, disabled }: { btn: Btn; disabled?: boolean }) {
@@ -88,13 +90,14 @@ const QUERY_BTNS: Omit<Btn, 'action'>[] = [
 const TABS = ['Home', 'Draw', 'Modify', 'Layers', 'View', 'Survey', 'Tools'] as const;
 type Tab = (typeof TABS)[number];
 
-export function Ribbon({ adapter, project, onOpenLayers, onOpenCrs, onOpenGeoref, onOpenTerrain }: Props) {
+export function Ribbon({ adapter, project, onOpenLayers, onOpenCrs, onOpenGeoref, onOpenTerrain, onOpenCivil }: Props) {
   useEngineVersion();
   const [tab, setTab] = useState<Tab>('Home');
   const hasDoc = engine.hasActiveSession;
   const doc = hasDoc ? engine.doc : null;
   const st = doc?.state.settings;
   const viewMode = engine.toolMode === 'pan';
+  const isManager = useIsManager();
 
   const cmdBtns = (list: Omit<Btn, 'action'>[]): Btn[] => list.map((b) => ({ ...b }));
 
@@ -156,7 +159,17 @@ export function Ribbon({ adapter, project, onOpenLayers, onOpenCrs, onOpenGeoref
       <RibbonBtn btn={{ label: 'Profile', glyph: '⌇', command: 'PROFILE', hint: 'PROFILE: sample a longitudinal terrain profile along an alignment' }} disabled={!hasDoc || !doc?.state.surfaces.size} />
       <RibbonBtn btn={{ label: 'Section', glyph: '⊣', command: 'SECTION', hint: 'SECTION: sample cross-sections perpendicular to an alignment' }} disabled={!hasDoc || !doc?.state.surfaces.size} />
       <RibbonBtn btn={{ label: 'Earthwork', glyph: '↕', command: 'EARTHWORK', hint: 'EARTHWORK: cut/fill volumes between existing and proposed surfaces (approximate)' }} disabled={!hasDoc || doc!.state.surfaces.size < 2} />
-      <RibbonBtn btn={{ label: 'Elevation', glyph: '⌖', command: 'SURFQUERY', hint: 'SURFQUERY (ELEV): query surface elevation at a point' }} disabled={!hasDoc || !doc?.state.surfaces.size} />
+    </Group>
+  );
+
+  const civilGroup = (
+    <Group title="Civil Design">
+      <RibbonBtn btn={{ label: 'Workspace', glyph: '🛣', hint: 'CIVIL: open the Civil Design workspace (alignments, profiles, criteria)', action: onOpenCivil }} disabled={!hasDoc} />
+      <RibbonBtn btn={{ label: 'Alignment', glyph: '—', command: 'ALIGNMENT', hint: 'ALIGNMENT: create, list or remove horizontal alignments' }} disabled={!hasDoc} />
+      <RibbonBtn btn={{ label: 'Curve', glyph: '⌒', command: 'ALIGNMENTCURVE', hint: 'ALIGNMENTCURVE: insert a circular curve between tangents' }} disabled={!hasDoc} />
+      <RibbonBtn btn={{ label: 'Spiral', glyph: '∿', command: 'ALIGNMENTSPIRAL', hint: 'ALIGNMENTSPIRAL: insert a clothoid spiral transition' }} disabled={!hasDoc} />
+      <RibbonBtn btn={{ label: 'VProfile', glyph: '⌇', command: 'VPROFILE', hint: 'VPROFILE: create, edit or check vertical profiles' }} disabled={!hasDoc} />
+      <RibbonBtn btn={{ label: 'Criteria', glyph: '✓', command: 'CIVILCRITERIA', hint: 'CIVILCRITERIA: create or check design criteria' }} disabled={!hasDoc} />
     </Group>
   );
 
@@ -296,6 +309,7 @@ export function Ribbon({ adapter, project, onOpenLayers, onOpenCrs, onOpenGeoref
         {tab === 'Survey' && (
           <>
             {surveyGroup}
+            {isManager && civilGroup}
             {calcGroup}
             {queryGroup}
           </>
@@ -303,7 +317,7 @@ export function Ribbon({ adapter, project, onOpenLayers, onOpenCrs, onOpenGeoref
         {tab === 'Tools' && (
           <>
             {gisGroup}
-            {georefGroup}
+            {isManager && georefGroup}
             {queryGroup}
             {snapGroup}
             {historyGroup}

@@ -5,6 +5,7 @@ import { newId, nowIso } from '../engine/core/ids';
 import { serializeDocument } from '../engine/core/native';
 import type { ProjectAdapter, ProjectInfo, SavedDrawingSummary } from '../engine/projects';
 import { downloadText, readFileAsText, safeFileName } from '../actions';
+import { useIsManager } from '../auth';
 
 interface Props {
   adapter: ProjectAdapter;
@@ -20,15 +21,23 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref }: Props) {
   const [saved, setSaved] = useState<SavedDrawingSummary[]>([]);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
+  const [fieldReview, setFieldReview] = useState<{ captures: any[]; selected: Set<number> } | null>(null);
+  const [overwriteConflicts, setOverwriteConflicts] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const nativeInput = useRef<HTMLInputElement>(null);
   const dxfInput = useRef<HTMLInputElement>(null);
   const surveyInput = useRef<HTMLInputElement>(null);
+  const fieldInput = useRef<HTMLInputElement>(null);
   const geoInput = useRef<HTMLInputElement>(null);
   const demInput = useRef<HTMLInputElement>(null);
+  const landxmlInput = useRef<HTMLInputElement>(null);
+  const kmlInput = useRef<HTMLInputElement>(null);
+  const shpInput = useRef<HTMLInputElement>(null);
+  const gpkgInput = useRef<HTMLInputElement>(null);
 
   const canEdit = engine.hasActiveSession;
+  const isManager = useIsManager();
 
   useEffect(() => {
     if (!open) return;
@@ -152,7 +161,54 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref }: Props) {
     if (!file) return;
     try {
       const text = await readFileAsText(file);
-      engine.importDxfText(text, file.name);
+      // Large DXF files are parsed in a Web Worker; Node falls back to the main thread.
+      await engine.importDxfTextAsync(text, file.name);
+    } catch (err) {
+      engine.log(err instanceof Error ? err.message : String(err), 'error');
+    }
+    focusCommand();
+  };
+
+  const onKmlFile = async (file: File | null) => {
+    if (!file) return;
+    try {
+      const text = await readFileAsText(file);
+      engine.log('KML import: coordinates are read as EPSG:4326 (WGS 84 longitude/latitude), as stated by the KML standard.');
+      engine.importKmlText(text, file.name);
+    } catch (err) {
+      engine.log(err instanceof Error ? err.message : String(err), 'error');
+    }
+    focusCommand();
+  };
+
+  const onShapefileFiles = async (files: FileList | null) => {
+    if (!files || !files.length) return;
+    const list = Array.from(files);
+    const shp = list.find((f) => f.name.toLowerCase().endsWith('.shp'));
+    if (!shp) {
+      engine.log('Shapefile import: select the .shp file together with its .dbf and .prj files.', 'error');
+      focusCommand();
+      return;
+    }
+    try {
+      const dbf = list.find((f) => f.name.toLowerCase().endsWith('.dbf')) ?? null;
+      const prj = list.find((f) => f.name.toLowerCase().endsWith('.prj')) ?? null;
+      const shpBuffer = await shp.arrayBuffer();
+      const dbfBuffer = dbf ? await dbf.arrayBuffer() : null;
+      const prjText = prj ? await readFileAsText(prj) : null;
+      engine.importShapefile(shpBuffer, shp.name, { dbf: dbfBuffer, prj: prjText });
+    } catch (err) {
+      engine.log(err instanceof Error ? err.message : String(err), 'error');
+    }
+    focusCommand();
+  };
+
+  const onGeoPackageFile = async (file: File | null) => {
+    if (!file) return;
+    try {
+      engine.log(`GeoPackage import: reading "${file.name}"…`);
+      const buffer = await file.arrayBuffer();
+      await engine.importGeoPackage(buffer, file.name);
     } catch (err) {
       engine.log(err instanceof Error ? err.message : String(err), 'error');
     }
@@ -170,6 +226,45 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref }: Props) {
     focusCommand();
   };
 
+  const onFieldFile = async (file: File | null) => {
+    if (!file) return;
+    try {
+      const text = await readFileAsText(file);
+      const parsed = JSON.parse(text);
+      const captures = Array.isArray(parsed?.captures) ? parsed.captures : [];
+      if (!captures.length) {
+        engine.log('Field capture import: no captures found.', 'error');
+        return;
+      }
+      setFieldReview({ captures, selected: new Set(captures.map((_c: any, i: number) => i)) });
+    } catch (err) {
+      engine.log(err instanceof Error ? err.message : String(err), 'error');
+    }
+    focusCommand();
+  };
+
+  const applyFieldCaptures = () => {
+    if (!fieldReview) return;
+    const selectedCaptures = fieldReview.captures.filter((_: any, i: number) => fieldReview.selected.has(i));
+    if (!selectedCaptures.length) {
+      engine.log('Field capture import: no captures selected.', 'warn');
+      setFieldReview(null);
+      setOverwriteConflicts(false);
+      return;
+    }
+    const payload = JSON.stringify({ captures: selectedCaptures });
+    const res = engine.importFieldCaptures(payload, 'field-captures.json', { overwrite: overwriteConflicts });
+    if (!res.ok) {
+      engine.log(`Field capture import failed: ${res.errors.join('; ')}`, 'error');
+    } else {
+              engine.log(
+          `Field capture import: ${res.progressImported} progress record(s), ${res.surveyImported} survey point(s), ${res.attributeImported} attribute record(s), ${res.conflicts} conflict(s).`,
+        );
+    }
+    setFieldReview(null);
+    setOverwriteConflicts(false);
+  };
+
   const exportSurveyCsv = () => {
     setOpen(false);
     if (!engine.hasActiveSession) return;
@@ -181,6 +276,99 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref }: Props) {
     }
     downloadText(`${safeFileName(engine.doc.state.name)}-survey.csv`, res.text, 'text/csv');
     engine.log(`Exported ${res.count} survey point(s) to CSV (columns Point,Easting,Northing,Elevation,Code,Description).`);
+    focusCommand();
+  };
+
+  const syncFieldCaptures = async () => {
+    setOpen(false);
+    if (!engine.hasActiveSession) return;
+    let projectId = engine.doc.state.projectId;
+    if (!projectId) {
+      projectId = window.prompt('Project ID') || '';
+      if (!projectId) return;
+    }
+    const ping = await fetch('https://sitetrackerpro-sync-lyfqfv-preview.freebuff.site/sync', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ projectId, captures: [] }),
+    });
+    if (!ping.ok) {
+      const username = window.prompt('Username') || '';
+      if (!username) return;
+      const password = window.prompt('Password') || '';
+      if (!password) return;
+      let res = await fetch('https://sitetrackerpro-sync-lyfqfv-preview.freebuff.site/login', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      if (res.status === 401 || res.status === 409) {
+        res = await fetch('https://sitetrackerpro-sync-lyfqfv-preview.freebuff.site/register', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+        });
+      }
+      if (!res.ok) throw new Error('Auth failed');
+    }
+    try {
+      const progressCaptures = engine.doc.state.progress.records.map((r: any) => ({
+        type: 'progress',
+        id: r.id,
+        activityId: r.activityId,
+        reportingDate: r.reportingDate,
+        percentComplete: r.percentComplete,
+        actualStartDate: r.actualStartDate,
+        actualFinishDate: r.actualFinishDate,
+        notes: r.notes,
+        createdAt: r.createdAt,
+      }));
+      const attrCaptures = engine.attributeRecords().map((r: any) => ({
+        type: 'attribute',
+        id: r.id,
+        kind: r.kind,
+        data: r.data,
+        x: r.location?.x,
+        y: r.location?.y,
+        createdAt: r.createdAt,
+      }));
+      const captures = [...progressCaptures, ...attrCaptures];
+      const res = await fetch('https://sitetrackerpro-sync-lyfqfv-preview.freebuff.site/sync', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ projectId, captures }),
+      });
+      if (res.status === 401) {
+        throw new Error('Session expired. Sync again to sign in.');
+      }
+      if (!res.ok) throw new Error(`Sync failed: HTTP ${res.status}`);
+      const data = await res.json();
+      const payload = JSON.stringify({ captures: data.captures || [] });
+      const r = engine.importFieldCaptures(payload, 'field-captures.json');
+      engine.log(
+        `Synced ${r.progressImported + r.surveyImported + r.attributeImported} capture(s). Conflicts: ${r.conflicts}.`,
+      );
+    } catch (err) {
+      engine.log(err instanceof Error ? err.message : String(err), 'error');
+    }
+    focusCommand();
+  };
+
+  const exportAttributeCsv = () => {
+    setOpen(false);
+    if (!engine.hasActiveSession) return;
+    const res = engine.exportAttributeCsv();
+    if (!res.ok) {
+      engine.log('No attribute records to export.', 'warn');
+      focusCommand();
+      return;
+    }
+    downloadText(`${safeFileName(engine.doc.state.name)}-attributes.csv`, res.text, 'text/csv');
+    engine.log(`Exported ${res.count} attribute record(s) to CSV.`);
     focusCommand();
   };
 
@@ -205,6 +393,25 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref }: Props) {
     } catch (err) {
       engine.log(`DEM import failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
     }
+    focusCommand();
+  };
+
+  const onLandXmlFile = async (file: File | null) => {
+    if (!file) return;
+    try {
+      const text = await readFileAsText(file);
+      engine.importLandXmlText(text, file.name);
+    } catch (err) {
+      engine.log(err instanceof Error ? err.message : String(err), 'error');
+    }
+    focusCommand();
+  };
+
+  const exportLandXml = () => {
+    setOpen(false);
+    if (!engine.hasActiveSession) return;
+    downloadText(`${safeFileName(engine.doc.state.name)}.xml`, engine.exportLandXml(), 'application/xml');
+    engine.log('LandXML exported (alignment, profile, and surface subset).');
     focusCommand();
   };
 
@@ -241,7 +448,17 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref }: Props) {
   };
 
   return (
-    <div className="file-menu" ref={menuRef}>
+    <>
+      <style>{`
+        .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:1000}
+        .modal-card{background:#fff;border-radius:12px;padding:16px;max-width:420px;width:90%;max-height:70vh;overflow:auto}
+        .modal-list{margin:12px 0}
+        .modal-row{display:flex;gap:8px;align-items:center;padding:6px 0;font-size:14px}
+        .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+        .modal-actions button{padding:8px 12px;border-radius:8px;border:1px solid #ccc;background:#fff}
+        .modal-actions button.primary{background:#1f3b73;color:#fff;border:none}
+      `}</style>
+      <div className="file-menu" ref={menuRef}>
       <button className={`file-tab${open ? ' open' : ''}`} onClick={() => setOpen((v) => !v)}>
         File
       </button>
@@ -273,36 +490,80 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref }: Props) {
           >
             Drawing CRS…
           </button>
-          <button
-            onClick={() => {
-              setOpen(false);
-              onOpenGeoref();
-              focusCommand();
-            }}
-            disabled={!canEdit}
-          >
-            Georeferencing workspace…
-          </button>
+          {isManager && (
+            <button
+              onClick={() => {
+                setOpen(false);
+                onOpenGeoref();
+                focusCommand();
+              }}
+              disabled={!canEdit}
+            >
+              Georeferencing workspace…
+            </button>
+          )}
           <div className="menu-sep" />
-          <button onClick={() => dxfInput.current?.click()}>Import DXF…</button>
+          {isManager && <button onClick={() => dxfInput.current?.click()} disabled={!canEdit}>Import DXF…</button>}
           <button onClick={() => surveyInput.current?.click()} disabled={!canEdit}>
             Import survey CSV…
           </button>
-          <button onClick={() => geoInput.current?.click()} disabled={!canEdit}>
-            Import GeoJSON (EPSG:4326)…
+          <button onClick={() => fieldInput.current?.click()} disabled={!canEdit}>
+            Import field captures…
           </button>
-          <button onClick={() => demInput.current?.click()} disabled={!canEdit}>
-            Import GeoTIFF DEM…
-          </button>
+          {isManager && (
+            <button onClick={() => geoInput.current?.click()} disabled={!canEdit}>
+              Import GeoJSON (EPSG:4326)…
+            </button>
+          )}
+          {isManager && (
+            <button onClick={() => demInput.current?.click()} disabled={!canEdit}>
+              Import GeoTIFF DEM…
+            </button>
+          )}
+          {isManager && (
+            <button onClick={() => landxmlInput.current?.click()} disabled={!canEdit}>
+              Import LandXML…
+            </button>
+          )}
+          {isManager && (
+            <button onClick={() => { setOpen(false); kmlInput.current?.click(); }} disabled={!canEdit}>
+              Import KML (EPSG:4326)…
+            </button>
+          )}
+          {isManager && (
+            <button onClick={() => { setOpen(false); shpInput.current?.click(); }} disabled={!canEdit}>
+              Import Shapefile (.shp/.dbf/.prj)…
+            </button>
+          )}
+          {isManager && (
+            <button onClick={() => { setOpen(false); gpkgInput.current?.click(); }} disabled={!canEdit}>
+              Import GeoPackage (.gpkg)…
+            </button>
+          )}
           <div className="menu-sep" />
-          <button onClick={exportDxf} disabled={!canEdit}>
-            Export DXF (R12 ASCII)
-          </button>
-          <button onClick={exportSvg} disabled={!canEdit}>
-            Export SVG
-          </button>
+          {isManager && (
+            <button onClick={exportDxf} disabled={!canEdit}>
+              Export DXF (R12 ASCII)
+            </button>
+          )}
+          {isManager && (
+            <button onClick={exportSvg} disabled={!canEdit}>
+              Export SVG
+            </button>
+          )}
+          {isManager && (
+            <button onClick={exportLandXml} disabled={!canEdit}>
+              Export LandXML
+            </button>
+          )}
           <button onClick={exportSurveyCsv} disabled={!canEdit}>
             Export survey CSV
+          </button>
+          <button onClick={exportAttributeCsv} disabled={!canEdit}>
+            Export attributes CSV
+          </button>
+          <button onClick={() => void syncFieldCaptures()} disabled={!canEdit}>
+            Sync field captures
           </button>
         </div>
       )}
@@ -340,6 +601,60 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref }: Props) {
           void onSurveyFile(f);
         }}
       />
+      {fieldReview && (
+        <div className="modal-backdrop" onClick={() => { setFieldReview(null); setOverwriteConflicts(false); }}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3>Review field captures</h3>
+            <div className="modal-list">
+              {fieldReview.captures.map((c, i) => (
+                <label key={i} className="modal-row">
+                  <input
+                    type="checkbox"
+                    checked={fieldReview.selected.has(i)}
+                    onChange={(e) => {
+                      const next = new Set(fieldReview.selected);
+                      if (e.target.checked) next.add(i);
+                      else next.delete(i);
+                      setFieldReview({ ...fieldReview, selected: next });
+                    }}
+                  />
+                  <span>
+                    {c.type === 'progress'
+                      ? `Progress: ${c.activityId} @ ${c.reportingDate} = ${c.percentComplete}%`
+                      : c.type === 'attribute'
+                        ? `Attribute (${c.kind}): ${Object.entries(c.data || {}).map(([k, v]) => `${k}=${v}`).join(', ')}`
+                        : `Survey: ${c.pointId} (${c.x}, ${c.y}, ${c.z})`}
+                  </span>
+                </label>
+              ))}
+            </div>
+            <label className="modal-row">
+              <input
+                type="checkbox"
+                checked={overwriteConflicts}
+                onChange={(e) => setOverwriteConflicts(e.target.checked)}
+              />
+              <span>Overwrite existing progress records</span>
+            </label>
+            <div className="modal-actions">
+              <button onClick={() => { setFieldReview(null); setOverwriteConflicts(false); }}>Cancel</button>
+              <button className="primary" onClick={applyFieldCaptures}>Apply selected</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <input
+        ref={fieldInput}
+        type="file"
+        accept=".json,application/json"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          const f = e.target.files?.[0] ?? null;
+          e.target.value = '';
+          void onFieldFile(f);
+        }}
+      />
       <input
         ref={geoInput}
         type="file"
@@ -352,6 +667,17 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref }: Props) {
         }}
       />
       <input
+        ref={landxmlInput}
+        type="file"
+        accept=".xml,.landxml,application/xml,text/xml"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          const f = e.target.files?.[0] ?? null;
+          e.target.value = '';
+          void onLandXmlFile(f);
+        }}
+      />
+      <input
         ref={demInput}
         type="file"
         accept=".tif,.tiff,image/tiff"
@@ -360,6 +686,40 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref }: Props) {
           const f = e.target.files?.[0] ?? null;
           e.target.value = '';
           void onDemFile(f);
+        }}
+      />
+      <input
+        ref={kmlInput}
+        type="file"
+        accept=".kml,application/vnd.google-earth.kml+xml,application/xml,text/xml"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          const f = e.target.files?.[0] ?? null;
+          e.target.value = '';
+          void onKmlFile(f);
+        }}
+      />
+      <input
+        ref={shpInput}
+        type="file"
+        accept=".shp,.dbf,.prj"
+        multiple
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          const files = e.target.files;
+          if (files) void onShapefileFiles(files);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={gpkgInput}
+        type="file"
+        accept=".gpkg,application/geopackage+sqlite3"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          const f = e.target.files?.[0] ?? null;
+          e.target.value = '';
+          void onGeoPackageFile(f);
         }}
       />
 
@@ -427,5 +787,6 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref }: Props) {
         </div>
       )}
     </div>
+    </>
   );
 }

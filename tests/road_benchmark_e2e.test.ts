@@ -110,12 +110,20 @@ describe('Phase C end-to-end road benchmark', () => {
   });
 
   it('pavement and BOQ reconciliation', () => {
-    const { doc, corridor } = makeDoc();
+    const { doc, alignment, corridor } = makeDoc();
     const items = generateBoq(doc);
     const cut = items.find((i) => i.code === 'EW-CUT')!;
     const cl = items.find((i) => i.code === 'CL-LENGTH')!;
+    const pv = items.find((i) => i.code === 'PV-BASE')!;
     expect(cut.quantity).toBeCloseTo(corridor.earthwork!.cutVolume!, 6);
-    expect(cl.quantity).toBeCloseTo(corridor.geometry!.centerline.reduce((a, p, i, arr) => i ? a + Math.hypot(p.x - arr[i-1].x, p.y - arr[i-1].y) : a, 0), 6);
+    // Centreline length is the exact alignment distance, not the station chord polyline.
+    expect(cl.quantity).toBeCloseTo(L_TOTAL, 6);
+    const chordLength = corridor.geometry!.centerline.reduce((a, p, i, arr) => i ? a + Math.hypot(p.x - arr[i-1].x, p.y - arr[i-1].y) : a, 0);
+    expect(L_TOTAL - chordLength).toBeGreaterThan(0.5);
+    // Pavement plan area is exact: width times alignment length = 7 * 178.539816...
+    expect(pv.quantity).toBeCloseTo(WIDTH * L_TOTAL * THICKNESS, 6);
+    expect(corridor.quantities!.pavementAreaMethod).toBe('analytic-curvature-integration');
+    expect(alignmentLength(alignment)).toBeCloseTo(L_TOTAL, 6);
   });
 
   it('persistence and recalculation', () => {

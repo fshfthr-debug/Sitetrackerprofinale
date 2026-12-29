@@ -38,12 +38,52 @@ export function validateSurvey(item) {
 
 export function validateCustomForm(form, values) {
   for (const f of form || []) {
+    const v = values ? values[f.name] : '';
+    const label = f.label || f.name;
     if (f.required) {
-      const v = values ? values[f.name] : '';
-      if (v === undefined || v === null || String(v).trim() === '') return (f.label || f.name) + ' is required';
+      if (v === undefined || v === null || String(v).trim() === '') return label + ' is required';
     }
+    if (v === undefined || v === null || String(v).trim() === '') continue;
+    const text = String(v).trim();
+    if (f.type === 'number') {
+      if (!Number.isFinite(Number(text))) return label + ' must be a number';
+      const n = Number(text);
+      if (f.min !== undefined && f.min !== '' && n < Number(f.min)) return label + ' must be at least ' + f.min;
+      if (f.max !== undefined && f.max !== '' && n > Number(f.max)) return label + ' must be at most ' + f.max;
+    }
+    if (f.type === 'email') {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return label + ' must be a valid email';
+    }
+    if (f.type === 'date') {
+      if (isNaN(Date.parse(text))) return label + ' must be a valid date';
+    }
+    if (f.minLength && text.length < Number(f.minLength)) return label + ' is too short';
+    if (f.maxLength && text.length > Number(f.maxLength)) return label + ' is too long';
   }
   return null;
+}
+
+export function conflictDiffRows(server, client) {
+  const s = server && typeof server === 'object' ? server : {};
+  const c = client && typeof client === 'object' ? client : {};
+  const skip = new Set(['conflict', 'conflictWith', 'id']);
+  const rows = [];
+  const keys = [...new Set([...Object.keys(s), ...Object.keys(c)])];
+  for (const key of keys) {
+    if (skip.has(key)) continue;
+    const sv = s[key];
+    const cv = c[key];
+    const bothObjects = sv && typeof sv === 'object' && !Array.isArray(sv) && cv && typeof cv === 'object' && !Array.isArray(cv);
+    if (bothObjects) {
+      const subKeys = [...new Set([...Object.keys(sv), ...Object.keys(cv)])];
+      for (const sub of subKeys) {
+        rows.push({ key: key + '.' + sub, server: sv[sub], client: cv[sub], differ: JSON.stringify(sv[sub]) !== JSON.stringify(cv[sub]) });
+      }
+    } else {
+      rows.push({ key, server: sv, client: cv, differ: JSON.stringify(sv) !== JSON.stringify(cv) });
+    }
+  }
+  return rows;
 }
 
 export function buildCustomCapture(form, values) {

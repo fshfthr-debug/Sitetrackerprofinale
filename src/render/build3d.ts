@@ -14,6 +14,7 @@ import { indexSurface } from '../engine/core/tin';
 import type { Vec2 } from '../engine/core/vec';
 
 export interface PavementLegendItem {
+  id: string;
   name: string;
   color: string;
   thickness: number;
@@ -518,7 +519,7 @@ export function buildDrawingGroup(doc: DrawingDocument, options: { selectedSurfa
       const asm = c.assemblyId ? doc.getAssembly(c.assemblyId) : null;
       const layers = asm
         ? asm.pavementLayers
-            .map((l) => ({ name: l.name || l.id, thickness: Number.isFinite(l.thickness) && l.thickness > 0 ? l.thickness : 0 }))
+            .map((l) => ({ id: l.id, name: l.name || l.id, thickness: Number.isFinite(l.thickness) && l.thickness > 0 ? l.thickness : 0 }))
             .filter((l) => l.thickness > 0)
         : [];
       const layerThicknesses = layers.map((l) => l.thickness);
@@ -587,9 +588,9 @@ export function buildDrawingGroup(doc: DrawingDocument, options: { selectedSurfa
           const color = palette[li % palette.length];
           const mat = corridorSolidMaterial(new THREE.Color(color));
           const mesh = new THREE.Mesh(geom, mat);
-          mesh.userData.pavementLayer = layers[li].name;
-          const key = `${layers[li].name}|${layers[li].thickness}`;
-          if (!legendLayers.has(key)) legendLayers.set(key, { name: layers[li].name, color, thickness: layers[li].thickness });
+          const layerKey = `${c.id}:${layers[li].id}`;
+          mesh.userData.pavementLayer = layerKey;
+          if (!legendLayers.has(layerKey)) legendLayers.set(layerKey, { id: layerKey, name: layers[li].name, color, thickness: layers[li].thickness });
           mesh.renderOrder = 2;
           solidGroup.add(mesh);
           topDepth = bottomDepth;

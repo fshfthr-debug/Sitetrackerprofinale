@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { engine, useEngineVersion } from '../engineInstance';
+import { useUserRole } from '../auth';
 import { newId } from '../engine/core/ids';
+import { parseMsProjectXml, parsePrimaveraXer } from '../engine/core/scheduleImport';
 import { downloadText, safeFileName } from '../actions';
 import { formatCostNumber } from '../engine/core/costing';
 import {
@@ -141,6 +143,7 @@ function ResourceDetail({ resource, planning, run, currency, decimals }: { resou
 export function PlanningPanel() {
   useEngineVersion();
   const [actionError, setActionError] = useState<string | null>(null);
+  const isManager = useUserRole() === 'manager';
   const [pdfBlocked, setPdfBlocked] = useState(false);
   const [selectedResourceId, setSelectedResourceId] = useState<string | null>(null);
   const [methodDraft, setMethodDraft] = useState<AllocationMethod>('direct-cost');
@@ -222,47 +225,68 @@ export function PlanningPanel() {
         <button type="button" className="tb-btn" disabled={!hasData} onClick={() => exportCsv('monthly-cash-flow', serializeCashFlowCsv(cashFlow))}>Cash Flow CSV</button>
         <button type="button" className="tb-btn" disabled={!hasData} onClick={() => exportCsv('budget-distribution', serializeBudgetDistributionCsv(cashFlow))}>Budget CSV</button>
         <button type="button" className="tb-btn" disabled={!hasData} onClick={() => exportCsv('procurement-forecast', serializeProcurementCsv(cashFlow))}>Procurement CSV</button>
+        {isManager && (
         <label className="tb-btn" style={{ cursor: 'pointer' }}>
-          Import schedule CSV
-          <input type="file" accept=".csv,text/csv" style={{ display: 'none' }} onChange={(e) => {
+          Import schedule
+          <input type="file" accept=".csv,.xml,.xer,text/csv,application/xml,text/xml,text/plain" style={{ display: 'none' }} onChange={(e) => {
             const file = e.target.files?.[0];
             if (!file) return;
             const reader = new FileReader();
             reader.onload = () => {
               const text = String(reader.result ?? '');
-              const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
-              if (lines.length < 2) return;
-              const header = lines[0].split(',').map((h) => h.trim().toLowerCase());
-              const idx = (name: string) => header.indexOf(name);
-              const get = (cols: string[], name: string) => (idx(name) >= 0 ? (cols[idx(name)] ?? '').trim() : '');
-              for (let i = 1; i < lines.length; i++) {
-                const cols = lines[i].split(',').map((c) => c.trim());
-                const activity: any = {
-                  id: newId('act'),
-                  code: get(cols, 'code'),
-                  name: get(cols, 'name'),
-                  phase: get(cols, 'phase') || 'General',
-                  activityType: get(cols, 'activitytype') || get(cols, 'type'),
-                  description: get(cols, 'description'),
-                  boqItemIds: [],
-                  quantity: Number(get(cols, 'quantity')) || 0,
-                  unit: get(cols, 'unit'),
-                  productivityId: null,
-                  crews: Number(get(cols, 'crews')) || 1,
-                  responsibleTeam: get(cols, 'team') || get(cols, 'responsibleteam'),
-                  progressStatus: 'not-started',
-                  progressPct: 0,
-                  progressMethod: 'manual',
-                  notes: get(cols, 'notes'),
-                };
-                if (!activity.code && !activity.name) continue;
-                engine.saveActivity(activity);
+              const lower = file.name.toLowerCase();
+              let imported = 0;
+              let warnings: string[] = [];
+              if (lower.endsWith('.xml')) {
+                const res = parseMsProjectXml(text);
+                warnings = res.warnings;
+                for (const a of res.activities) { engine.saveActivity(a); imported++; }
+                for (const d of res.dependencies) engine.saveDependency(d);
+              } else if (lower.endsWith('.xer')) {
+                const res = parsePrimaveraXer(text);
+                warnings = res.warnings;
+                for (const a of res.activities) { engine.saveActivity(a); imported++; }
+                for (const d of res.dependencies) engine.saveDependency(d);
+              } else {
+                const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
+                if (lines.length < 2) { setActionError('Schedule CSV has no data rows.'); e.target.value = ''; return; }
+                const header = lines[0].split(',').map((h) => h.trim().toLowerCase());
+                const idx = (name: string) => header.indexOf(name);
+                const get = (cols: string[], name: string) => (idx(name) >= 0 ? (cols[idx(name)] ?? '').trim() : '');
+                for (let i = 1; i < lines.length; i++) {
+                  const cols = lines[i].split(',').map((c) => c.trim());
+                  const activity: any = {
+                    id: newId('act'),
+                    code: get(cols, 'code'),
+                    name: get(cols, 'name'),
+                    phase: get(cols, 'phase') || 'General',
+                    activityType: get(cols, 'activitytype') || get(cols, 'type'),
+                    description: get(cols, 'description'),
+                    boqItemIds: [],
+                    quantity: Number(get(cols, 'quantity')) || 0,
+                    unit: get(cols, 'unit'),
+                    productivityId: null,
+                    crews: Number(get(cols, 'crews')) || 1,
+                    responsibleTeam: get(cols, 'team') || get(cols, 'responsibleteam'),
+                    progressStatus: 'not-started',
+                    progressPct: 0,
+                    progressMethod: 'manual',
+                    notes: get(cols, 'notes'),
+                  };
+                  if (!activity.code && !activity.name) continue;
+                  engine.saveActivity(activity);
+                  imported++;
+                }
               }
+              if (warnings.length) setActionError(warnings.slice(0, 5).join(' '));
+              else if (imported === 0) setActionError('No activities were imported.');
+              else setActionError(null);
             };
             reader.readAsText(file);
             e.target.value = '';
           }} />
         </label>
+        )}
       </div>
       {pdfBlocked && <div className="cost-warning">PDF preview was blocked. Allow pop-ups for this site, then click Print / PDF report again.</div>}
       {actionError && <div className="cost-warning cost-action-error">{actionError}</div>}
@@ -322,30 +346,38 @@ export function PlanningPanel() {
             ))}
           </div>
         ))}
-        {selectedResource && (
+        {isManager && selectedResource && (
           <ResourceDetail key={selectedResource.resourceId} resource={selectedResource} planning={planning} run={run} currency={currency} decimals={d} />
         )}
       </details>
 
+      {isManager && (
       <details className="cost-section">
         <summary>Resource definitions ({planning.resourceDefinitions.length})</summary>
         <ResourceDefinitionsEditor planning={planning} run={run} />
       </details>
+      )}
 
+      {isManager && (
       <details className="cost-section">
         <summary>Productivity assumptions ({planning.productivity.length})</summary>
         <ProductivityEditor planning={planning} run={run} />
       </details>
+      )}
 
+      {isManager && (
       <details className="cost-section">
         <summary>WBS activities ({planning.activities.length})</summary>
         <ActivitiesEditor planning={planning} boq={boq} run={run} />
       </details>
+      )}
 
+      {isManager && (
       <details className="cost-section">
         <summary>Dependencies and working calendar ({planning.dependencies.length})</summary>
         <DependenciesCalendarEditor planning={planning} run={run} />
       </details>
+      )}
 
       <details className="cost-section" open>
         <summary>Construction schedule and critical path</summary>
@@ -386,6 +418,8 @@ export function PlanningPanel() {
 
       <details className="cost-section" open>
         <summary>Monthly cash flow and budget distribution</summary>
+        {isManager && (
+        <>
         <div className="cost-grid-2">
           <label className="cost-field">
             Allocation method
@@ -401,6 +435,8 @@ export function PlanningPanel() {
         <div className="plan-btn-row">
           <button type="button" className="tb-btn primary" onClick={saveCashSettings}>Save cash-flow settings</button>
         </div>
+        </>
+        )}
         <div className="cost-lines">
           <div className="cost-line"><span>Grand total budget</span><span className="val">{money(cashFlow.grandTotal)}</span></div>
           <div className="cost-line"><span>Allocated activity budget</span><span className="val">{money(cashFlow.totalAllocated)}</span></div>
@@ -466,10 +502,12 @@ export function PlanningPanel() {
         <div className="cost-meta">Forecast spreads each resource contribution over the working dates of the activity that owns its BOQ item. Manual adjustments are excluded from this forecast.</div>
       </details>
 
+      {isManager && (
       <details className="cost-section">
         <summary>Actual expenditure and certified payments ({planning.actualExpenditures.length + planning.paymentCertificates.length})</summary>
         <ActualRecordsEditor planning={planning} run={run} decimals={d} />
       </details>
+      )}
 
       <div className="cost-foot">
         <div className="cost-meta">Standard construction phases supported: {COMMON_WBS_PHASES.join(' · ')}. Custom phases are allowed. Reports include resource requirements, schedule, critical path, monthly cash flow, budget distribution and procurement forecast.</div>

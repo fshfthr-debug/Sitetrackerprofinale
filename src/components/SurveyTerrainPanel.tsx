@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { engine, useEngineVersion } from '../engineInstance';
+import { useIsManager } from '../auth';
 import { focusCommand } from '../ui/focus';
 import { downloadText, safeFileName } from '../actions';
 import type { EarthworkResult } from '../engine/core/earthwork';
@@ -28,6 +29,7 @@ function parseNums(text: string): number[] | null {
 
 export function SurveyTerrainPanel() {
   useEngineVersion();
+  const isManager = useIsManager();
   const demInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -223,7 +225,7 @@ export function SurveyTerrainPanel() {
                 <b style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={s.name}>{s.name}</b>
                 <span className="count" title="Points / triangles">{s.points.length}/{s.triangles.length}</span>
                 <button className="icon-btn" title="Fit 2D view to this surface" onClick={() => { engine.selectSurface(s.id); engine.fitSurfaceExtents(s.id); focusCommand(); }}>⛶</button>
-                <button className="icon-btn" title="Delete surface (undoable)" onClick={() => { engine.deleteSurface(s.id); focusCommand(); }}>×</button>
+                {isManager && <button className="icon-btn" title="Delete surface (undoable)" onClick={() => { engine.deleteSurface(s.id); focusCommand(); }}>×</button>}
               </div>
               <div className="muted small">
                 {s.metadata.source} · CRS {s.crs ?? 'not set'} · {s.validation.ok ? 'valid' : 'errors'} · elev {s.metadata.elevationRange ? `${s.metadata.elevationRange[0].toFixed(2)}…${s.metadata.elevationRange[1].toFixed(2)}` : 'n/a'} {s.metadata.verticalUnit}

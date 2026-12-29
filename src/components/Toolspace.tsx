@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { engine, useEngineVersion } from '../engineInstance';
+import { useUserRole } from '../auth';
 import { focusCommand } from '../ui/focus';
 import { describeEntityShort, ENTITY_GLYPH } from '../ui/describe';
 import { LINETYPES, type Entity, type LineType } from '../engine/core/types';
@@ -7,9 +8,16 @@ import { CAD_COLORS } from '../engine/core/types';
 import { gisCrsCompatibilityNote } from '../engine/core/gis';
 import { downloadText, safeFileName } from '../actions';
 import { GeorefPanel } from './GeorefPanel';
-import { SurveyTerrainPanel } from './SurveyTerrainPanel';
+const SurveyTerrainPanel = lazy(() => import('./SurveyTerrainPanel').then((m) => ({ default: m.SurveyTerrainPanel })));
+const CivilPanel = lazy(() => import('./CivilPanel').then((m) => ({ default: m.CivilPanel })));
+const BoqPanel = lazy(() => import('./BoqPanel').then((m) => ({ default: m.BoqPanel })));
+const CostPanel = lazy(() => import('./CostPanel').then((m) => ({ default: m.CostPanel })));
+const PlanningPanel = lazy(() => import('./PlanningPanel').then((m) => ({ default: m.PlanningPanel })));
+const ProgressPanel = lazy(() => import('./ProgressPanel').then((m) => ({ default: m.ProgressPanel })));
+const AttributesPanel = lazy(() => import('./AttributesPanel').then((m) => ({ default: m.AttributesPanel })));
 
-export type LeftTab = 'layers' | 'drawing' | 'gis' | 'georef' | 'terrain';
+
+export type LeftTab = 'layers' | 'drawing' | 'gis' | 'georef' | 'terrain' | 'civil' | 'boq' | 'cost' | 'planning' | 'progress' | 'attributes';
 
 interface Props {
   tab: LeftTab;
@@ -17,33 +25,84 @@ interface Props {
 }
 
 export function Toolspace({ tab, onTab }: Props) {
+  const isManager = useUserRole() === 'manager';
+  useEffect(() => {
+    const managerTabs = new Set<LeftTab>(['georef', 'civil', 'boq', 'cost', 'planning']);
+    if (!isManager && managerTabs.has(tab)) onTab('layers');
+  }, [isManager, tab, onTab]);
   return (
     <aside className="left-panel">
-      <div className="panel-tabs">
-        <button className={tab === 'layers' ? 'active' : ''} onClick={() => onTab('layers')}>
-          Layer Manager
-        </button>
-        <button className={tab === 'drawing' ? 'active' : ''} onClick={() => onTab('drawing')}>
-          Drawing Tree
-        </button>
-        <button className={tab === 'gis' ? 'active' : ''} onClick={() => onTab('gis')}>
-          GIS Layers
-        </button>
-        <button className={tab === 'georef' ? 'active' : ''} onClick={() => onTab('georef')}>
-          Georeference
-        </button>
-        <button className={tab === 'terrain' ? 'active' : ''} onClick={() => onTab('terrain')}>
-          Survey &amp; Terrain
-        </button>
+      <div className="panel-tab-groups">
+        <section className="panel-tab-group">
+          <div className="panel-group-title">Workspace</div>
+          <div className="panel-tabs panel-tabs-core">
+            <button className={tab === 'layers' ? 'active' : ''} onClick={() => onTab('layers')}>
+              Layer Manager
+            </button>
+            <button className={tab === 'drawing' ? 'active' : ''} onClick={() => onTab('drawing')}>
+              Drawing Tree
+            </button>
+            <button className={tab === 'gis' ? 'active' : ''} onClick={() => onTab('gis')}>
+              GIS Layers
+            </button>
+          </div>
+        </section>
+        <section className="panel-tab-group">
+          <div className="panel-group-title">Modules</div>
+          <div className="panel-tabs panel-tabs-modules">
+            {isManager && (
+            <button className={tab === 'georef' ? 'active' : ''} onClick={() => onTab('georef')}>
+              Georeference
+            </button>
+            )}
+            <button className={tab === 'terrain' ? 'active' : ''} onClick={() => onTab('terrain')}>
+              Survey &amp; Terrain
+            </button>
+            {isManager && (
+            <button className={tab === 'civil' ? 'active' : ''} onClick={() => onTab('civil')}>
+              Civil Design
+            </button>
+            )}
+            {isManager && (
+            <button className={tab === 'boq' ? 'active' : ''} onClick={() => onTab('boq')}>
+              BOQ
+            </button>
+            )}
+            {isManager && (
+            <button className={tab === 'cost' ? 'active' : ''} onClick={() => onTab('cost')}>
+              Cost Estimate
+            </button>
+            )}
+            {isManager && (
+            <button className={`planning-tab${tab === 'planning' ? ' active' : ''}`} onClick={() => onTab('planning')}>
+              Resource Planning
+            </button>
+            )}
+            <button className={`planning-tab${tab === 'progress' ? ' active' : ''}`} onClick={() => onTab('progress')}>
+              Progress &amp; EVM
+            </button>
+            <button className={`planning-tab${tab === 'attributes' ? ' active' : ''}`} onClick={() => onTab('attributes')}>
+              Attributes
+            </button>
+          </div>
+        </section>
       </div>
       {tab === 'layers' && <LayersPanel />}
       {tab === 'drawing' && <DrawingTreePanel />}
       {tab === 'gis' && <GisLayersPanel />}
       {/* Kept mounted so the control point draft survives tab switches. */}
+      {isManager && (
       <div className="georef-host" hidden={tab !== 'georef'}>
         <GeorefPanel />
       </div>
-      {tab === 'terrain' && <SurveyTerrainPanel />}
+      )}
+      {tab === 'terrain' && <Suspense fallback={null}><SurveyTerrainPanel /></Suspense>}
+      {isManager && tab === 'civil' && <Suspense fallback={null}><CivilPanel /></Suspense>}
+      {isManager && tab === 'boq' && <Suspense fallback={null}><BoqPanel /></Suspense>}
+      {isManager && tab === 'cost' && <Suspense fallback={null}><CostPanel /></Suspense>}
+      {isManager && tab === 'planning' && <Suspense fallback={null}><PlanningPanel /></Suspense>}
+      {tab === 'progress' && <Suspense fallback={null}><ProgressPanel /></Suspense>}
+      {tab === 'attributes' && <Suspense fallback={null}><AttributesPanel /></Suspense>}
     </aside>
   );
 }

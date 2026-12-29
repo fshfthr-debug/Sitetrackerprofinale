@@ -12,6 +12,7 @@ import { transformGeometryGeoref } from '../engine/core/georef';
 import { dist, type Vec2 } from '../engine/core/vec';
 import { formatLevel } from '../engine/core/contours';
 import { alignmentLength, pointAtAlignment, distanceToStationValue, pointAtEntity, type Alignment } from '../engine/core/alignment';
+import { entityIndexFor } from '../engine/core/entityIndex';
 
 const DASH_PX: Record<string, number[]> = {
   continuous: [],
@@ -174,11 +175,11 @@ export class CanvasRenderer {
     const rank = new Map<string, number>();
     ordered.forEach((l, i) => rank.set(l.id, i));
     const vb = this.viewportWorldBounds(s.view.scale);
-    const entities = doc.entityList().filter((e) => {
-      if (!doc.isEntityVisible(e)) return false;
-      if (!vb) return true;
-      return this.intersectsBounds(entityWorldBounds(e.geometry), vb);
-    });
+    // Spatial index: only entities whose bounding box overlaps the viewport are drawn.
+    const candidates = vb
+      ? entityIndexFor(doc).query(vb.minX, vb.minY, vb.maxX, vb.maxY)
+      : doc.entityList();
+    const entities = candidates.filter((e) => doc.isEntityVisible(e));
     entities.sort((a, b) => (rank.get(a.layerId) ?? 0) - (rank.get(b.layerId) ?? 0));
     const selected = s.selection;
 

@@ -1,0 +1,8 @@
+{
+  "entrypoint": "_worker.js",
+  "compatibilityDate": "2024-09-23",
+  "modules": [
+    { "name": "_worker.js", "type": "esm", "path": "_worker.js" }
+  ],
+  "assetsDirectory": "www"
+}

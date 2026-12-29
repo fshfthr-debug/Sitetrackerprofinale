@@ -5,6 +5,7 @@
  * can be tested in Node and hosted by any UI (web, Tauri, Electron).
  */
 import { DrawingDocument } from './core/document';
+import type { AttributeRecord, AttributeRecordKind } from './core/document';
 import type { DrawingSettings, Entity, Layer } from './core/types';
 import type { BBox, Vec2 } from './core/vec';
 import { bboxCenter, dist } from './core/vec';
@@ -13,7 +14,10 @@ import { hitTest, selectInRect } from './core/selection';
 import { EMPTY_BBOX, geometryBBox } from './core/geometry';
 import { newId, nowIso } from './core/ids';
 import { documentFromNative, parseNativeJson, serializeDocument } from './core/native';
-import { exportDXF, importDXF } from './core/dxf';
+import { exportDXF, importDXF, type DxfImportResult } from './core/dxf';
+import { parseDxfAsync } from './core/dxfParseAsync';
+import { entityIndexFor } from './core/entityIndex';
+import { parseKml, parseShapefile, type GisFormatParseResult } from './core/gisFormats';
 import { exportSVG } from './core/svg';
 import { describeCrs, normalizeCrsCode } from './core/crs';
 import {
@@ -36,6 +40,25 @@ import type { LengthUnit } from './core/units';
 import { loadGeoTiff } from './core/dem';
 import { contourElevationError, exportContoursDxf, exportContoursGeoJson, generateContours, type ContourOptions } from './core/contours';
 import { computeEarthwork, earthworkReport, type EarthworkOptions, type EarthworkResult } from './core/earthwork';
+import { generateBoqWithReport, reconcileBoq, type BoqItem, type BoqReconciliation } from './core/boq';
+import {
+  applyRateFromLibrary,
+  calculateCostSummary,
+  deleteLibraryRate,
+  recalculateEstimates,
+  removeEstimate,
+  saveLibraryRate,
+  setDirectUnitRate,
+  setEstimateComponents,
+  updateCostSettings,
+  updateEstimateMeta,
+  validateCostSettings,
+  type CostEstimateItem,
+  type CostRate,
+  type CostSettings,
+  type CostSummary,
+  type RateComponent,
+} from './core/costing';
 import {
   crossSectionsToCsv,
   profileToCsv,
@@ -47,6 +70,55 @@ import {
 import { createSurfaceFromDem, createSurfaceFromSurveyPoints as buildSurfaceFromSurvey, rebuildSurface, surfaceSummary } from './core/surfaces';
 import { indexSurface, tinBounds } from './core/tin';
 import type { TerrainSurface } from './core/terrain';
+import { alignmentLength, type Alignment, type AlignmentEntity, tangentEntity, createAlignment as createAlignmentObj, insertCircularCurve, insertEntrySpiral } from './core/alignment';
+import { createVerticalProfile as createVerticalProfileObj, createGradeSegment, createVerticalCurve, extractExistingProfile, profileElevationAt, profileCompare, type VerticalProfile } from './core/vertical';
+import { createCivilDesignCriteria, checkAlignmentCriteria, checkProfileCriteria, type CivilDesignCriteria } from './core/criteria';
+import { createRoadAssembly, type RoadAssembly } from './core/assembly';
+import { createCorridor, generateCorridor, isCorridorStale, type Corridor } from './core/corridor';
+import { parseLandXml, serializeLandXml, type LandXmlImportResult } from './core/landxml';
+import { aggregateResources, calculateCashFlow, calculateSchedule, type CashFlowResult, type ResourceAggregation, type ScheduleResult } from './core/planningCalc';
+import { buildProgressSCurve, calculateProgressPerformance, type ProgressPerformance, type SCurveOptions, type SCurveResult } from './core/progressCalc';
+import { createApprovedBaseline } from './core/progressBaseline';
+import {
+  appendProgressBaseline,
+  deleteProgressRecord,
+  saveProgressRecord,
+  updateProgressForecastSettings,
+  type ProgressRecordInput,
+} from './core/progressState';
+import { effectiveProgressMethod, isEacMethod, type EacMethod, type ProgressState } from './core/progress';
+import { isIsoDate } from './core/planning';
+import {
+  deleteActualExpenditure,
+  deleteActivity,
+  deleteDependency,
+  deletePaymentCertificate,
+  deleteProductivity,
+  deleteResourceAdjustment,
+  deleteResourceDefinition,
+  saveActualExpenditure,
+  saveActivity,
+  saveDependency,
+  savePaymentCertificate,
+  saveProductivity,
+  saveResourceAdjustment,
+  saveResourceDefinition,
+  setResourceAvailability,
+  updateCashFlowSettings,
+  updateScheduleSettings,
+} from './core/planningState';
+import type {
+  ActivityDependency,
+  ActualExpenseRecord,
+  CashFlowSettings,
+  PaymentCertificate,
+  PlanningActionResult,
+  PlanningState,
+  ProductivityAssumption,
+  ResourceAdjustment,
+  ResourceDefinition,
+  WbsActivity,
+} from './core/planning';
 import { COMMANDS, findCommand, helpText } from './commands';
 import { CommandCancelled } from './commands/types';
 import type {
@@ -369,8 +441,21 @@ export class DrawingEngine {
     return s.doc.entityList().filter((e) => s.doc.isEntityVisible(e));
   }
 
-  selectableEntities(s: Session = this.session): Entity[] {
-    return s.doc.entityList().filter((e) => s.doc.isEntityVisible(e) && !s.doc.isEntityLocked(e));
+  selectableEntities(s: Session = this.session, box?: BBox): Entity[] {
+    const base = box
+      ? entityIndexFor(s.doc).query(box.minX, box.minY, box.maxX, box.maxY)
+      : s.doc.entityList();
+    return base.filter((e) => s.doc.isEntityVisible(e) && !s.doc.isEntityLocked(e));
+  }
+
+  /** Selectable entities near a point (spatial index query with a tolerance box). */
+  private entitiesNear(s: Session, p: Vec2, tol: number): Entity[] {
+    return this.selectableEntities(s, {
+      minX: p.x - tol,
+      minY: p.y - tol,
+      maxX: p.x + tol,
+      maxY: p.y + tol,
+    });
   }
 
   selectedEntities(): Entity[] {
@@ -446,7 +531,7 @@ export class DrawingEngine {
     }
     if (p?.kind === 'entity') {
       const tol = 8 / s.view.scale;
-      const list = this.selectableEntities(s).filter((e) => !p.opts.filter || p.opts.filter(e));
+      const list = this.entitiesNear(s, world, tol).filter((e) => !p.opts.filter || p.opts.filter(e));
       const hit = hitTest(list, world, tol);
       if (hit) {
         this.resolvePending({ kind: 'entity', entity: hit, point: world });
@@ -523,7 +608,15 @@ export class DrawingEngine {
     const p = this.pending;
     const world = this.screenToWorld(s, screen);
     const tol = 8 / s.view.scale;
-    const baseList = this.selectableEntities(s);
+    const queryBox: BBox = d.moved
+      ? {
+          minX: Math.min(d.start.x, world.x),
+          minY: Math.min(d.start.y, world.y),
+          maxX: Math.max(d.start.x, world.x),
+          maxY: Math.max(d.start.y, world.y),
+        }
+      : { minX: world.x - tol, minY: world.y - tol, maxX: world.x + tol, maxY: world.y + tol };
+    const baseList = this.selectableEntities(s, queryBox);
     const filter = p?.kind === 'selection' ? p.filter : undefined;
     const list = filter ? baseList.filter(filter) : baseList;
 
@@ -580,7 +673,7 @@ export class DrawingEngine {
 
   private refreshHover(world: Vec2): void {
     const s = this.session;
-    const hit = hitTest(this.selectableEntities(s), world, 8 / s.view.scale);
+    const hit = hitTest(this.entitiesNear(s, world, 8 / s.view.scale), world, 8 / s.view.scale);
     s.hoverId = hit ? hit.id : null;
   }
 
@@ -909,6 +1002,51 @@ export class DrawingEngine {
         guard();
         if (this.openTerrain) this.openTerrain();
         else this.log('The Survey and Terrain workspace is not available in this host.', 'warn');
+      },
+      openCivil: () => {
+        guard();
+        if (this.openCivil) this.openCivil();
+        else this.log('The Civil design workspace is not available in this host.', 'warn');
+      },
+      openProgress: () => {
+        guard();
+        if (this.openProgress) this.openProgress();
+        else this.log('The Progress and EVM workspace is not available in this host.', 'warn');
+      },
+      alignments: () => this.alignments(),
+      profiles: () => this.profiles(),
+      surfaces: () => this.surfaces(),
+      criteria: () => this.criteria(),
+      assemblies: () => this.assemblies(),
+      corridors: () => this.corridors(),
+      createAssembly: (name, partial) => { guard(); return this.createAssembly(name, partial ?? {}); },
+      createCorridor: (name, partial) => { guard(); return this.createCorridor(name, partial ?? {}); },
+      deleteAssembly: (id) => { guard(); return this.deleteAssembly(id); },
+      deleteCorridor: (id) => { guard(); return this.deleteCorridor(id); },
+      generateCorridor: (id) => { guard(); return this.generateCorridor(id); },
+      insertCircularCurve: (alignmentId, junctionIndex, radius) => { guard(); return this.insertCircularCurve(alignmentId, junctionIndex, radius); },
+      insertSpiralAtJunction: (alignmentId, junctionIndex) => { guard(); return this.insertSpiralAtJunction(alignmentId, junctionIndex); },
+      addGradeToProfile: (profileId, startStation, startElevation, endStation, gradePercent) => { guard(); return this.addGradeToProfile(profileId, startStation, startElevation, endStation, gradePercent); },
+      addVerticalCurveToProfile: (profileId, pviStation, pviElevation, incomingGradePercent, outgoingGradePercent, length) => { guard(); return this.addVerticalCurveToProfile(profileId, pviStation, pviElevation, incomingGradePercent, outgoingGradePercent, length); },
+      extractExistingProfile: (alignmentId, surfaceId, interval, name) => { guard(); return this.extractExistingProfile(alignmentId, surfaceId, interval, name); },
+      createCriteria: (name, partial) => { guard(); return this.createCriteria(name, partial ?? {}); },
+      checkAlignmentCriteria: (alignmentId, criteriaId) => { guard(); return this.checkAlignmentCriteria(alignmentId, criteriaId); },
+      checkProfileCriteria: (profileId, criteriaId) => { guard(); return this.checkProfileCriteria(profileId, criteriaId); },
+      createAlignmentFromPoints: (name, points) => {
+        guard();
+        return this.createAlignmentFromPoints(name, points);
+      },
+      createVerticalProfileForAlignment: (name, alignmentId) => {
+        guard();
+        return this.createVerticalProfileForAlignment(name, alignmentId);
+      },
+      deleteAlignment: (id) => {
+        guard();
+        return this.deleteAlignment(id);
+      },
+      deleteProfile: (id) => {
+        guard();
+        return this.deleteProfile(id);
       },
       createSurfaceFromSurveyPoints: (name, options) => {
         guard();
@@ -1314,6 +1452,246 @@ export class DrawingEngine {
     return { ok: true, imported, errors, warnings };
   }
 
+  /** Import captures exported by the field capture app. */
+  importFieldCaptures(
+    text: string,
+    fileName: string,
+    options?: { overwrite?: boolean },
+  ): { ok: boolean; progressImported: number; surveyImported: number; attributeImported: number; conflicts: number; errors: string[]; warnings: string[] } {
+    if (!this.hasActiveSession) {
+      return { ok: false, progressImported: 0, surveyImported: 0, attributeImported: 0, conflicts: 0, errors: ['No drawing is open.'], warnings: [] };
+    }
+    const doc = this.doc;
+    let parsed: any;
+    try {
+      parsed = JSON.parse(text);
+    } catch (err) {
+      const msg = `Field capture import failed: ${err instanceof Error ? err.message : String(err)}`;
+      this.log(msg, 'error');
+      return { ok: false, progressImported: 0, surveyImported: 0, attributeImported: 0, conflicts: 0, errors: [msg], warnings: [] };
+    }
+    const captures = Array.isArray(parsed?.captures) ? parsed.captures : [];
+    if (!captures.length) {
+      const msg = 'Field capture import: no captures found.';
+      this.log(msg, 'error');
+      return { ok: false, progressImported: 0, surveyImported: 0, attributeImported: 0, conflicts: 0, errors: [msg], warnings: [] };
+    }
+    const errors: string[] = [];
+    const warnings: string[] = [];
+    let progressImported = 0;
+    let surveyImported = 0;
+    let attributeImported = 0;
+    let conflicts = 0;
+    doc.beginTransaction('Import field captures');
+    try {
+      let layer: any = null;
+      const now = nowIso();
+      for (const c of captures) {
+        if (c?.type === 'progress') {
+          const activityId = String(c.activityId ?? '');
+          const reportingDate = String(c.reportingDate ?? '');
+          const captureId = typeof c.id === 'string' ? c.id : null;
+          const byId = captureId ? this.doc.state.progress.records.find((r) => r.id === captureId) : null;
+          if (byId) {
+            this.deleteProgressRecord(byId.id);
+            const res = this.saveProgressRecord({
+              id: captureId!,
+              activityId,
+              reportingDate,
+              percentComplete: Number(c.percentComplete ?? 0),
+              actualStartDate: c.actualStartDate ?? null,
+              actualFinishDate: c.actualFinishDate ?? null,
+              notes: String(c.notes ?? ''),
+            });
+            if (res.ok) progressImported++;
+            else errors.push(res.error ?? 'Progress record failed');
+            continue;
+          }
+          const byKey = this.doc.state.progress.records.find(
+            (r) => r.activityId === activityId && r.reportingDate === reportingDate,
+          );
+          if (byKey && !options?.overwrite) {
+            conflicts++;
+            warnings.push(`Progress record for ${activityId} on ${reportingDate} already exists; skipped.`);
+            continue;
+          }
+          if (byKey && options?.overwrite) {
+            this.deleteProgressRecord(byKey.id);
+            conflicts++;
+          }
+          const res = this.saveProgressRecord({
+            ...(captureId ? { id: captureId } : {}),
+            activityId,
+            reportingDate,
+            percentComplete: Number(c.percentComplete ?? 0),
+            actualStartDate: c.actualStartDate ?? null,
+            actualFinishDate: c.actualFinishDate ?? null,
+            notes: String(c.notes ?? ''),
+          });
+          if (res.ok) progressImported++;
+          else errors.push(res.error ?? 'Progress record failed');
+        } else if (c?.type === 'attribute') {
+          const kind = (['takeoff', 'socioeconomic', 'incident'].includes(c.kind) ? c.kind : 'takeoff') as AttributeRecordKind;
+          const data = typeof c.data === 'object' && c.data ? c.data : {};
+          const captureId = typeof c.id === 'string' ? c.id : null;
+          const byId = captureId ? doc.state.attributeRecords.find((r) => r.id === captureId) : null;
+          if (byId) {
+            // Update existing record in place.
+            doc.state.attributeRecords = doc.state.attributeRecords.map((r) =>
+              r.id === byId.id
+                ? { ...r, kind, data: { ...data }, location: Number.isFinite(c.x) && Number.isFinite(c.y) ? { x: Number(c.x), y: Number(c.y) } : r.location }
+                : r,
+            );
+            attributeImported++;
+            continue;
+          }
+          const byKey = doc.state.attributeRecords.find(
+            (r) => r.kind === kind && JSON.stringify(r.data) === JSON.stringify(data),
+          );
+          if (byKey && !options?.overwrite) {
+            conflicts++;
+            warnings.push(`Attribute record (${kind}) already exists; skipped.`);
+            continue;
+          }
+          if (byKey && options?.overwrite) {
+            doc.state.attributeRecords = doc.state.attributeRecords.filter((r) => r.id !== byKey.id);
+            conflicts++;
+          }
+          const rec = this.addAttributeRecord(
+            kind,
+            data,
+            Number.isFinite(c.x) && Number.isFinite(c.y) ? { x: Number(c.x), y: Number(c.y) } : null,
+          );
+          if (captureId && rec) {
+            doc.state.attributeRecords = doc.state.attributeRecords.map((r) =>
+              r.id === rec.id ? { ...r, id: captureId } : r,
+            );
+            rec.id = captureId;
+          }
+          if (rec) attributeImported++;
+          else errors.push(`Attribute capture ${c.id ?? ''}: failed.`);
+        } else if (c?.type === 'survey') {
+          if (!layer) {
+            layer = doc.getLayerByName('Survey points');
+            if (!layer) layer = doc.addLayer({ name: 'Survey points', color: '#ffd166' });
+          }
+          if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) {
+            errors.push(`Survey capture ${c.id ?? ''}: missing coordinates.`);
+            continue;
+          }
+          const captureId = typeof c.id === 'string' ? c.id : null;
+          const existingSurvey = captureId
+            ? Array.from(doc.state.entities.values()).find(
+                (e) => e.layerId === layer.id && e.type === 'point' && e.properties?.captureId === captureId,
+              )
+            : null;
+          if (existingSurvey) {
+            // Update existing point in place.
+            const updated = {
+              ...existingSurvey,
+              geometry: { kind: 'point', x: Number(c.x), y: Number(c.y), ...(Number.isFinite(c.z) ? { z: Number(c.z) } : {}) },
+              properties: {
+                ...existingSurvey.properties,
+                pointNo: String(c.pointId ?? ''),
+                description: String(c.notes ?? ''),
+                elevation: Number.isFinite(c.z) ? Number(c.z) : null,
+              },
+              modifiedAt: now,
+            };
+            const m = new Map(doc.state.entities);
+            m.set(existingSurvey.id, updated as any);
+            doc.state.entities = m;
+            surveyImported++;
+            continue;
+          }
+          doc.addEntity(
+            {
+              kind: 'point',
+              x: Number(c.x),
+              y: Number(c.y),
+              ...(Number.isFinite(c.z) ? { z: Number(c.z) } : {}),
+            },
+            {
+              layerId: layer.id,
+              properties: {
+                survey: true,
+                pointNo: String(c.pointId ?? ''),
+                captureId: captureId,
+                code: '',
+                description: String(c.notes ?? ''),
+                elevation: Number.isFinite(c.z) ? Number(c.z) : null,
+                group: 'Field capture',
+                sourceFile: fileName,
+              },
+              source: { file: fileName, format: 'Field capture', importedAt: now },
+            },
+          );
+          surveyImported++;
+        } else {
+          warnings.push(`Unknown capture type: ${String(c?.type)}`);
+        }
+      }
+      doc.commitTransaction();
+    } catch (err) {
+      doc.rollbackTransaction();
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(msg, 'error');
+      return { ok: false, progressImported, surveyImported, attributeImported, conflicts, errors: [...errors, msg], warnings };
+    }
+    this.zoomExtents();
+    this.log(
+      `Field capture import "${fileName}": ${progressImported} progress record(s), ${surveyImported} survey point(s), ${attributeImported} attribute record(s).`,
+    );
+    return { ok: true, progressImported, surveyImported, attributeImported, conflicts, errors, warnings };
+  }
+
+  /** Add an attribute data collection record to the active drawing. */
+  addAttributeRecord(kind: AttributeRecordKind, data: Record<string, string>, location?: { x: number; y: number } | null): AttributeRecord | null {
+    if (!this.hasActiveSession) return null;
+    const record: AttributeRecord = {
+      id: newId('attr'),
+      kind,
+      createdAt: nowIso(),
+      data: { ...data },
+      location: location ?? null,
+    };
+    this.runAction(`Add ${kind} record`, (d) => {
+      d.state.attributeRecords = [...d.state.attributeRecords, record];
+    });
+    return record;
+  }
+
+  /** Remove an attribute data collection record by id. */
+  removeAttributeRecord(id: string): void {
+    if (!this.hasActiveSession) return;
+    this.runAction('Remove attribute record', (d) => {
+      d.state.attributeRecords = d.state.attributeRecords.filter((r) => r.id !== id);
+    });
+  }
+
+  /** Export attribute records as CSV. */
+  exportAttributeCsv(kind?: AttributeRecordKind): { ok: boolean; text: string; count: number } {
+    if (!this.hasActiveSession) return { ok: false, text: '', count: 0 };
+    const records = kind ? this.doc.state.attributeRecords.filter((r) => r.kind === kind) : this.doc.state.attributeRecords;
+    if (!records.length) return { ok: false, text: '', count: 0 };
+    const keys = Array.from(new Set(records.flatMap((r) => Object.keys(r.data))));
+    const header = ['Kind', 'CreatedAt', ...keys];
+    const rows = records.map((r) => [
+      r.kind,
+      r.createdAt,
+      ...keys.map((k) => r.data[k] ?? ''),
+    ]);
+    const escape = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+    const text = [header, ...rows].map((row) => row.map((v) => escape(String(v))).join(',')).join('\n');
+    return { ok: true, text, count: records.length };
+  }
+
+  /** List attribute data collection records, optionally filtered by kind. */
+  attributeRecords(kind?: AttributeRecordKind): AttributeRecord[] {
+    if (!this.hasActiveSession) return [];
+    return kind ? this.doc.state.attributeRecords.filter((r) => r.kind === kind) : [...this.doc.state.attributeRecords];
+  }
+
   /** Export survey point entities of the active drawing as CSV. */
   exportSurveyCsv(): { ok: boolean; text: string; count: number } {
     if (!this.hasActiveSession) return { ok: false, text: '', count: 0 };
@@ -1341,10 +1719,6 @@ export class DrawingEngine {
     options: { autoBoundary?: boolean; crs?: string | null } = {},
   ): { ok: boolean; surface?: TerrainSurface; error?: string } {
     if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.' };
-    if (this.activeCommandName) {
-      this.log('Finish or cancel the active command first (Esc).', 'warn');
-      return { ok: false, error: 'A command is active.' };
-    }
     const doc = this.doc;
     const survey = surveyPointsFromEntities(doc.entityList());
     if (survey.length < 3) {
@@ -1444,6 +1818,300 @@ export class DrawingEngine {
     if (ok) {
       if (this.selectedSurfaceId === id) this.selectedSurfaceId = null;
       this.log(`Surface removed${name ? `: "${name}"` : ''}. Undo (Ctrl+Z) restores it.`);
+      this.notify();
+    }
+    return ok;
+  }
+
+  // ---- Civil design (Phase 7) --------------------------------------------
+
+  selectedAlignmentId: string | null = null;
+  openCivil: (() => void) | null = null;
+  openProgress: (() => void) | null = null;
+
+  alignments(): Alignment[] {
+    return this.hasActiveSession ? this.doc.orderedAlignments() : [];
+  }
+
+    profiles(): VerticalProfile[] {
+    return this.hasActiveSession ? this.doc.orderedProfiles() : [];
+  }
+
+
+  insertCircularCurve(alignmentId: string, junctionIndex: number, radius: number): { ok: boolean; alignment?: Alignment; error?: string } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.' };
+    const alignment = this.doc.getAlignment(alignmentId);
+    if (!alignment) return { ok: false, error: 'Alignment not found.' };
+    const res = insertCircularCurve(alignment, junctionIndex, radius);
+    if (!res.ok || !res.alignment) return { ok: false, error: res.error ?? 'Circular curve insertion failed.' };
+    try {
+      const updated = this.doc.updateAlignment(alignmentId, () => res.alignment!, 'Insert circular curve');
+      this.selectedAlignmentId = updated.id;
+      this.notify();
+      for (const e of updated.validation.errors) this.log(`Alignment "${updated.name}": ${e}`, 'error');
+      for (const w of updated.validation.warnings) this.log(`Alignment "${updated.name}": ${w}`, 'warn');
+      this.log(`Circular curve inserted in "${updated.name}".`);
+      return { ok: true, alignment: updated };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(msg, 'error');
+      return { ok: false, error: msg };
+    }
+  }
+
+  insertSpiralAtJunction(alignmentId: string, junctionIndex: number): { ok: boolean; alignment?: Alignment; error?: string } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.' };
+    const alignment = this.doc.getAlignment(alignmentId);
+    if (!alignment) return { ok: false, error: 'Alignment not found.' };
+    const res = insertEntrySpiral(alignment, junctionIndex);
+    if (!res.ok || !res.alignment) return { ok: false, error: res.error ?? 'Spiral insertion failed.' };
+    try {
+      const updated = this.doc.updateAlignment(alignmentId, () => res.alignment!, 'Insert spiral');
+      this.selectedAlignmentId = updated.id;
+      this.notify();
+      for (const e of updated.validation.errors) this.log(`Alignment "${updated.name}": ${e}`, 'error');
+      for (const w of updated.validation.warnings) this.log(`Alignment "${updated.name}": ${w}`, 'warn');
+      this.log(`Spiral inserted in "${updated.name}".`);
+      return { ok: true, alignment: updated };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(msg, 'error');
+      return { ok: false, error: msg };
+    }
+  }
+
+  createAlignmentFromPoints(name: string, points: Vec2[]): { ok: boolean; alignment?: Alignment; error?: string } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.' };
+
+    if (!points || points.length < 2) return { ok: false, error: 'An alignment needs at least two points.' };
+    const entities: AlignmentEntity[] = [];
+    let i = 0;
+    for (let k = 0; k < points.length - 1; k++) {
+      entities.push(tangentEntity(`t${++i}`, points[k], points[k + 1]));
+    }
+    const alignment = createAlignmentObj(newId('aln'), name.trim() || `Alignment ${this.doc.state.alignments.size + 1}`, entities, {
+      crs: this.doc.state.crs,
+      units: this.doc.state.units,
+    });
+    try {
+      const added = this.doc.addAlignment(alignment, 'Create alignment');
+      this.selectedAlignmentId = added.id;
+      this.notify();
+      for (const e of added.validation.errors) this.log(`Alignment "${added.name}": ${e}`, 'error');
+      for (const w of added.validation.warnings) this.log(`Alignment "${added.name}": ${w}`, 'warn');
+      this.log(`Alignment "${added.name}" created: ${added.entities.length} entity(s), length ${alignmentLength(added).toFixed(3)}, validation ${added.validation.ok ? 'passed' : 'has errors'}.`);
+      return { ok: true, alignment: added };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(msg, 'error');
+      return { ok: false, error: msg };
+    }
+  }
+
+  createVerticalProfileForAlignment(name: string, alignmentId: string): { ok: boolean; profile?: VerticalProfile; error?: string } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.' };
+    const alignment = this.doc.getAlignment(alignmentId);
+    if (!alignment) return { ok: false, error: 'Alignment not found.' };
+    const profile = createVerticalProfileObj(newId('vp'), name.trim() || `Profile ${this.doc.state.profiles.size + 1}`, alignment.id, alignment.units ?? this.doc.state.units);
+    try {
+      const added = this.doc.addProfile(profile, 'Create vertical profile');
+      this.notify();
+      this.log(`Vertical profile "${added.name}" created for alignment "${alignment.name}".`);
+      return { ok: true, profile: added };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(msg, 'error');
+      return { ok: false, error: msg };
+    }
+  }
+
+  addGradeToProfile(profileId: string, startStation: number, startElevation: number, endStation: number, gradePercent: number): { ok: boolean; profile?: VerticalProfile; error?: string } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.' };
+    const profile = this.doc.getProfile(profileId);
+    if (!profile) return { ok: false, error: 'Profile not found.' };
+    const grade = createGradeSegment(`g${profile.grades.length + 1}`, startStation, startElevation, endStation, gradePercent);
+    try {
+      const updated = this.doc.updateProfile(profileId, (p) => { p.grades = [...p.grades, grade]; return p; }, 'Add grade segment');
+      this.notify();
+      return { ok: true, profile: updated };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(msg, 'error');
+      return { ok: false, error: msg };
+    }
+  }
+
+  addVerticalCurveToProfile(profileId: string, pviStation: number, pviElevation: number, incomingGradePercent: number, outgoingGradePercent: number, length: number): { ok: boolean; profile?: VerticalProfile; error?: string } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.' };
+    const profile = this.doc.getProfile(profileId);
+    if (!profile) return { ok: false, error: 'Profile not found.' };
+    const curve = createVerticalCurve(`v${profile.curves.length + 1}`, pviStation, pviElevation, incomingGradePercent, outgoingGradePercent, length);
+    try {
+      const updated = this.doc.updateProfile(profileId, (p) => { p.curves = [...p.curves, curve]; return p; }, 'Add vertical curve');
+      this.notify();
+      return { ok: true, profile: updated };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(msg, 'error');
+      return { ok: false, error: msg };
+    }
+  }
+
+  extractExistingProfile(alignmentId: string, surfaceId: string, interval: number, name?: string): { ok: boolean; profile?: VerticalProfile; error?: string } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.' };
+    const alignment = this.doc.getAlignment(alignmentId);
+    if (!alignment) return { ok: false, error: 'Alignment not found.' };
+    const surface = this.doc.getSurface(surfaceId);
+    if (!surface) return { ok: false, error: 'Surface not found.' };
+    if (!(Number.isFinite(interval) && interval >= 1e-6)) return { ok: false, error: 'Sampling interval must be at least 0.000001.' };
+    try {
+      const profile = extractExistingProfile(newId('vp'), name?.trim() || `Existing ground ${this.doc.state.profiles.size + 1}`, alignment, surface, interval);
+      const added = this.doc.addProfile(profile, 'Extract existing ground profile');
+      this.notify();
+      this.log(`Existing ground profile "${added.name}" extracted from "${surface.name}".`);
+      return { ok: true, profile: added };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(msg, 'error');
+      return { ok: false, error: msg };
+    }
+  }
+
+  criteria(): CivilDesignCriteria[] {
+    return this.hasActiveSession ? this.doc.orderedCriteria() : [];
+  }
+
+  assemblies(): RoadAssembly[] {
+    return this.hasActiveSession ? this.doc.orderedAssemblies() : [];
+  }
+
+  corridors(): Corridor[] {
+    return this.hasActiveSession ? this.doc.orderedCorridors() : [];
+  }
+
+  createAssembly(name: string, partial?: Partial<RoadAssembly>): { ok: boolean; assembly?: RoadAssembly; error?: string } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.' };
+    const a = createRoadAssembly(newId('asm'), name.trim() || `Assembly ${this.doc.state.assemblies.size + 1}`, partial ?? {});
+    try {
+      const added = this.doc.addAssembly(a, 'Create road assembly');
+      this.notify();
+      for (const e of added.validation.errors) this.log(`Assembly "${added.name}": ${e}`, 'error');
+      for (const w of added.validation.warnings) this.log(`Assembly "${added.name}": ${w}`, 'warn');
+      return { ok: true, assembly: added };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(msg, 'error');
+      return { ok: false, error: msg };
+    }
+  }
+
+  createCorridor(name: string, partial?: Partial<Corridor>): { ok: boolean; corridor?: Corridor; error?: string } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.' };
+    const c = createCorridor(newId('cor'), name.trim() || `Corridor ${this.doc.state.corridors.size + 1}`, partial ?? {});
+    try {
+      const added = this.doc.addCorridor(c, 'Create road corridor');
+      this.notify();
+      for (const e of added.validation.errors) this.log(`Corridor "${added.name}": ${e}`, 'error');
+      for (const w of added.validation.warnings) this.log(`Corridor "${added.name}": ${w}`, 'warn');
+      return { ok: true, corridor: added };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(msg, 'error');
+      return { ok: false, error: msg };
+    }
+  }
+
+  deleteAssembly(id: string): boolean {
+    if (!this.hasActiveSession) return false;
+    const ok = this.doc.removeAssembly(id);
+    if (ok) this.notify();
+    return ok;
+  }
+
+  deleteCorridor(id: string): boolean {
+    if (!this.hasActiveSession) return false;
+    const ok = this.doc.removeCorridor(id);
+    if (ok) this.notify();
+    return ok;
+  }
+
+  generateCorridor(corridorId: string): { ok: boolean; corridor?: Corridor; error?: string } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.' };
+    const corridor = this.doc.getCorridor(corridorId);
+    if (!corridor) return { ok: false, error: 'Corridor not found.' };
+    const alignment = corridor.alignmentId ? this.doc.getAlignment(corridor.alignmentId) ?? null : null;
+    const profile = corridor.profileId ? this.doc.getProfile(corridor.profileId) ?? null : null;
+    const surface = corridor.existingSurfaceId ? this.doc.getSurface(corridor.existingSurfaceId) ?? null : null;
+    const assembly = corridor.assemblyId ? this.doc.getAssembly(corridor.assemblyId) ?? null : null;
+    try {
+      const updated = generateCorridor(corridor, alignment, profile, surface, assembly);
+      const saved = this.doc.updateCorridor(corridorId, () => updated, 'Generate corridor');
+      this.notify();
+      for (const e of saved.validation.errors) this.log(`Corridor "${saved.name}": ${e}`, 'error');
+      for (const w of saved.validation.warnings) this.log(`Corridor "${saved.name}": ${w}`, 'warn');
+      this.log(`Corridor "${saved.name}": ${saved.sections.length} section(s), status ${saved.status}${saved.earthwork ? `, cut ${saved.earthwork.cutVolume?.toFixed(3) ?? 'n/a'}, fill ${saved.earthwork.fillVolume?.toFixed(3) ?? 'n/a'}` : ''}.`);
+      return { ok: true, corridor: saved };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(msg, 'error');
+      return { ok: false, error: msg };
+    }
+  }
+
+  createCriteria(name: string, partial: Partial<CivilDesignCriteria> = {}): { ok: boolean; criteria?: CivilDesignCriteria; error?: string } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.' };
+    const c = createCivilDesignCriteria(newId('crit'), name.trim() || `Criteria ${this.doc.state.criteria.size + 1}`, partial);
+    try {
+      const added = this.doc.addCriteria(c, 'Create design criteria');
+      this.notify();
+      return { ok: true, criteria: added };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(msg, 'error');
+      return { ok: false, error: msg };
+    }
+  }
+
+  checkAlignmentCriteria(alignmentId: string, criteriaId?: string): { ok: boolean; results: ReturnType<typeof checkAlignmentCriteria>; error?: string } {
+    if (!this.hasActiveSession) return { ok: false, results: [], error: 'No drawing is open.' };
+    const alignment = this.doc.getAlignment(alignmentId);
+    if (!alignment) return { ok: false, results: [], error: 'Alignment not found.' };
+    const criteria = criteriaId ? this.doc.getCriteria(criteriaId) : this.doc.orderedCriteria()[0];
+    if (!criteria) return { ok: false, results: [], error: 'No design criteria available.' };
+    const results = checkAlignmentCriteria(alignment, criteria);
+    for (const r of results) this.log(`${alignment.name}: ${r.rule} ${r.status} (expected ${r.expected}, actual ${r.actual})${r.entityId ? ` [${r.entityId}]` : ''}.`, r.status === 'fail' ? 'error' : r.status === 'warning' ? 'warn' : 'info');
+    return { ok: true, results };
+  }
+
+  checkProfileCriteria(profileId: string, criteriaId?: string): { ok: boolean; results: ReturnType<typeof checkProfileCriteria>; error?: string } {
+    if (!this.hasActiveSession) return { ok: false, results: [], error: 'No drawing is open.' };
+    const profile = this.doc.getProfile(profileId);
+    if (!profile) return { ok: false, results: [], error: 'Profile not found.' };
+    const criteria = criteriaId ? this.doc.getCriteria(criteriaId) : this.doc.orderedCriteria()[0];
+    if (!criteria) return { ok: false, results: [], error: 'No design criteria available.' };
+    const results = checkProfileCriteria(profile, criteria);
+    for (const r of results) this.log(`${profile.name}: ${r.rule} ${r.status} (expected ${r.expected}, actual ${r.actual}).`, r.status === 'fail' ? 'error' : r.status === 'warning' ? 'warn' : 'info');
+    return { ok: true, results };
+  }
+
+  deleteAlignment(id: string): boolean {
+    if (!this.hasActiveSession) return false;
+    const name = this.doc.state.alignments.get(id)?.name;
+    const ok = this.doc.removeAlignment(id);
+    if (ok) {
+      if (this.selectedAlignmentId === id) this.selectedAlignmentId = null;
+      this.log(`Alignment removed${name ? `: "${name}"` : ''}. Undo (Ctrl+Z) restores it.`);
+      this.notify();
+    }
+    return ok;
+  }
+
+  deleteProfile(id: string): boolean {
+    if (!this.hasActiveSession) return false;
+    const name = this.doc.state.profiles.get(id)?.name;
+    const ok = this.doc.removeProfile(id);
+    if (ok) {
+      this.log(`Vertical profile removed${name ? `: "${name}"` : ''}. Undo (Ctrl+Z) restores it.`);
       this.notify();
     }
     return ok;
@@ -1549,6 +2217,410 @@ export class DrawingEngine {
     const lines = earthworkReport(result, existing.name, proposed.name);
     for (const line of lines) this.log(line, result.ok ? 'info' : 'error');
     return result.ok ? { ok: true, result } : { ok: false, error: result.error, result };
+  }
+
+  /** Generate the bill of quantities / quantity takeoff for the current drawing. */
+  generateBoq(): { ok: boolean; error?: string; items?: BoqItem[]; warnings?: string[] } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No drawing is open.' };
+    const generated = generateBoqWithReport(this.doc);
+    const items = generated.items;
+    const hadEstimates = this.doc.state.costing.estimates.length > 0;
+    // BOQ regeneration replaces BOQ rows only. Cost estimates are kept separately,
+    // so user-entered cost data survives regeneration and stale quantities can be detected.
+    this.doc.setBoq(items);
+    for (const w of generated.warnings) this.log(`BOQ: ${w}`, 'warn');
+    this.log(`BOQ generated: ${items.length} item(s).${generated.skippedCorridors.length ? ` ${generated.skippedCorridors.length} stale corridor(s) skipped.` : ''}`);
+    if (hadEstimates) this.log('Existing cost estimates were preserved. Recalculate estimate quantities if BOQ values changed.', 'warn');
+    return { ok: true, items, warnings: generated.warnings };
+  }
+
+  /** Check the saved BOQ against the current corridor quantities and report discrepancies. */
+  reconcileBoq(): BoqReconciliation {
+    if (!this.hasActiveSession) return { ok: false, warnings: ['No drawing is open.'], checks: [] };
+    const result = reconcileBoq(this.doc, this.doc.state.boq);
+    for (const w of result.warnings) this.log(`BOQ check: ${w}`, result.ok ? 'info' : 'warn');
+    return result;
+  }
+
+  // ---- Construction cost estimation (Phase 10) ----------------------------
+
+  private costGuard(): string | null {
+    if (!this.hasActiveSession) return 'No drawing is open.';
+    if (this.activeCommandName) return 'Finish or cancel the active command first (Esc).';
+    return null;
+  }
+
+  /** Current project cost summary, or null when no drawing is open. */
+  getCostSummary(): CostSummary | null {
+    if (!this.hasActiveSession) return null;
+    return calculateCostSummary(this.doc.state.boq, this.doc.state.costing);
+  }
+
+  setCostSettings(patch: Partial<CostSettings>): { ok: boolean; error?: string } {
+    const guard = this.costGuard();
+    if (guard) return { ok: false, error: guard };
+    const next = updateCostSettings(this.doc.state.costing, patch, nowIso());
+    const errors = validateCostSettings(next.settings);
+    if (errors.length) {
+      const error = errors.join(' ');
+      this.log(`Cost settings: ${error}`, 'error');
+      return { ok: false, error };
+    }
+    if (!this.runAction('Update cost settings', (d) => d.setCosting(next))) {
+      return { ok: false, error: 'Could not update cost settings.' };
+    }
+    this.log('Project cost settings updated.');
+    return { ok: true };
+  }
+
+  saveCostRate(rate: CostRate): { ok: boolean; error?: string } {
+    const guard = this.costGuard();
+    if (guard) return { ok: false, error: guard };
+    const res = saveLibraryRate(this.doc.state.costing, rate, nowIso());
+    if (!res.ok) {
+      const error = res.error ?? 'Invalid rate.';
+      this.log(`Rate library: ${error}`, 'error');
+      return { ok: false, error };
+    }
+    if (!this.runAction('Save rate library entry', (d) => d.setCosting(res.state))) {
+      return { ok: false, error: 'Could not save the rate.' };
+    }
+    this.log(`Rate "${rate.name.trim()}" saved to the library. Existing estimates were not changed.`);
+    return { ok: true };
+  }
+
+  deleteCostRate(rateId: string): { ok: boolean; error?: string } {
+    const guard = this.costGuard();
+    if (guard) return { ok: false, error: guard };
+    const rate = this.doc.state.costing.rateLibrary.find((r) => r.id === rateId);
+    if (!rate) return { ok: false, error: 'Rate not found in the rate library.' };
+    const next = deleteLibraryRate(this.doc.state.costing, rateId, nowIso());
+    if (!this.runAction('Delete rate library entry', (d) => d.setCosting(next))) {
+      return { ok: false, error: 'Could not delete the rate.' };
+    }
+    this.log(`Rate "${rate.name}" removed from the library. Existing estimates keep their rate snapshots.`);
+    return { ok: true };
+  }
+
+  /** Apply a library rate to a BOQ item as an independent snapshot. */
+  applyCostRate(itemId: string, rateId: string): { ok: boolean; error?: string } {
+    const guard = this.costGuard();
+    if (guard) return { ok: false, error: guard };
+    const item = this.doc.state.boq.find((i) => i.id === itemId);
+    if (!item) return { ok: false, error: 'BOQ item not found.' };
+    const res = applyRateFromLibrary(this.doc.state.costing, item, rateId, nowIso());
+    if (!res.ok) {
+      const error = res.error ?? 'Could not apply the rate.';
+      this.log(`Cost estimate: ${error}`, 'error');
+      return { ok: false, error };
+    }
+    if (!this.runAction('Apply cost rate', (d) => d.setCosting(res.state))) {
+      return { ok: false, error: 'Could not apply the rate.' };
+    }
+    this.log(`Rate applied to BOQ item ${item.code}. The estimate keeps a snapshot of the rate.`);
+    return { ok: true };
+  }
+
+  setBoqItemUnitRate(itemId: string, unitRate: number): { ok: boolean; error?: string } {
+    const guard = this.costGuard();
+    if (guard) return { ok: false, error: guard };
+    const item = this.doc.state.boq.find((i) => i.id === itemId);
+    if (!item) return { ok: false, error: 'BOQ item not found.' };
+    const res = setDirectUnitRate(this.doc.state.costing, item, unitRate, nowIso());
+    if (!res.ok) {
+      const error = res.error ?? 'Invalid unit rate.';
+      this.log(`Cost estimate: ${error}`, 'error');
+      return { ok: false, error };
+    }
+    if (!this.runAction('Set unit rate', (d) => d.setCosting(res.state))) {
+      return { ok: false, error: 'Could not set the unit rate.' };
+    }
+    this.log(`Unit rate set for ${item.code}.`);
+    return { ok: true };
+  }
+
+  setBoqItemComponents(itemId: string, components: RateComponent[]): { ok: boolean; error?: string } {
+    const guard = this.costGuard();
+    if (guard) return { ok: false, error: guard };
+    const item = this.doc.state.boq.find((i) => i.id === itemId);
+    if (!item) return { ok: false, error: 'BOQ item not found.' };
+    const res = setEstimateComponents(this.doc.state.costing, item, components, nowIso());
+    if (!res.ok) {
+      const error = res.error ?? 'Invalid rate analysis.';
+      this.log(`Rate analysis: ${error}`, 'error');
+      return { ok: false, error };
+    }
+    if (!this.runAction('Set rate analysis', (d) => d.setCosting(res.state))) {
+      return { ok: false, error: 'Could not save the rate analysis.' };
+    }
+    this.log(`Rate analysis saved for ${item.code}; unit rate ${res.state.estimates.find((e) => e.itemId === itemId)?.unitRate ?? 0}.`);
+    return { ok: true };
+  }
+
+  updateCostEstimateMeta(
+    itemId: string,
+    patch: Partial<Pick<CostEstimateItem, 'notes' | 'assumptions' | 'costCode' | 'rateSource' | 'referenceDate'>>,
+  ): { ok: boolean; error?: string } {
+    const guard = this.costGuard();
+    if (guard) return { ok: false, error: guard };
+    if (!this.doc.state.costing.estimates.some((e) => e.itemId === itemId)) {
+      return { ok: false, error: 'Set a unit rate before saving estimate details.' };
+    }
+    const next = updateEstimateMeta(this.doc.state.costing, itemId, patch, nowIso());
+    if (!this.runAction('Update cost estimate details', (d) => d.setCosting(next))) {
+      return { ok: false, error: 'Could not update estimate details.' };
+    }
+    return { ok: true };
+  }
+
+  removeCostEstimate(itemId: string): { ok: boolean; error?: string } {
+    const guard = this.costGuard();
+    if (guard) return { ok: false, error: guard };
+    if (!this.doc.state.costing.estimates.some((e) => e.itemId === itemId)) return { ok: false, error: 'BOQ item has no cost estimate.' };
+    const next = removeEstimate(this.doc.state.costing, itemId, nowIso());
+    if (!this.runAction('Remove cost estimate', (d) => d.setCosting(next))) {
+      return { ok: false, error: 'Could not remove the cost estimate.' };
+    }
+    this.log('Cost estimate removed from the BOQ item; the BOQ quantity is unchanged.');
+    return { ok: true };
+  }
+
+  /** Safely refresh stale estimate quantities from the current BOQ. Rates and analysis stay unchanged. */
+  recalculateCostEstimates(): { ok: boolean; error?: string; updated?: number; skipped?: number } {
+    const guard = this.costGuard();
+    if (guard) return { ok: false, error: guard };
+    if (this.doc.isBoqStale()) {
+      const error = 'BOQ is out of date. Regenerate the BOQ before recalculating cost estimates.';
+      this.log(error, 'warn');
+      return { ok: false, error };
+    }
+    const res = recalculateEstimates(this.doc.state.costing, this.doc.state.boq, nowIso());
+    if (res.updated > 0) {
+      if (!this.runAction('Recalculate cost estimates', (d) => d.setCosting(res.state))) {
+        return { ok: false, error: 'Could not recalculate cost estimates.' };
+      }
+    }
+    this.log(
+      `Cost estimates recalculated: ${res.updated} updated, ${res.skipped} skipped.`,
+      res.skipped > 0 ? 'warn' : 'info',
+    );
+    return { ok: true, updated: res.updated, skipped: res.skipped };
+  }
+
+  // ---- Resource planning, scheduling and cash flow (Phase 11) --------------
+
+  private withPlanning(
+    label: string,
+    updater: (state: PlanningState) => PlanningActionResult,
+    okMessage: string,
+  ): { ok: boolean; error?: string } {
+    const guard = this.costGuard();
+    if (guard) return { ok: false, error: guard };
+    const res = updater(this.doc.state.planning);
+    if (!res.ok) {
+      const error = res.error ?? 'Invalid planning data.';
+      this.log(`Planning: ${error}`, 'error');
+      return { ok: false, error };
+    }
+    if (!this.runAction(label, (d) => d.setPlanning(res.state))) {
+      return { ok: false, error: `Could not update planning data (${label}).` };
+    }
+    this.log(okMessage);
+    return { ok: true };
+  }
+
+  getResourceSummary(): ResourceAggregation | null {
+    if (!this.hasActiveSession) return null;
+    return aggregateResources(this.doc.state.boq, this.doc.state.costing, this.doc.state.planning);
+  }
+
+  getScheduleResult(): ScheduleResult | null {
+    if (!this.hasActiveSession) return null;
+    return calculateSchedule(this.doc.state.planning);
+  }
+
+  getCashFlowResult(): CashFlowResult | null {
+    if (!this.hasActiveSession) return null;
+    const resources = aggregateResources(this.doc.state.boq, this.doc.state.costing, this.doc.state.planning);
+    const schedule = calculateSchedule(this.doc.state.planning);
+    return calculateCashFlow(this.doc.state.boq, this.doc.state.costing, this.doc.state.planning, resources, schedule);
+  }
+
+  saveResourceDefinition(def: ResourceDefinition): { ok: boolean; error?: string } {
+    return this.withPlanning('Save resource definition', (s) => saveResourceDefinition(s, def, nowIso()), `Resource definition "${def.name.trim()}" saved.`);
+  }
+
+  deleteResourceDefinition(id: string): { ok: boolean; error?: string } {
+    return this.withPlanning('Delete resource definition', (s) => ({ ok: true, state: deleteResourceDefinition(s, id, nowIso()) }), 'Resource definition removed. Existing planning data is kept.');
+  }
+
+  saveResourceAdjustment(adj: ResourceAdjustment): { ok: boolean; error?: string } {
+    return this.withPlanning('Save resource adjustment', (s) => saveResourceAdjustment(s, adj, nowIso()), 'Manual resource adjustment saved with its reason.');
+  }
+
+  deleteResourceAdjustment(id: string): { ok: boolean; error?: string } {
+    return this.withPlanning('Delete resource adjustment', (s) => ({ ok: true, state: deleteResourceAdjustment(s, id, nowIso()) }), 'Manual resource adjustment removed.');
+  }
+
+  setResourceAvailability(resourceId: string, availableQuantity: number | null, note = ''): { ok: boolean; error?: string } {
+    return this.withPlanning('Set resource availability', (s) => setResourceAvailability(s, resourceId, availableQuantity, note, nowIso()), `Availability updated for resource ${resourceId}.`);
+  }
+
+  saveProductivity(p: ProductivityAssumption): { ok: boolean; error?: string } {
+    return this.withPlanning('Save productivity assumption', (s) => saveProductivity(s, p, nowIso()), `Productivity assumption "${p.name.trim()}" saved.`);
+  }
+
+  deleteProductivity(id: string): { ok: boolean; error?: string } {
+    return this.withPlanning('Delete productivity assumption', (s) => ({ ok: true, state: deleteProductivity(s, id, nowIso()) }), 'Productivity assumption removed. Activities that used it need review.');
+  }
+
+  saveActivity(activity: WbsActivity): { ok: boolean; error?: string } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No active drawing.' };
+    if (activity.id) {
+      const prev = this.doc.state.planning.activities.find((a) => a.id === activity.id);
+      if (prev && effectiveProgressMethod(prev) !== effectiveProgressMethod(activity) && this.doc.state.progress.records.some((r) => r.activityId === activity.id)) {
+        return { ok: false, error: 'Cannot change the progress measurement method while progress records exist for this activity.' };
+      }
+    }
+    return this.withPlanning('Save WBS activity', (s) => saveActivity(s, activity, nowIso()), `WBS activity "${activity.code.trim()}" saved.`);
+  }
+
+  deleteActivity(id: string): { ok: boolean; error?: string } {
+    if (!this.hasActiveSession) return { ok: false, error: 'No active drawing.' };
+    if (this.doc.state.progress.records.some((r) => r.activityId === id)) {
+      return { ok: false, error: 'Cannot delete an activity while progress records exist for it. Progress history must be preserved.' };
+    }
+    return this.withPlanning('Delete WBS activity', (s) => ({ ok: true, state: deleteActivity(s, id, nowIso()) }), 'WBS activity and its dependencies removed.');
+  }
+
+  saveDependency(dep: ActivityDependency): { ok: boolean; error?: string } {
+    return this.withPlanning('Save activity dependency', (s) => saveDependency(s, dep, nowIso()), 'Finish-to-start dependency saved.');
+  }
+
+  deleteDependency(id: string): { ok: boolean; error?: string } {
+    return this.withPlanning('Delete activity dependency', (s) => ({ ok: true, state: deleteDependency(s, id, nowIso()) }), 'Activity dependency removed.');
+  }
+
+  setScheduleSettings(patch: { projectStartDate?: string; calendar?: { workDays?: number[]; holidays?: string[] } }): { ok: boolean; error?: string } {
+    return this.withPlanning('Update working calendar', (s) => updateScheduleSettings(s, patch, nowIso()), 'Schedule calendar settings updated.');
+  }
+
+  setCashFlowSettings(patch: Partial<CashFlowSettings>): { ok: boolean; error?: string } {
+    return this.withPlanning('Update cash-flow settings', (s) => updateCashFlowSettings(s, patch, nowIso()), 'Cash-flow settings updated.');
+  }
+
+  saveActualExpenditure(rec: ActualExpenseRecord): { ok: boolean; error?: string } {
+    return this.withPlanning('Save actual expenditure', (s) => saveActualExpenditure(s, rec, nowIso()), 'Actual expenditure record saved.');
+  }
+
+  deleteActualExpenditure(id: string): { ok: boolean; error?: string } {
+    return this.withPlanning('Delete actual expenditure', (s) => ({ ok: true, state: deleteActualExpenditure(s, id, nowIso()) }), 'Actual expenditure record removed.');
+  }
+
+  savePaymentCertificate(cert: PaymentCertificate): { ok: boolean; error?: string } {
+    return this.withPlanning('Save payment certificate', (s) => savePaymentCertificate(s, cert, nowIso()), 'Certified payment record saved.');
+  }
+
+  deletePaymentCertificate(id: string): { ok: boolean; error?: string } {
+    return this.withPlanning('Delete payment certificate', (s) => ({ ok: true, state: deletePaymentCertificate(s, id, nowIso()) }), 'Certified payment record removed.');
+  }
+
+  // ---- Progress, earned value and S-curves (Phase 12) ---------------------
+
+  private withProgress(
+    label: string,
+    updater: (state: ProgressState) => { ok: boolean; error?: string; state: ProgressState },
+    okMessage: string,
+  ): { ok: boolean; error?: string } {
+    const guard = this.costGuard();
+    if (guard) return { ok: false, error: guard };
+    const res = updater(this.doc.state.progress);
+    if (!res.ok) {
+      const error = res.error ?? 'Invalid progress data.';
+      this.log(`Progress: ${error}`, 'error');
+      return { ok: false, error };
+    }
+    if (!this.runAction(label, (d) => d.setProgress(res.state))) {
+      return { ok: false, error: `Could not update progress data (${label}).` };
+    }
+    this.log(okMessage);
+    return { ok: true };
+  }
+
+  getProgressPerformance(reportingDate?: string): ProgressPerformance | null {
+    if (!this.hasActiveSession) return null;
+    if (reportingDate !== undefined && !isIsoDate(reportingDate)) return null;
+    const state = this.doc.state;
+    let date = reportingDate;
+    if (!date) {
+      const latest = [...state.progress.records].sort((a, b) => b.reportingDate.localeCompare(a.reportingDate))[0];
+      date = latest?.reportingDate ?? new Date().toISOString().slice(0, 10);
+    }
+    return calculateProgressPerformance(state.boq, state.costing, state.planning, state.progress, date);
+  }
+
+  getProgressSCurve(options: SCurveOptions): SCurveResult | null {
+    if (!this.hasActiveSession) return null;
+    const state = this.doc.state;
+    return buildProgressSCurve(state.boq, state.costing, state.planning, state.progress, options);
+  }
+
+  saveProgressRecord(input: ProgressRecordInput): { ok: boolean; error?: string } {
+    return this.withProgress(
+      'Save progress record',
+      (s) => saveProgressRecord(s, this.doc.state.planning, input, nowIso()),
+      'Progress record saved. Previous progress records are kept.',
+    );
+  }
+
+  deleteProgressRecord(id: string): { ok: boolean; error?: string } {
+    return this.withProgress('Delete progress record', (s) => ({ ok: true, state: deleteProgressRecord(s, id, nowIso()) }), 'Progress record removed.');
+  }
+
+  captureProgressBaseline(input: { note?: string; reason?: string; capturedBy?: string } = {}): { ok: boolean; error?: string } {
+    const guard = this.costGuard();
+    if (guard) return { ok: false, error: guard };
+    const state = this.doc.state;
+    const existing = state.progress.baselines;
+    const kind = existing.length === 0 ? 'original' : 'revised';
+    const revision = existing.length + 1;
+    if (kind === 'revised' && !(input.reason ?? '').trim()) {
+      return { ok: false, error: 'A reason is required to create a revised baseline.' };
+    }
+    const now = nowIso();
+    const built = createApprovedBaseline(state.boq, state.costing, state.planning, {
+      id: newId('baseline'),
+      revision,
+      kind,
+      capturedAt: now,
+      capturedBy: input.capturedBy ?? '',
+      note: input.note ?? '',
+      reason: input.reason ?? '',
+    });
+    if (!built.ok) {
+      this.log(`Progress: ${built.error}`, 'error');
+      return { ok: false, error: built.error };
+    }
+    const next = appendProgressBaseline(state.progress, built.baseline, now);
+    if (!next.ok) {
+      this.log(`Progress: ${next.error ?? 'Could not append baseline.'}`, 'error');
+      return { ok: false, error: next.error };
+    }
+    const label = kind === 'original' ? 'Capture original baseline' : 'Capture revised baseline';
+    if (!this.runAction(label, (d) => d.setProgress(next.state))) {
+      return { ok: false, error: 'Could not capture baseline.' };
+    }
+    this.log(kind === 'original' ? 'Original approved schedule and cost baseline captured.' : `Revised baseline revision ${revision} captured. Original baseline is preserved.`);
+    return { ok: true };
+  }
+
+  setProgressForecastSettings(patch: { eacMethod: EacMethod }): { ok: boolean; error?: string } {
+    if (!isEacMethod(patch.eacMethod)) return { ok: false, error: 'EAC forecast method is invalid.' };
+    return this.withProgress(
+      'Update forecast settings',
+      (s) => updateProgressForecastSettings(s, patch, nowIso()),
+      'EAC forecast method updated.',
+    );
   }
 
   /** Sample a longitudinal profile on a surface. */
@@ -1730,6 +2802,10 @@ export class DrawingEngine {
     return exportSVG(this.doc);
   }
 
+  exportLandXml(): string {
+    return serializeLandXml(this.doc);
+  }
+
   /** Open a native drawing object (already parsed JSON). */
   openNativeObject(raw: unknown, sourceLabel?: string): boolean {
     try {
@@ -1760,8 +2836,7 @@ export class DrawingEngine {
   }
 
   importDxfText(text: string, fileName: string): { ok: boolean; imported: number; warnings: string[] } {
-    const warnings: string[] = [];
-    let res;
+    let res: DxfImportResult;
     try {
       res = importDXF(text);
     } catch (err) {
@@ -1769,6 +2844,24 @@ export class DrawingEngine {
       this.log(`DXF import failed: ${msg}`, 'error');
       return { ok: false, imported: 0, warnings: [msg] };
     }
+    return this.applyDxfResult(res, fileName);
+  }
+
+  /** Parse DXF in a Web Worker, then import the result. Falls back to the main thread. */
+  async importDxfTextAsync(text: string, fileName: string): Promise<{ ok: boolean; imported: number; warnings: string[] }> {
+    let res: DxfImportResult;
+    try {
+      res = await parseDxfAsync(text);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(`DXF import failed: ${msg}`, 'error');
+      return { ok: false, imported: 0, warnings: [msg] };
+    }
+    return this.applyDxfResult(res, fileName);
+  }
+
+  private applyDxfResult(res: DxfImportResult, fileName: string): { ok: boolean; imported: number; warnings: string[] } {
+    const warnings: string[] = [];
     const fallbackUnits: LengthUnit = this.hasActiveSession ? this.doc.state.units : 'm';
     const units: LengthUnit = res.units ?? fallbackUnits;
     if (!res.units) {
@@ -1840,6 +2933,146 @@ export class DrawingEngine {
       `DXF import "${fileName}": ${imported} object(s) in ${doc.state.layers.size} layer(s), units "${units}"${res.acadVersion ? `, source version ${res.acadVersion}` : ''}.${counts ? ` (${counts})` : ''}`,
     );
     return { ok: true, imported, warnings };
+  }
+
+  /** Add parsed GIS format results as GIS layers in one undoable action. */
+  private addParsedGisLayers(
+    parsed: GisFormatParseResult[],
+    formatLabel: string,
+    fileName: string,
+  ): { ok: boolean; layerIds: string[]; features: number; warnings: string[] } {
+    if (!this.hasActiveSession) {
+      this.log('No drawing is open.', 'error');
+      return { ok: false, layerIds: [], features: 0, warnings: ['No drawing is open.'] };
+    }
+    if (!parsed.length) return { ok: false, layerIds: [], features: 0, warnings: ['No supported features.'] };
+    const warnings: string[] = [];
+    for (const p of parsed) warnings.push(...p.warnings);
+    const doc = this.doc;
+    const layerIds: string[] = [];
+    let total = 0;
+    const ok = this.runAction(`Import ${formatLabel}`, (d) => {
+      for (const p of parsed) {
+        const layer = d.addGisLayer({
+          name: p.name,
+          crs: p.crs,
+          features: p.features,
+          metadata: { ...p.metadata, sourceFile: fileName, importedAt: nowIso() },
+        });
+        layerIds.push(layer.id);
+        total += p.features.length;
+      }
+    });
+    if (!ok) return { ok: false, layerIds: [], features: 0, warnings };
+    for (const p of parsed) {
+      const note = gisCrsCompatibilityNote(p.crs, doc.state.crs);
+      if (note) this.log(note, 'warn');
+    }
+    for (const w of warnings) this.log(w, 'warn');
+    this.log(
+      `${formatLabel} import "${fileName}": ${total} feature(s) stored in ${parsed.length} GIS layer(s) (${parsed.map((p) => `"${p.name}" CRS ${p.crs ?? 'not set'}`).join(', ')}). Layer coordinates are stored as imported.`,
+    );
+    return { ok: true, layerIds, features: total, warnings };
+  }
+
+  /** Import KML text as a GIS layer in EPSG:4326 (KML coordinates are WGS 84 lon/lat). */
+  importKmlText(text: string, fileName: string): { ok: boolean; layerIds: string[]; features: number; warnings: string[] } {
+    let parsed: GisFormatParseResult;
+    try {
+      parsed = parseKml(text, fileName.replace(/\.[^.]+$/, '') || 'KML layer');
+    } catch (err) {
+      const msg = `KML import failed: ${err instanceof Error ? err.message : String(err)}`;
+      this.log(msg, 'error');
+      return { ok: false, layerIds: [], features: 0, warnings: [msg] };
+    }
+    return this.addParsedGisLayers([parsed], 'KML', fileName);
+  }
+
+  /** Import an ESRI Shapefile set (.shp, optional .dbf and .prj). */
+  importShapefile(
+    shp: ArrayBuffer | Uint8Array,
+    fileName: string,
+    opts: { dbf?: ArrayBuffer | Uint8Array | null; prj?: string | null } = {},
+  ): { ok: boolean; layerIds: string[]; features: number; warnings: string[] } {
+    let parsed: GisFormatParseResult;
+    try {
+      parsed = parseShapefile(shp, { dbf: opts.dbf, prj: opts.prj, name: fileName.replace(/\.[^.]+$/, '') || 'Shapefile' });
+    } catch (err) {
+      const msg = `Shapefile import failed: ${err instanceof Error ? err.message : String(err)}`;
+      this.log(msg, 'error');
+      return { ok: false, layerIds: [], features: 0, warnings: [msg] };
+    }
+    return this.addParsedGisLayers([parsed], 'Shapefile', fileName);
+  }
+
+  /** Import a GeoPackage file (SQLite) using sql.js. */
+  async importGeoPackage(
+    buffer: ArrayBuffer | Uint8Array,
+    fileName: string,
+  ): Promise<{ ok: boolean; layerIds: string[]; features: number; warnings: string[] }> {
+    try {
+      const { parseGeoPackageBytes } = await import('./core/geoPackage');
+      const res = await parseGeoPackageBytes(buffer, fileName.replace(/\.[^.]+$/, '') || 'GeoPackage');
+      const parsed: GisFormatParseResult[] = res.tables.map((t) => ({
+        name: t.name,
+        crs: t.crs,
+        features: t.features,
+        metadata: { format: 'GeoPackage', featureCount: t.features.length },
+        warnings: [],
+      }));
+      const result = this.addParsedGisLayers(parsed, 'GeoPackage', fileName);
+      return { ...result, warnings: [...res.warnings, ...result.warnings] };
+    } catch (err) {
+      const msg = `GeoPackage import failed: ${err instanceof Error ? err.message : String(err)}`;
+      this.log(msg, 'error');
+      return { ok: false, layerIds: [], features: 0, warnings: [msg] };
+    }
+  }
+
+  importLandXmlText(text: string, fileName: string): { ok: boolean; imported: { alignments: number; profiles: number; surfaces: number }; warnings: string[] } {
+    let res: LandXmlImportResult;
+    try {
+      res = parseLandXml(text);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log(`LandXML import failed: ${msg}`, 'error');
+      return { ok: false, imported: { alignments: 0, profiles: 0, surfaces: 0 }, warnings: [msg] };
+    }
+    const warnings = [...res.warnings];
+    if (!this.hasActiveSession) this.newDrawing(fileName.replace(/\.[^.]+$/, '') || 'LandXML import', null);
+    const doc = this.doc;
+    let aCount = 0;
+    let pCount = 0;
+    let sCount = 0;
+    for (const a of res.alignments) {
+      try {
+        doc.addAlignment(a);
+        aCount++;
+      } catch (err) {
+        warnings.push(`Alignment "${a.name}" was not added: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    for (const p of res.profiles) {
+      try {
+        doc.addProfile(p);
+        pCount++;
+      } catch (err) {
+        warnings.push(`Profile "${p.name}" was not added: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    for (const s of res.surfaces) {
+      try {
+        doc.addSurface(s);
+        sCount++;
+      } catch (err) {
+        warnings.push(`Surface "${s.name}" was not added: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    for (const w of warnings) this.log(w, 'warn');
+    this.log(`LandXML import "${fileName}": ${aCount} alignment(s), ${pCount} profile(s), ${sCount} surface(s).`);
+    this.version++;
+    this.notify();
+    return { ok: true, imported: { alignments: aCount, profiles: pCount, surfaces: sCount }, warnings };
   }
 }
 

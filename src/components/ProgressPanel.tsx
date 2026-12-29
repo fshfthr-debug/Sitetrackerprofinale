@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { engine, useEngineVersion } from '../engineInstance';
 import { fetchConflicts, resolveConflict as resolveConflictApi } from '../api';
+import { useUserRole } from '../auth';
 import { mergeCapture } from '../engine/core/mergeCapture';
 import { computeRiskScore } from '../engine/core/riskScore';
 import { SYNC_BASE } from '../syncBase';
@@ -33,6 +34,36 @@ function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function formatConflictValue(value: unknown): string {
+  if (value === undefined) return '—';
+  if (value === null) return 'null';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+
+function conflictDiffRows(server: any, client: any): { key: string; server: any; client: any; differ: boolean }[] {
+  const s = server && typeof server === 'object' ? server : {};
+  const c = client && typeof client === 'object' ? client : {};
+  const skip = new Set(['conflict', 'conflictWith', 'id']);
+  const rows: { key: string; server: any; client: any; differ: boolean }[] = [];
+  const keys = [...new Set([...Object.keys(s), ...Object.keys(c)])];
+  for (const key of keys) {
+    if (skip.has(key)) continue;
+    const sv = s[key];
+    const cv = c[key];
+    const bothObjects = sv && typeof sv === 'object' && !Array.isArray(sv) && cv && typeof cv === 'object' && !Array.isArray(cv);
+    if (bothObjects) {
+      const subKeys = [...new Set([...Object.keys(sv), ...Object.keys(cv)])];
+      for (const sub of subKeys) {
+        rows.push({ key: `${key}.${sub}`, server: sv[sub], client: cv[sub], differ: JSON.stringify(sv[sub]) !== JSON.stringify(cv[sub]) });
+      }
+    } else {
+      rows.push({ key, server: sv, client: cv, differ: JSON.stringify(sv) !== JSON.stringify(cv) });
+    }
+  }
+  return rows;
+}
+
 export function ProgressPanel() {
   useEngineVersion();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -58,6 +89,7 @@ export function ProgressPanel() {
   const [scurveResult, setScurveResult] = useState<SCurveResult | null>(null);
   const [fieldCaptures, setFieldCaptures] = useState<any[]>([]);
   const [auditEntries, setAuditEntries] = useState<any[]>([]);
+  const isManager = useUserRole() === 'manager';
   const [conflicts, setConflicts] = useState<any[]>([]);
   const [scurveError, setScurveError] = useState<string | null>(null);
 
@@ -464,14 +496,24 @@ export function ProgressPanel() {
         </div>
       </details>
 
+      {isManager && (
       <details className="cost-section" open>
         <summary>Conflict inbox ({conflicts.length})</summary>
         <div className="cost-lines">
           {conflicts.map((c) => (
             <div className="cost-card" key={c.captureId}>
               <div className="cost-card-head"><strong>{c.captureId}</strong><span className="cost-badge">{c.createdAt}</span></div>
-              <div className="cost-meta">Server: {JSON.stringify(c.server)}</div>
-              <div className="cost-meta">Client: {JSON.stringify(c.client)}</div>
+              <div className="conflict-diff">
+                <div className="conflict-diff-head"><span>Field</span><span>Server</span><span>Client</span></div>
+                {conflictDiffRows(c.server, c.client).length === 0 && <div className="cost-meta">No fields to compare.</div>}
+                {conflictDiffRows(c.server, c.client).map((row) => (
+                  <div className={`conflict-diff-row${row.differ ? ' differs' : ''}`} key={row.key}>
+                    <span className="conflict-diff-key">{row.key}</span>
+                    <span className="conflict-diff-val">{formatConflictValue(row.server)}</span>
+                    <span className="conflict-diff-val">{formatConflictValue(row.client)}</span>
+                  </div>
+                ))}
+              </div>
               <div className="plan-btn-row">
                 <button type="button" className="tb-btn" onClick={async () => { const res = await resolveConflictApi(doc.state.projectId || '', c.captureId, 'keep-server'); if (res.ok) setConflicts((p) => p.filter((x) => x.captureId !== c.captureId)); }}>Keep server</button>
                 <button type="button" className="tb-btn" onClick={async () => { const res = await resolveConflictApi(doc.state.projectId || '', c.captureId, 'keep-client'); if (res.ok) setConflicts((p) => p.filter((x) => x.captureId !== c.captureId)); }}>Keep client</button>
@@ -482,7 +524,9 @@ export function ProgressPanel() {
           {conflicts.length === 0 && <div className="cost-meta">No open conflicts.</div>}
         </div>
       </details>
+      )}
 
+      {isManager && (
       <details className="cost-section">
         <summary>Audit trail ({auditEntries.length})</summary>
         <div className="cost-lines">
@@ -495,6 +539,7 @@ export function ProgressPanel() {
           {auditEntries.length > 20 && <div className="cost-meta">… {auditEntries.length - 20} more entries.</div>}
         </div>
       </details>
+      )}
 
       <details className="cost-section" open>
         <summary>S-curves</summary>

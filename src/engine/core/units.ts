@@ -4,7 +4,7 @@ export type LengthUnit = 'mm' | 'cm' | 'm' | 'km' | 'in' | 'ft';
 
 export const LENGTH_UNITS: LengthUnit[] = ['mm', 'cm', 'm', 'km', 'in', 'ft'];
 
-const TO_METERS: Record<LengthUnit, number> = {
+export const TO_METERS: Record<LengthUnit, number> = {
   mm: 0.001,
   cm: 0.01,
   m: 1,

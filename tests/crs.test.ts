@@ -18,6 +18,7 @@ import {
 } from '../src/engine/core/crs';
 import { cursorReadout, formatLatLon, groupedNumber } from '../src/engine/core/coords';
 import { serializeDocument, parseNativeJson } from '../src/engine/core/native';
+import { createVerticalProfile, createGradeSegment } from '../src/engine/core/vertical';
 import { exportSVG } from '../src/engine/core/svg';
 import type { CircleGeometry, LineGeometry } from '../src/engine/core/types';
 
@@ -318,13 +319,31 @@ describe('document CRS rules', () => {
     expect(g.r).toBeGreaterThan(0);
   });
 
-  it('sets drawing units to metres when the target CRS is UTM', () => {
+  it('refuses to reproject metre CRS coordinates when drawing units are not metres', () => {
     const doc = new DrawingDocument({ name: 'units', units: 'ft', crs: 'EPSG:32637' });
-    doc.addEntity({ kind: 'point', x: 471000, y: 998000 });
+    const e = doc.addEntity({ kind: 'point', x: 471000, y: 998000 });
     const res = doc.reproject('EPSG:32638');
+    expect(res.ok).toBe(false);
+    expect(res.error).toMatch(/do not match CRS EPSG:32637/i);
+    expect(doc.state.units).toBe('ft');
+    expect(doc.state.crs).toBe('EPSG:32637');
+    expect((doc.getEntity(e.id)!.geometry as { x: number; y: number }).x).toBe(471000);
+  });
+
+  it('converts design lengths explicitly when a geographic drawing with feet is reprojected to UTM', () => {
+    const doc = new DrawingDocument({ name: 'geo-ft', units: 'ft', crs: 'EPSG:4326' });
+    doc.addEntity({ kind: 'point', x: 39, y: 9 });
+    const p = createVerticalProfile('p', 'VP', null, 'ft');
+    p.grades.push(createGradeSegment('g', 0, 100, 100, 0));
+    doc.addProfile(p);
+    const res = doc.reproject('EPSG:32637');
     expect(res.ok).toBe(true);
     expect(doc.state.units).toBe('m');
-    expect(res.notes.some((n) => /units were set to "m"/.test(n))).toBe(true);
+    expect(doc.getProfile('p')!.units).toBe('m');
+    // 100 ft = 30.48 m
+    expect(doc.getProfile('p')!.grades[0].startElevation).toBeCloseTo(30.48, 9);
+    expect(doc.getProfile('p')!.grades[0].endStation).toBeCloseTo(30.48, 9);
+    expect(res.notes.some((n) => /Design lengths were converted from "ft" to "m"/.test(n))).toBe(true);
   });
 
   it('keeps an unsupported CRS label from a native file and warns on load', () => {

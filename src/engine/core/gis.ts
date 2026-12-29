@@ -497,7 +497,8 @@ export function queryGisLayer(
 
 export interface GisLayerInit {
   name: string;
-  crs: string;
+  /** CRS code, or null when the source format has no supported CRS (never guessed). */
+  crs: string | null;
   features: GisFeature[];
   metadata?: Record<string, unknown>;
   color?: string;
@@ -509,7 +510,7 @@ export function createGisLayer(init: GisLayerInit): GisLayer {
     id: newId('gis'),
     name: init.name,
     kind: 'geojson',
-    crs: describeCrs(init.crs).code,
+    crs: init.crs ? describeCrs(init.crs).code : null,
     features: init.features,
     color: init.color ?? '#ffd166',
     lineWidth: 1.5,

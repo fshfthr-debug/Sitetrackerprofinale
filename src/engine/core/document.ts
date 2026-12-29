@@ -13,18 +13,28 @@ import type {
   Relationship,
   SourceInfo,
 } from './types';
-import { isLengthUnit, LENGTH_UNITS, type LengthUnit } from './units';
+import { isLengthUnit, LENGTH_UNITS, TO_METERS, type LengthUnit } from './units';
 import { EMPTY_BBOX, geometryBBox, validateGeometry } from './geometry';
-import { CrsError, coordinateWarnings, describeCrs, type CrsInfo } from './crs';
+import { CrsError, coordinateWarnings, crsUnitWarnings, describeCrs, isGeographicCrs, transformPoint, tryDescribeCrs, type CrsInfo } from './crs';
 import { transformGeometryCrs } from './reproject';
 import { createGisLayer, type GisLayer, type GisLayerInit } from './gis';
 import {
   GEOREF_METHOD_LABELS,
+  applyGeorefTransform,
   transformGeometryGeoref,
   type ControlPoint,
   type GeorefRecord,
 } from './georef';
 import { cloneSurface, type TerrainSurface } from './terrain';
+import { cloneAlignment, validateAlignment, pointAtEntity, type Alignment, type AlignmentEntity } from './alignment';
+import { cloneVerticalProfile, validateVerticalProfile, type VerticalProfile } from './vertical';
+import { cloneRoadAssembly, validateRoadAssembly, type RoadAssembly } from './assembly';
+import { reconcileBoq, type BoqItem } from './boq';
+import { cloneCosting, createEmptyCosting, type CostingState } from './costing';
+import { clonePlanning, createEmptyPlanning, type PlanningState } from './planning';
+import { cloneProgress, createEmptyProgress, type ProgressState } from './progress';
+import { cloneCorridor, validateCorridor, generateCorridor, refreshCorridorSourceStamps, type Corridor } from './corridor';
+import { cloneCivilDesignCriteria, type CivilDesignCriteria } from './criteria';
 import type { BBox } from './vec';
 
 export interface AuditEntry {
@@ -33,7 +43,25 @@ export interface AuditEntry {
   note?: string;
 }
 
+export type AttributeRecordKind = 'takeoff' | 'socioeconomic' | 'incident';
+
+export interface AttributeRecord {
+  id: string;
+  kind: AttributeRecordKind;
+  createdAt: string;
+  data: Record<string, string>;
+  location?: { x: number; y: number } | null;
+}
+
 export interface DocState {
+  viewState: { hiddenPavementLayers: string[] };
+  boq: BoqItem[];
+  /** Construction cost estimates, rate library and project cost settings (Phase 10). */
+  costing: CostingState;
+  /** Resource definitions, productivity, WBS, schedule settings, cash flow and actual records (Phase 11). */
+  planning: PlanningState;
+  /** Progress records, schedule/cost baselines and forecast settings (Phase 12). */
+  progress: ProgressState;
   id: string;
   name: string;
   projectId: string | null;
@@ -60,6 +88,23 @@ export interface DocState {
   /** Engineering terrain surfaces (Phase 6). Engineering data objects; they never move drawing entities. */
   surfaces: Map<string, TerrainSurface>;
   surfaceOrder: string[];
+  /** Horizontal alignments (Phase 7). */
+  alignments: Map<string, Alignment>;
+  alignmentOrder: string[];
+  /** Vertical profiles (Phase 7). */
+  profiles: Map<string, VerticalProfile>;
+  profileOrder: string[];
+  /** Civil design criteria (Phase 7.2). */
+  criteria: Map<string, CivilDesignCriteria>;
+  criteriaOrder: string[];
+  /** Road assemblies (Phase 8). */
+  assemblies: Map<string, RoadAssembly>;
+  assemblyOrder: string[];
+  /** Road corridors (Phase 8). */
+  corridors: Map<string, Corridor>;
+  corridorOrder: string[];
+  /** Attribute data collection records (takeoff, socio-economic, incidents). */
+  attributeRecords: AttributeRecord[];
   createdAt: string;
   modifiedAt: string;
 }
@@ -81,6 +126,112 @@ export function createDefaultLayer(name = '0', color = '#e8f6f5'): Layer {
     createdAt: now,
     modifiedAt: now,
   };
+}
+
+type PointMap = (p: { x: number; y: number }) => { x: number; y: number };
+
+function scaleProfileUnits(p: VerticalProfile, factor: number, targetUnits: LengthUnit): VerticalProfile {
+  const next = cloneVerticalProfile(p);
+  next.units = targetUnits;
+  next.points = next.points.map((pt) => ({ station: pt.station * factor, elevation: pt.elevation * factor }));
+  next.grades = next.grades.map((g) => ({ ...g, startStation: g.startStation * factor, endStation: g.endStation * factor, startElevation: g.startElevation * factor }));
+  next.curves = next.curves.map((c) => ({
+    ...c,
+    pvcStation: c.pvcStation * factor,
+    pviStation: c.pviStation * factor,
+    pvtStation: c.pvtStation * factor,
+    pviElevation: c.pviElevation * factor,
+    length: c.length * factor,
+  }));
+  next.validation = validateVerticalProfile(next);
+  return next;
+}
+
+function scaleAssemblyUnits(a: RoadAssembly, factor: number, targetUnits: LengthUnit): RoadAssembly {
+  const next = cloneRoadAssembly(a);
+  next.units = targetUnits;
+  next.lanes = next.lanes.map((l) => ({ ...l, width: l.width * factor }));
+  next.shoulders = next.shoulders.map((s) => ({ ...s, width: s.width * factor }));
+  next.pavementLayers = next.pavementLayers.map((l) => ({ ...l, thickness: l.thickness * factor }));
+  next.subgrade = next.subgrade ? { ...next.subgrade, depth: next.subgrade.depth * factor } : null;
+  next.ditches = next.ditches.map((d) => ({ ...d, width: d.width * factor, depth: d.depth * factor }));
+  next.drainage = next.drainage.map((d) => ({ ...d, width: d.width * factor, depth: d.depth * factor }));
+  next.median = next.median ? { ...next.median, width: next.median.width * factor } : null;
+  next.widthTapers = (next.widthTapers ?? []).map((t) => ({ station: t.station * factor, leftHalfWidth: t.leftHalfWidth * factor, rightHalfWidth: t.rightHalfWidth * factor }));
+  next.validation = validateRoadAssembly(next);
+  return next;
+}
+
+function scaleCriteriaUnits(c: CivilDesignCriteria, factor: number): CivilDesignCriteria {
+  const s = (v: number | null) => (v === null ? null : v * factor);
+  return {
+    ...c,
+    minHorizontalRadius: s(c.minHorizontalRadius),
+    minHorizontalRadiusWarning: s(c.minHorizontalRadiusWarning),
+    minCurveLength: s(c.minCurveLength),
+    minSpiralLength: s(c.minSpiralLength),
+    minCrestK: s(c.minCrestK),
+    minSagK: s(c.minSagK),
+  };
+}
+
+function transformAlignmentEntitiesForMap(a: Alignment, mapPoint: PointMap, targetCrs: string | null, targetUnits: LengthUnit): { alignment: Alignment; approximated: number } {
+  let approximated = 0;
+  const entities: AlignmentEntity[] = a.entities.map((e) => {
+    if (e.kind === 'tangent') {
+      return { ...e, start: mapPoint(e.start), end: mapPoint(e.end) };
+    }
+    if (e.kind === 'circular') {
+      const center = mapPoint(e.center);
+      const start = mapPoint(e.start);
+      const end = mapPoint(e.end);
+      const radius = Math.hypot(center.x - start.x, center.y - start.y);
+      if (!Number.isFinite(radius) || radius <= 0) throw new CrsError(`Circular curve "${e.id}" has an invalid radius after transformation.`);
+      approximated++;
+      return { ...e, center, start, end, radius };
+    }
+    // Spiral: sample the transformed curve to estimate the new length, heading and curvature.
+    const start = mapPoint(pointAtEntity(e, 0));
+    const end = mapPoint(pointAtEntity(e, e.length));
+    const steps = Math.max(8, Math.min(128, Math.ceil(e.length)));
+    let length = 0;
+    let prev = start;
+    for (let i = 1; i <= steps; i++) {
+      const p = mapPoint(pointAtEntity(e, (e.length * i) / steps));
+      length += Math.hypot(p.x - prev.x, p.y - prev.y);
+      prev = p;
+    }
+    const eps = Math.min(e.length * 1e-3, 1e-6) || 1e-9;
+    const p1 = mapPoint(pointAtEntity(e, eps));
+    const startHeading = Math.atan2(p1.y - start.y, p1.x - start.x);
+    const scale = e.length > 0 && length > 0 ? length / e.length : 1;
+    approximated++;
+    return { ...e, start, end, length, startHeading, startCurvature: e.startCurvature / scale, endCurvature: e.endCurvature / scale };
+  });
+  const alignment: Alignment = {
+    ...cloneAlignment(a),
+    crs: targetCrs,
+    units: targetUnits,
+    entities,
+    provenance: { ...a.provenance, modifiedAt: nowIso() },
+  };
+  alignment.validation = validateAlignment(alignment);
+  return { alignment, approximated };
+}
+
+function transformSurfaceForMap(s: TerrainSurface, mapPoint: PointMap, targetCrs: string | null, targetUnits: LengthUnit): TerrainSurface {
+  const next = cloneSurface(s);
+  next.crs = targetCrs;
+  next.units = targetUnits;
+  next.points = next.points.map((p) => {
+    const q = mapPoint({ x: p.x, y: p.y });
+    return { ...p, x: q.x, y: q.y };
+  });
+  next.breaklines = next.breaklines.map((b) => ({ ...b, vertices: b.vertices.map((v) => ({ ...v, ...mapPoint(v) })) }));
+  if (next.boundary) next.boundary = { ...next.boundary, vertices: next.boundary.vertices.map((v) => ({ ...v, ...mapPoint(v) })) };
+  next.holes = next.holes.map((h) => ({ ...h, vertices: h.vertices.map((v) => ({ ...v, ...mapPoint(v) })) }));
+  next.provenance = { ...next.provenance, modifiedAt: nowIso() };
+  return next;
 }
 
 export interface AddEntityOptions {
@@ -116,9 +267,25 @@ export interface DocumentInit {
   georef?: GeorefRecord | null;
   surfaces?: TerrainSurface[];
   surfaceOrder?: string[];
+  alignments?: Alignment[];
+  alignmentOrder?: string[];
+  profiles?: VerticalProfile[];
+  profileOrder?: string[];
+  criteria?: CivilDesignCriteria[];
+  criteriaOrder?: string[];
+  assemblies?: RoadAssembly[];
+  assemblyOrder?: string[];
+  corridors?: Corridor[];
+  corridorOrder?: string[];
+  attributeRecords?: AttributeRecord[];
   createdAt?: string;
   modifiedAt?: string;
   audit?: AuditEntry[];
+  viewState?: { hiddenPavementLayers?: string[] };
+  boq?: BoqItem[];
+  costing?: CostingState;
+  planning?: PlanningState;
+  progress?: ProgressState;
 }
 
 interface HistoryEntry {
@@ -177,6 +344,36 @@ export class DrawingDocument {
     }
     const surfaceOrder = (init.surfaceOrder ?? Array.from(surfaces.keys())).filter((id) => surfaces.has(id));
     for (const id of surfaces.keys()) if (!surfaceOrder.includes(id)) surfaceOrder.push(id);
+    const alignments = new Map<string, Alignment>();
+    for (const a of init.alignments ?? []) {
+      if (a && a.id && !alignments.has(a.id)) alignments.set(a.id, cloneAlignment(a));
+    }
+    const alignmentOrder = (init.alignmentOrder ?? Array.from(alignments.keys())).filter((id) => alignments.has(id));
+    for (const id of alignments.keys()) if (!alignmentOrder.includes(id)) alignmentOrder.push(id);
+    const profiles = new Map<string, VerticalProfile>();
+    for (const p of init.profiles ?? []) {
+      if (p && p.id && !profiles.has(p.id)) profiles.set(p.id, cloneVerticalProfile(p));
+    }
+    const profileOrder = (init.profileOrder ?? Array.from(profiles.keys())).filter((id) => profiles.has(id));
+    for (const id of profiles.keys()) if (!profileOrder.includes(id)) profileOrder.push(id);
+    const criteria = new Map<string, CivilDesignCriteria>();
+    for (const c of init.criteria ?? []) {
+      if (c && c.id && !criteria.has(c.id)) criteria.set(c.id, cloneCivilDesignCriteria(c));
+    }
+    const criteriaOrder = (init.criteriaOrder ?? Array.from(criteria.keys())).filter((id) => criteria.has(id));
+    for (const id of criteria.keys()) if (!criteriaOrder.includes(id)) criteriaOrder.push(id);
+    const assemblies = new Map<string, RoadAssembly>();
+    for (const a of init.assemblies ?? []) {
+      if (a && a.id && !assemblies.has(a.id)) assemblies.set(a.id, cloneRoadAssembly(a));
+    }
+    const assemblyOrder = (init.assemblyOrder ?? Array.from(assemblies.keys())).filter((id) => assemblies.has(id));
+    for (const id of assemblies.keys()) if (!assemblyOrder.includes(id)) assemblyOrder.push(id);
+    const corridors = new Map<string, Corridor>();
+    for (const c of init.corridors ?? []) {
+      if (c && c.id && !corridors.has(c.id)) corridors.set(c.id, cloneCorridor(c));
+    }
+    const corridorOrder = (init.corridorOrder ?? Array.from(corridors.keys())).filter((id) => corridors.has(id));
+    for (const id of corridors.keys()) if (!corridorOrder.includes(id)) corridorOrder.push(id);
     this.state = {
       id: init.id ?? newId('doc'),
       name: init.name,
@@ -196,7 +393,29 @@ export class DrawingDocument {
       georef: init.georef ? (JSON.parse(JSON.stringify(init.georef)) as GeorefRecord) : null,
       surfaces,
       surfaceOrder,
+      alignments,
+      alignmentOrder,
+      profiles,
+      profileOrder,
+      criteria,
+      criteriaOrder,
+      assemblies,
+      assemblyOrder,
+      corridors,
+      corridorOrder,
+      attributeRecords: Array.isArray(init.attributeRecords)
+        ? init.attributeRecords.map((r) => ({ ...r, data: { ...r.data } }))
+        : [],
       audit: init.audit ? init.audit.slice(-500) : [],
+      viewState: {
+        hiddenPavementLayers: Array.isArray(init.viewState?.hiddenPavementLayers)
+          ? [...new Set(init.viewState.hiddenPavementLayers.filter((x): x is string => typeof x === 'string'))]
+          : [],
+      },
+      boq: Array.isArray(init.boq) ? init.boq.map((item) => ({ ...item })) : [],
+      costing: init.costing ? cloneCosting(init.costing) : createEmptyCosting(),
+      planning: init.planning ? clonePlanning(init.planning) : createEmptyPlanning(),
+      progress: init.progress ? cloneProgress(init.progress) : createEmptyProgress(),
       createdAt: init.createdAt ?? now,
       modifiedAt: init.modifiedAt ?? now,
     };
@@ -229,7 +448,23 @@ export class DrawingDocument {
       georef: s.georef ? (JSON.parse(JSON.stringify(s.georef)) as GeorefRecord) : null,
       surfaces: new Map(Array.from(s.surfaces, ([id, surface]) => [id, cloneSurface(surface)])),
       surfaceOrder: [...s.surfaceOrder],
+      assemblies: new Map(Array.from(s.assemblies, ([id, a]) => [id, cloneRoadAssembly(a)])),
+      assemblyOrder: [...s.assemblyOrder],
+      corridors: new Map(Array.from(s.corridors, ([id, c]) => [id, cloneCorridor(c)])),
+      corridorOrder: [...s.corridorOrder],
+      alignments: new Map(Array.from(s.alignments, ([id, a]) => [id, cloneAlignment(a)])),
+      alignmentOrder: [...s.alignmentOrder],
+      profiles: new Map(Array.from(s.profiles, ([id, p]) => [id, cloneVerticalProfile(p)])),
+      profileOrder: [...s.profileOrder],
+      criteria: new Map(Array.from(s.criteria, ([id, c]) => [id, cloneCivilDesignCriteria(c)])),
+      criteriaOrder: [...s.criteriaOrder],
       audit: [...s.audit],
+      viewState: { hiddenPavementLayers: [...s.viewState.hiddenPavementLayers] },
+      boq: s.boq.map((item) => ({ ...item })),
+      costing: cloneCosting(s.costing),
+      planning: clonePlanning(s.planning),
+      progress: cloneProgress(s.progress),
+      attributeRecords: s.attributeRecords.map((r) => ({ ...r, data: { ...r.data } })),
     };
   }
 
@@ -573,16 +808,167 @@ export class DrawingDocument {
     });
   }
 
-  /** Change the drawing unit label. Coordinates are not rescaled. */
+  /** Change the drawing unit, rescaling all stored coordinates and quantities. */
   setUnits(units: LengthUnit): void {
     if (!isLengthUnit(units)) throw new Error('Unknown unit.');
     if (units === this.state.units) return;
+    if (isGeographicCrs(this.state.crs)) {
+      throw new Error('The drawing CRS is geographic (degrees). Drawing units label design lengths, not coordinates. Reproject to a projected CRS before changing units.');
+    }
+    const crsInfo = tryDescribeCrs(this.state.crs ?? undefined);
+    if (crsInfo?.coordinateUnit === 'metre' && units !== 'm') {
+      throw new Error(`The drawing CRS ${crsInfo.code} uses metre coordinates. Changing drawing units to "${units}" would rescale the coordinates so they no longer match the CRS. Keep metres, or clear the CRS before changing units.`);
+    }
+    const factor = TO_METERS[this.state.units] / TO_METERS[units];
+    const scalePt = (p: { x: number; y: number }) => ({ x: p.x * factor, y: p.y * factor });
+    const scaleGeom = (g: Geometry): Geometry => {
+      switch (g.kind) {
+        case 'point': return { ...g, x: g.x * factor, y: g.y * factor, ...(g.z !== undefined ? { z: g.z * factor } : {}) };
+        case 'line': return { kind: 'line', a: scalePt(g.a), b: scalePt(g.b) };
+        case 'polyline': return { kind: 'polyline', vertices: g.vertices.map(scalePt), closed: g.closed };
+        case 'circle': return { kind: 'circle', c: scalePt(g.c), r: g.r * factor };
+        case 'arc': return { kind: 'arc', c: scalePt(g.c), r: g.r * factor, start: g.start, end: g.end, ccw: g.ccw };
+        case 'text': return { kind: 'text', at: scalePt(g.at), text: g.text, height: g.height * factor, rotation: g.rotation };
+      }
+    };
     this.run('Change drawing units', () => {
       this.touch();
+      // Entities.
+      const em = new Map<string, Entity>();
+      for (const [id, e] of this.state.entities) em.set(id, { ...e, geometry: scaleGeom(e.geometry), units, modifiedAt: nowIso(), revision: e.revision + 1 });
+      this.state.entities = em;
+      // Alignments.
+      const am = new Map(this.state.alignments);
+      for (const [id, a] of this.state.alignments) {
+        const ents = a.entities.map((e) => {
+          if (e.kind === 'tangent') return { ...e, start: scalePt(e.start), end: scalePt(e.end) };
+          if (e.kind === 'circular') return { ...e, center: scalePt(e.center), radius: e.radius * factor, start: scalePt(e.start), end: scalePt(e.end) };
+          return { ...e, start: scalePt(e.start), end: scalePt(e.end), length: e.length * factor, startCurvature: e.startCurvature / factor, endCurvature: e.endCurvature / factor };
+        });
+        am.set(id, { ...a, units, startStation: a.startStation * factor, entities: ents, stationEquations: a.stationEquations.map((q) => ({ atDistance: q.atDistance * factor, backStation: q.backStation * factor, aheadStation: q.aheadStation * factor })) });
+      }
+      this.state.alignments = am;
+      // Profiles.
+      const pm = new Map(this.state.profiles);
+      for (const [id, p] of this.state.profiles) {
+        pm.set(id, {
+          ...p,
+          units,
+          points: p.points.map((pt) => ({ station: pt.station * factor, elevation: pt.elevation * factor })),
+          grades: p.grades.map((g) => ({ ...g, startStation: g.startStation * factor, endStation: g.endStation * factor, startElevation: g.startElevation * factor })),
+          curves: p.curves.map((c) => ({ ...c, pvcStation: c.pvcStation * factor, pviStation: c.pviStation * factor, pvtStation: c.pvtStation * factor, pviElevation: c.pviElevation * factor, length: c.length * factor })),
+        });
+      }
+      this.state.profiles = pm;
+      // Surfaces.
+      const sm = new Map(this.state.surfaces);
+      for (const [id, s] of this.state.surfaces) {
+        sm.set(id, {
+          ...s,
+          units,
+          points: s.points.map((pt) => ({ ...pt, x: pt.x * factor, y: pt.y * factor, z: pt.z * factor })),
+          breaklines: s.breaklines.map((b) => ({ ...b, vertices: b.vertices.map(scalePt) })),
+          boundary: s.boundary ? { ...s.boundary, vertices: s.boundary.vertices.map(scalePt) } : null,
+          holes: s.holes.map((h) => ({ ...h, vertices: h.vertices.map(scalePt) })),
+          metadata: {
+            ...s.metadata,
+            verticalUnit: units,
+            elevationRange: s.metadata.elevationRange ? [s.metadata.elevationRange[0] * factor, s.metadata.elevationRange[1] * factor] : null,
+            dem: s.metadata.dem ? { ...s.metadata.dem, resolutionX: s.metadata.dem.resolutionX * factor, resolutionY: s.metadata.dem.resolutionY * factor } : undefined,
+          },
+        });
+      }
+      this.state.surfaces = sm;
+      // Assemblies.
+      const asm = new Map(this.state.assemblies);
+      for (const [id, a] of this.state.assemblies) {
+        asm.set(id, {
+          ...a,
+          units,
+          lanes: a.lanes.map((l) => ({ ...l, width: l.width * factor })),
+          shoulders: a.shoulders.map((s) => ({ ...s, width: s.width * factor })),
+          pavementLayers: a.pavementLayers.map((l) => ({ ...l, thickness: l.thickness * factor })),
+          subgrade: a.subgrade ? { depth: a.subgrade.depth * factor } : null,
+          ditches: a.ditches.map((d) => ({ ...d, width: d.width * factor, depth: d.depth * factor })),
+          drainage: a.drainage.map((d) => ({ ...d, width: d.width * factor, depth: d.depth * factor })),
+          median: a.median ? { width: a.median.width * factor } : null,
+          widthTapers: (a.widthTapers ?? []).map((t) => ({ station: t.station * factor, leftHalfWidth: t.leftHalfWidth * factor, rightHalfWidth: t.rightHalfWidth * factor })),
+        });
+      }
+      this.state.assemblies = asm;
+      // Corridors.
+      const f2 = factor * factor;
+      const f3 = f2 * factor;
+      const cm = new Map(this.state.corridors);
+      for (const [id, c] of this.state.corridors) {
+        cm.set(id, {
+          ...c,
+          units,
+          startStation: c.startStation === null ? null : c.startStation * factor,
+          endStation: c.endStation === null ? null : c.endStation * factor,
+          stationInterval: c.stationInterval * factor,
+          criticalStations: c.criticalStations.map((v) => v * factor),
+          sections: c.sections.map((s) => ({
+            ...s,
+            station: s.station * factor,
+            centerlineElevation: s.centerlineElevation === null ? null : s.centerlineElevation * factor,
+            leftHalfWidth: s.leftHalfWidth * factor,
+            rightHalfWidth: s.rightHalfWidth * factor,
+            cutArea: s.cutArea === null ? null : s.cutArea * f2,
+            fillArea: s.fillArea === null ? null : s.fillArea * f2,
+          })),
+          geometry: c.geometry ? {
+            centerline: c.geometry.centerline.map((p) => ({ x: p.x * factor, y: p.y * factor, z: p.z * factor })),
+            leftEdge: c.geometry.leftEdge.map((p) => ({ x: p.x * factor, y: p.y * factor, z: p.z * factor })),
+            rightEdge: c.geometry.rightEdge.map((p) => ({ x: p.x * factor, y: p.y * factor, z: p.z * factor })),
+          } : null,
+          earthwork: c.earthwork ? {
+            ...c.earthwork,
+            cutVolume: c.earthwork.cutVolume === null ? null : c.earthwork.cutVolume * f3,
+            fillVolume: c.earthwork.fillVolume === null ? null : c.earthwork.fillVolume * f3,
+            segments: c.earthwork.segments.map((s) => ({
+              ...s,
+              fromStation: s.fromStation * factor,
+              toStation: s.toStation * factor,
+              cutVolume: s.cutVolume === null ? null : s.cutVolume * f3,
+              fillVolume: s.fillVolume === null ? null : s.fillVolume * f3,
+              transitionStation: s.transitionStation === null ? null : s.transitionStation * factor,
+            })),
+            adjustments: c.earthwork.adjustments ? {
+              ...c.earthwork.adjustments,
+              looseExcavationVolume: c.earthwork.adjustments.looseExcavationVolume === null ? null : c.earthwork.adjustments.looseExcavationVolume * f3,
+              compactedFillVolume: c.earthwork.adjustments.compactedFillVolume === null ? null : c.earthwork.adjustments.compactedFillVolume * f3,
+            } : null,
+          } : null,
+          quantities: c.quantities ? {
+            ...c.quantities,
+            centerlineLength: c.quantities.centerlineLength === null ? null : c.quantities.centerlineLength * factor,
+            centerlineLengthTolerance: c.quantities.centerlineLengthTolerance * factor,
+            pavementPlanArea: c.quantities.pavementPlanArea === null ? null : c.quantities.pavementPlanArea * f2,
+            pavementAreaTolerance: c.quantities.pavementAreaTolerance * f2,
+            layers: c.quantities.layers.map((l) => ({ ...l, thickness: l.thickness * factor, volume: l.volume * f3 })),
+          } : null,
+        });
+      }
+      const cmFinal = new Map<string, Corridor>();
+      for (const [id, c] of cm) {
+        const ca = c.alignmentId ? am.get(c.alignmentId) ?? null : null;
+        const cp = c.profileId ? pm.get(c.profileId) ?? null : null;
+        const cs = c.existingSurfaceId ? sm.get(c.existingSurfaceId) ?? null : null;
+        const casm = c.assemblyId ? asm.get(c.assemblyId) ?? null : null;
+        cmFinal.set(id, { ...c, sourceStamps: refreshCorridorSourceStamps(c, ca, cp, cs, casm) });
+      }
+      this.state.corridors = cmFinal;
+      // Design criteria.
+      const crm = new Map<string, CivilDesignCriteria>();
+      for (const [id, c] of this.state.criteria) crm.set(id, scaleCriteriaUnits(c, factor));
+      this.state.criteria = crm;
+      // Attribute locations and origin metadata.
+      this.state.attributeRecords = this.state.attributeRecords.map((r) =>
+        r.location ? { ...r, location: { x: r.location.x * factor, y: r.location.y * factor } } : r,
+      );
+      this.state.origin = { x: this.state.origin.x * factor, y: this.state.origin.y * factor };
       this.state.units = units;
-      const m = new Map<string, Entity>();
-      for (const [id, e] of this.state.entities) m.set(id, { ...e, units });
-      this.state.entities = m;
     });
   }
 
@@ -610,6 +996,12 @@ export class DrawingDocument {
         },
       ];
     });
+  }
+
+  /** Return warnings when the drawing units do not match the CRS coordinate unit. */
+  crsUnitWarnings(): string[] {
+    if (!this.state.crs) return [];
+    return crsUnitWarnings(this.state.crs, this.state.units);
   }
 
   /**
@@ -669,6 +1061,36 @@ export class DrawingDocument {
         error: `Drawing CRS ${source} is not supported by the CRS engine, so it cannot be transformed. Assign a supported CRS or keep the coordinates as they are.`,
       };
     }
+    let newUnits: LengthUnit = this.state.units;
+    let designFactor = 1;
+    let unitNote: string | null = null;
+    if (sourceInfo.kind === 'utm' && this.state.units !== 'm') {
+      return {
+        ok: false,
+        changed: false,
+        transformed: 0,
+        warnings: [],
+        notes: [],
+        error: `Drawing units "${this.state.units}" do not match CRS ${sourceInfo.code}, whose coordinates are metres. The coordinate unit is ambiguous. Set the drawing units to metres explicitly or fix the drawing units before reprojection.`,
+      };
+    }
+    if (target.kind === 'utm' && this.state.units !== 'm') {
+      if (sourceInfo.kind === 'geographic') {
+        // The source coordinates are degrees (not drawing length units), so design lengths can be converted explicitly.
+        designFactor = TO_METERS[this.state.units] / TO_METERS.m;
+        newUnits = 'm';
+        unitNote = `Design lengths were converted from "${this.state.units}" to "m" (factor ${designFactor}) because ${target.code} coordinates are metres.`;
+      } else {
+        return {
+          ok: false,
+          changed: false,
+          transformed: 0,
+          warnings: [],
+          notes: [],
+          error: `Drawing units "${this.state.units}" do not match target CRS ${target.code}, whose coordinates are metres. Set the drawing units to metres explicitly before reprojection.`,
+        };
+      }
+    }
 
     const converted: { id: string; geometry: Geometry; approximated: boolean }[] = [];
     const failures: string[] = [];
@@ -716,15 +1138,62 @@ export class DrawingDocument {
         `${outOfRange} object(s) lie outside the usual coordinate range of ${target.code}. Check the CRS, the UTM zone, or the source data.`,
       );
     }
-    let newUnits: LengthUnit = this.state.units;
-    if (target.kind === 'utm' && this.state.units !== 'm') {
-      newUnits = 'm';
-      notes.push(`Drawing units were set to "m" because ${target.code} coordinates are metres.`);
-    }
+    if (unitNote) notes.push(unitNote);
     if (target.kind === 'geographic') {
       notes.push(
-        `Coordinates are now longitude (X) and latitude (Y) in degrees (${target.code}). DISTANCE and AREA report geodesic metres; the drawing length unit "${newUnits}" is not used for coordinates.`,
+        `Coordinates are now longitude (X) and latitude (Y) in degrees (${target.code}). DISTANCE and AREA report geodesic metres; the drawing length unit "${newUnits}" is not used for coordinates. Planar corridor quantities are blocked in a geographic CRS; corridors were marked with errors and derived quantities cleared.`,
       );
+    }
+
+    // Transform all dependent engineering objects, then regenerate corridors from them.
+    const mapPoint: PointMap = (p) => transformPoint(p, source, target.code);
+    const transformedAlignments = new Map<string, Alignment>();
+    const transformedSurfaces = new Map<string, TerrainSurface>();
+    const transformedProfiles = new Map<string, VerticalProfile>();
+    const transformedAssemblies = new Map<string, RoadAssembly>();
+    const transformedCriteria = new Map<string, CivilDesignCriteria>();
+    const transformedCorridors = new Map<string, Corridor>();
+    let approximatedAlignments = 0;
+    try {
+      for (const a of this.state.alignments.values()) {
+        const res = transformAlignmentEntitiesForMap(a, mapPoint, target.code, newUnits);
+        transformedAlignments.set(a.id, res.alignment);
+        approximatedAlignments += res.approximated;
+      }
+      for (const s of this.state.surfaces.values()) {
+        transformedSurfaces.set(s.id, transformSurfaceForMap(s, mapPoint, target.code, newUnits));
+      }
+      for (const p of this.state.profiles.values()) {
+        transformedProfiles.set(p.id, Math.abs(designFactor - 1) > 1e-12 ? scaleProfileUnits(p, designFactor, newUnits) : { ...p, units: newUnits });
+      }
+      for (const a of this.state.assemblies.values()) {
+        transformedAssemblies.set(a.id, Math.abs(designFactor - 1) > 1e-12 ? scaleAssemblyUnits(a, designFactor, newUnits) : { ...a, units: newUnits });
+      }
+      for (const c of this.state.criteria.values()) {
+        transformedCriteria.set(c.id, Math.abs(designFactor - 1) > 1e-12 ? scaleCriteriaUnits(c, designFactor) : c);
+      }
+      for (const c of this.state.corridors.values()) {
+        const a = c.alignmentId ? transformedAlignments.get(c.alignmentId) ?? null : null;
+        const p = c.profileId ? transformedProfiles.get(c.profileId) ?? null : null;
+        const s = c.existingSurfaceId ? transformedSurfaces.get(c.existingSurfaceId) ?? null : null;
+        const asm = c.assemblyId ? transformedAssemblies.get(c.assemblyId) ?? null : null;
+        transformedCorridors.set(c.id, generateCorridor(c, a, p, s, asm));
+      }
+    } catch (err) {
+      return {
+        ok: false,
+        changed: false,
+        transformed: 0,
+        warnings: [],
+        notes: [],
+        error: `Reprojection aborted. Nothing was changed because dependent engineering objects could not be transformed: ${err instanceof Error ? err.message : String(err)}`,
+      };
+    }
+    if (approximatedAlignments > 0) {
+      warnings.push(`${approximatedAlignments} curved alignment entity(ies) were transformed from control points; curvature between those points is approximated locally.`);
+    }
+    if (this.state.corridors.size > 0) {
+      notes.push(`${this.state.corridors.size} corridor(s) were regenerated from the transformed alignment, profile, surface and assembly. Existing BOQ quantities are stale until the BOQ is regenerated.`);
     }
 
     this.run('Reproject drawing', () => {
@@ -748,11 +1217,17 @@ export class DrawingDocument {
         }
       }
       this.state.entities = m;
+      this.state.alignments = transformedAlignments;
+      this.state.surfaces = transformedSurfaces;
+      this.state.profiles = transformedProfiles;
+      this.state.assemblies = transformedAssemblies;
+      this.state.criteria = transformedCriteria;
+      this.state.corridors = transformedCorridors;
       this.state.crs = target.code;
       this.state.units = newUnits;
       this.state.audit = [
         ...this.state.audit.slice(-499),
-        { at: nowIso(), action: 'CRS changed explicitly (reprojection)', note: `${source} -> ${target.code}; ${converted.length} object(s) transformed` },
+        { at: nowIso(), action: 'CRS changed explicitly (reprojection)', note: `${source} -> ${target.code}; ${converted.length} entity(ies), ${transformedAlignments.size} alignment(s), ${transformedSurfaces.size} surface(s), ${transformedCorridors.size} corridor(s) transformed/regenerated` },
       ];
     });
 
@@ -846,13 +1321,15 @@ export class DrawingDocument {
       );
     }
     let newUnits: LengthUnit = this.state.units;
+    let designFactor = 1;
     if (target.kind === 'utm' && this.state.units !== 'm') {
+      designFactor = TO_METERS[this.state.units] / TO_METERS.m;
       newUnits = 'm';
-      notes.push(`Drawing units were set to "m" because ${target.code} coordinates are metres.`);
+      notes.push(`Design lengths were converted from "${this.state.units}" to "m" (factor ${designFactor}) because ${target.code} coordinates are metres.`);
     }
     if (target.kind === 'geographic') {
       notes.push(
-        `Target CRS ${target.code} is geographic (degrees). DISTANCE and AREA now report geodesic metres; the drawing length unit "${newUnits}" is not used for coordinates.`,
+        `Target CRS ${target.code} is geographic (degrees). DISTANCE and AREA now report geodesic metres; the drawing length unit "${newUnits}" is not used for coordinates. Planar corridor quantities are blocked in a geographic CRS.`,
       );
     }
     notes.push(
@@ -866,6 +1343,50 @@ export class DrawingDocument {
       approximatedCurves: approximated,
       controlPoints: record.controlPoints.map((p) => ({ ...p })),
     };
+    const transform = record.transform;
+    const mapPoint: PointMap = (p) => applyGeorefTransform(transform, p);
+    const transformedAlignments = new Map<string, Alignment>();
+    const transformedSurfaces = new Map<string, TerrainSurface>();
+    const transformedProfiles = new Map<string, VerticalProfile>();
+    const transformedAssemblies = new Map<string, RoadAssembly>();
+    const transformedCriteria = new Map<string, CivilDesignCriteria>();
+    const transformedCorridors = new Map<string, Corridor>();
+    let approximatedAlignments = 0;
+    try {
+      for (const a of this.state.alignments.values()) {
+        const res = transformAlignmentEntitiesForMap(a, mapPoint, target.code, newUnits);
+        transformedAlignments.set(a.id, res.alignment);
+        approximatedAlignments += res.approximated;
+      }
+      for (const s of this.state.surfaces.values()) {
+        transformedSurfaces.set(s.id, transformSurfaceForMap(s, mapPoint, target.code, newUnits));
+      }
+      for (const p of this.state.profiles.values()) {
+        transformedProfiles.set(p.id, Math.abs(designFactor - 1) > 1e-12 ? scaleProfileUnits(p, designFactor, newUnits) : { ...p, units: newUnits });
+      }
+      for (const a of this.state.assemblies.values()) {
+        transformedAssemblies.set(a.id, Math.abs(designFactor - 1) > 1e-12 ? scaleAssemblyUnits(a, designFactor, newUnits) : { ...a, units: newUnits });
+      }
+      for (const c of this.state.criteria.values()) {
+        transformedCriteria.set(c.id, Math.abs(designFactor - 1) > 1e-12 ? scaleCriteriaUnits(c, designFactor) : c);
+      }
+      for (const c of this.state.corridors.values()) {
+        const a = c.alignmentId ? transformedAlignments.get(c.alignmentId) ?? null : null;
+        const p = c.profileId ? transformedProfiles.get(c.profileId) ?? null : null;
+        const s = c.existingSurfaceId ? transformedSurfaces.get(c.existingSurfaceId) ?? null : null;
+        const asm = c.assemblyId ? transformedAssemblies.get(c.assemblyId) ?? null : null;
+        transformedCorridors.set(c.id, generateCorridor(c, a, p, s, asm));
+      }
+    } catch (err) {
+      return fail(`Georeferencing aborted. Nothing was changed because dependent engineering objects could not be transformed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    if (approximatedAlignments > 0) {
+      warnings.push(`${approximatedAlignments} curved alignment entity(ies) were transformed from control points; curvature between those points is approximated locally.`);
+    }
+    if (this.state.corridors.size > 0) {
+      notes.push(`${this.state.corridors.size} corridor(s) were regenerated from the transformed design. Existing BOQ quantities are stale until the BOQ is regenerated.`);
+    }
+
     this.run('Georeference drawing', () => {
       this.touch();
       const geomById = new Map(converted.map((c) => [c.id, c.geometry]));
@@ -887,6 +1408,12 @@ export class DrawingDocument {
         });
       }
       this.state.entities = m;
+      this.state.alignments = transformedAlignments;
+      this.state.surfaces = transformedSurfaces;
+      this.state.profiles = transformedProfiles;
+      this.state.assemblies = transformedAssemblies;
+      this.state.criteria = transformedCriteria;
+      this.state.corridors = transformedCorridors;
       this.state.crs = target.code;
       this.state.units = newUnits;
       this.state.georef = applied;
@@ -954,6 +1481,53 @@ export class DrawingDocument {
     }
     const restoreCrs = rec.previousCrs;
     const restoreUnits: LengthUnit = isLengthUnit(rec.previousUnits) ? rec.previousUnits : this.state.units;
+    const inv = rec.inverse!;
+    const designFactor = isLengthUnit(this.state.units) && isLengthUnit(restoreUnits)
+      ? TO_METERS[this.state.units] / TO_METERS[restoreUnits]
+      : 1;
+    const mapPoint: PointMap = (p) => applyGeorefTransform(inv, p);
+    const transformedAlignments = new Map<string, Alignment>();
+    const transformedSurfaces = new Map<string, TerrainSurface>();
+    const transformedProfiles = new Map<string, VerticalProfile>();
+    const transformedAssemblies = new Map<string, RoadAssembly>();
+    const transformedCriteria = new Map<string, CivilDesignCriteria>();
+    const transformedCorridors = new Map<string, Corridor>();
+    let approximatedAlignments = 0;
+    try {
+      for (const a of this.state.alignments.values()) {
+        const res = transformAlignmentEntitiesForMap(a, mapPoint, restoreCrs, restoreUnits);
+        transformedAlignments.set(a.id, res.alignment);
+        approximatedAlignments += res.approximated;
+      }
+      for (const s of this.state.surfaces.values()) {
+        transformedSurfaces.set(s.id, transformSurfaceForMap(s, mapPoint, restoreCrs, restoreUnits));
+      }
+      for (const p of this.state.profiles.values()) {
+        transformedProfiles.set(p.id, Math.abs(designFactor - 1) > 1e-12 ? scaleProfileUnits(p, designFactor, restoreUnits) : { ...p, units: restoreUnits });
+      }
+      for (const a of this.state.assemblies.values()) {
+        transformedAssemblies.set(a.id, Math.abs(designFactor - 1) > 1e-12 ? scaleAssemblyUnits(a, designFactor, restoreUnits) : { ...a, units: restoreUnits });
+      }
+      for (const c of this.state.criteria.values()) {
+        transformedCriteria.set(c.id, Math.abs(designFactor - 1) > 1e-12 ? scaleCriteriaUnits(c, designFactor) : c);
+      }
+      for (const c of this.state.corridors.values()) {
+        const a = c.alignmentId ? transformedAlignments.get(c.alignmentId) ?? null : null;
+        const p = c.profileId ? transformedProfiles.get(c.profileId) ?? null : null;
+        const s = c.existingSurfaceId ? transformedSurfaces.get(c.existingSurfaceId) ?? null : null;
+        const asm = c.assemblyId ? transformedAssemblies.get(c.assemblyId) ?? null : null;
+        transformedCorridors.set(c.id, generateCorridor(c, a, p, s, asm));
+      }
+    } catch (err) {
+      return fail(`Revert aborted. Nothing was changed because dependent engineering objects could not be transformed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    if (approximatedAlignments > 0) {
+      warnings.push(`${approximatedAlignments} curved alignment entity(ies) were rebuilt from control points during revert; their curvature is approximated locally.`);
+    }
+    if (this.state.corridors.size > 0) {
+      warnings.push(`${this.state.corridors.size} corridor(s) were regenerated after revert. Existing BOQ quantities are stale until the BOQ is regenerated.`);
+    }
+
     this.run('Revert georeferencing', () => {
       this.touch();
       const geomById = new Map(converted.map((c) => [c.id, c.geometry]));
@@ -975,6 +1549,12 @@ export class DrawingDocument {
         });
       }
       this.state.entities = m;
+      this.state.alignments = transformedAlignments;
+      this.state.surfaces = transformedSurfaces;
+      this.state.profiles = transformedProfiles;
+      this.state.assemblies = transformedAssemblies;
+      this.state.criteria = transformedCriteria;
+      this.state.corridors = transformedCorridors;
       this.state.crs = restoreCrs;
       this.state.units = restoreUnits;
       this.state.georef = null;
@@ -1074,6 +1654,349 @@ export class DrawingDocument {
       this.state.surfaces = m;
       this.state.surfaceOrder = this.state.surfaceOrder.filter((x) => x !== id);
       this.state.audit = [...this.state.audit.slice(-499), { at: nowIso(), action: 'Surface removed', note: name }];
+    });
+    return true;
+  }
+
+  // ---- Horizontal alignments (Phase 7) ------------------------------------
+
+  getAlignment(id: string): Alignment | undefined {
+    return this.state.alignments.get(id);
+  }
+
+  getAlignmentByName(name: string): Alignment | undefined {
+    const lower = name.trim().toLowerCase();
+    for (const a of this.state.alignments.values()) if (a.name.toLowerCase() === lower) return a;
+    return undefined;
+  }
+
+  orderedAlignments(): Alignment[] {
+    const out: Alignment[] = [];
+    for (const id of this.state.alignmentOrder) {
+      const a = this.state.alignments.get(id);
+      if (a) out.push(a);
+    }
+    for (const a of this.state.alignments.values()) {
+      if (!this.state.alignmentOrder.includes(a.id)) out.push(a);
+    }
+    return out;
+  }
+
+  addAlignment(alignment: Alignment, label = 'Add alignment'): Alignment {
+    if (!alignment || typeof alignment.id !== 'string' || !alignment.id) throw new Error('Alignment needs an id.');
+    if (typeof alignment.name !== 'string' || !alignment.name.trim()) throw new Error('Alignment name cannot be empty.');
+    if (this.state.alignments.has(alignment.id)) throw new Error(`Alignment id "${alignment.id}" already exists.`);
+    const copy = cloneAlignment(alignment);
+    this.run(label, () => {
+      this.touch();
+      const m = new Map(this.state.alignments);
+      m.set(copy.id, copy);
+      this.state.alignments = m;
+      this.state.alignmentOrder = [...this.state.alignmentOrder, copy.id];
+      this.state.audit = [...this.state.audit.slice(-499), { at: nowIso(), action: 'Alignment added', note: copy.name }];
+    });
+    return copy;
+  }
+
+  updateAlignment(id: string, updater: (alignment: Alignment) => Alignment, label = 'Modify alignment'): Alignment {
+    const prev = this.state.alignments.get(id);
+    if (!prev) throw new Error('Alignment not found.');
+    const candidate = updater(cloneAlignment(prev));
+    if (!candidate || candidate.id !== id) throw new Error('An alignment update must keep the alignment id.');
+    if (!candidate.name || !candidate.name.trim()) throw new Error('Alignment name cannot be empty.');
+    const next = cloneAlignment(candidate);
+    next.validation = validateAlignment(next);
+    next.provenance = { ...next.provenance, modifiedAt: nowIso() };
+    this.run(label, () => {
+      this.touch();
+      const m = new Map(this.state.alignments);
+      m.set(id, next);
+      this.state.alignments = m;
+    });
+    return next;
+  }
+
+  removeAlignment(id: string): boolean {
+    if (!this.state.alignments.has(id)) return false;
+    const name = this.state.alignments.get(id)!.name;
+    this.run('Remove alignment', () => {
+      this.touch();
+      const m = new Map(this.state.alignments);
+      m.delete(id);
+      this.state.alignments = m;
+      this.state.alignmentOrder = this.state.alignmentOrder.filter((x) => x !== id);
+      this.state.audit = [...this.state.audit.slice(-499), { at: nowIso(), action: 'Alignment removed', note: name }];
+    });
+    return true;
+  }
+
+  // ---- Vertical profiles (Phase 7) ---------------------------------------
+
+  getProfile(id: string): VerticalProfile | undefined {
+    return this.state.profiles.get(id);
+  }
+
+  getProfileByName(name: string): VerticalProfile | undefined {
+    const lower = name.trim().toLowerCase();
+    for (const p of this.state.profiles.values()) if (p.name.toLowerCase() === lower) return p;
+    return undefined;
+  }
+
+  orderedProfiles(): VerticalProfile[] {
+    const out: VerticalProfile[] = [];
+    for (const id of this.state.profileOrder) {
+      const p = this.state.profiles.get(id);
+      if (p) out.push(p);
+    }
+    for (const p of this.state.profiles.values()) {
+      if (!this.state.profileOrder.includes(p.id)) out.push(p);
+    }
+    return out;
+  }
+
+  addProfile(profile: VerticalProfile, label = 'Add profile'): VerticalProfile {
+    if (!profile || typeof profile.id !== 'string' || !profile.id) throw new Error('Profile needs an id.');
+    if (typeof profile.name !== 'string' || !profile.name.trim()) throw new Error('Profile name cannot be empty.');
+    if (this.state.profiles.has(profile.id)) throw new Error(`Profile id "${profile.id}" already exists.`);
+    const copy = cloneVerticalProfile(profile);
+    this.run(label, () => {
+      this.touch();
+      const m = new Map(this.state.profiles);
+      m.set(copy.id, copy);
+      this.state.profiles = m;
+      this.state.profileOrder = [...this.state.profileOrder, copy.id];
+      this.state.audit = [...this.state.audit.slice(-499), { at: nowIso(), action: 'Profile added', note: copy.name }];
+    });
+    return copy;
+  }
+
+  updateProfile(id: string, updater: (profile: VerticalProfile) => VerticalProfile, label = 'Modify profile'): VerticalProfile {
+    const prev = this.state.profiles.get(id);
+    if (!prev) throw new Error('Profile not found.');
+    const candidate = updater(cloneVerticalProfile(prev));
+    if (!candidate || candidate.id !== id) throw new Error('A profile update must keep the profile id.');
+    if (!candidate.name || !candidate.name.trim()) throw new Error('Profile name cannot be empty.');
+    const next = cloneVerticalProfile(candidate);
+    next.validation = validateVerticalProfile(next);
+    this.run(label, () => {
+      this.touch();
+      const m = new Map(this.state.profiles);
+      m.set(id, next);
+      this.state.profiles = m;
+    });
+    return next;
+  }
+
+  removeProfile(id: string): boolean {
+    if (!this.state.profiles.has(id)) return false;
+    const name = this.state.profiles.get(id)!.name;
+    this.run('Remove profile', () => {
+      this.touch();
+      const m = new Map(this.state.profiles);
+      m.delete(id);
+      this.state.profiles = m;
+      this.state.profileOrder = this.state.profileOrder.filter((x) => x !== id);
+      this.state.audit = [...this.state.audit.slice(-499), { at: nowIso(), action: 'Profile removed', note: name }];
+    });
+    return true;
+  }
+
+  // ---- Civil design criteria (Phase 7.2) ----------------------------------
+
+  getCriteria(id: string): CivilDesignCriteria | undefined {
+    return this.state.criteria.get(id);
+  }
+
+  orderedCriteria(): CivilDesignCriteria[] {
+    const out: CivilDesignCriteria[] = [];
+    for (const id of this.state.criteriaOrder) {
+      const c = this.state.criteria.get(id);
+      if (c) out.push(c);
+    }
+    for (const c of this.state.criteria.values()) {
+      if (!this.state.criteriaOrder.includes(c.id)) out.push(c);
+    }
+    return out;
+  }
+
+  addCriteria(criteria: CivilDesignCriteria, label = 'Add design criteria'): CivilDesignCriteria {
+    if (!criteria || typeof criteria.id !== 'string' || !criteria.id) throw new Error('Criteria needs an id.');
+    if (typeof criteria.name !== 'string' || !criteria.name.trim()) throw new Error('Criteria name cannot be empty.');
+    if (this.state.criteria.has(criteria.id)) throw new Error(`Criteria id "${criteria.id}" already exists.`);
+    const copy = cloneCivilDesignCriteria(criteria);
+    this.run(label, () => {
+      this.touch();
+      const m = new Map(this.state.criteria);
+      m.set(copy.id, copy);
+      this.state.criteria = m;
+      this.state.criteriaOrder = [...this.state.criteriaOrder, copy.id];
+    });
+    return copy;
+  }
+
+  updateCriteria(id: string, updater: (criteria: CivilDesignCriteria) => CivilDesignCriteria, label = 'Modify design criteria'): CivilDesignCriteria {
+    const prev = this.state.criteria.get(id);
+    if (!prev) throw new Error('Design criteria not found.');
+    const candidate = updater(cloneCivilDesignCriteria(prev));
+    if (!candidate || candidate.id !== id) throw new Error('A criteria update must keep the id.');
+    const next = cloneCivilDesignCriteria(candidate);
+    this.run(label, () => {
+      this.touch();
+      const m = new Map(this.state.criteria);
+      m.set(id, next);
+      this.state.criteria = m;
+    });
+    return next;
+  }
+
+  removeCriteria(id: string): boolean {
+    if (!this.state.criteria.has(id)) return false;
+    this.run('Remove design criteria', () => {
+      this.touch();
+      const m = new Map(this.state.criteria);
+      m.delete(id);
+      this.state.criteria = m;
+      this.state.criteriaOrder = this.state.criteriaOrder.filter((x) => x !== id);
+    });
+    return true;
+  }
+
+  // ---- Road assemblies (Phase 8) -----------------------------------------
+
+  getAssembly(id: string): RoadAssembly | undefined {
+    return this.state.assemblies.get(id);
+  }
+
+  getAssemblyByName(name: string): RoadAssembly | undefined {
+    const lower = name.trim().toLowerCase();
+    for (const a of this.state.assemblies.values()) if (a.name.toLowerCase() === lower) return a;
+  }
+
+  orderedAssemblies(): RoadAssembly[] {
+    const out: RoadAssembly[] = [];
+    for (const id of this.state.assemblyOrder) {
+      const a = this.state.assemblies.get(id);
+      if (a) out.push(a);
+    }
+    for (const a of this.state.assemblies.values()) {
+      if (!this.state.assemblyOrder.includes(a.id)) out.push(a);
+    }
+    return out;
+  }
+
+  addAssembly(assembly: RoadAssembly, label = 'Add road assembly'): RoadAssembly {
+    if (!assembly || typeof assembly.id !== 'string' || !assembly.id) throw new Error('Assembly needs an id.');
+    if (typeof assembly.name !== 'string' || !assembly.name.trim()) throw new Error('Assembly name cannot be empty.');
+    if (this.state.assemblies.has(assembly.id)) throw new Error(`Assembly id "${assembly.id}" already exists.`);
+    const copy = cloneRoadAssembly(assembly);
+    this.run(label, () => {
+      this.touch();
+      const m = new Map(this.state.assemblies);
+      m.set(copy.id, copy);
+      this.state.assemblies = m;
+      this.state.assemblyOrder = [...this.state.assemblyOrder, copy.id];
+      this.state.audit = [...this.state.audit.slice(-499), { at: nowIso(), action: 'Road assembly added', note: copy.name }];
+    });
+    return copy;
+  }
+
+  updateAssembly(id: string, updater: (assembly: RoadAssembly) => RoadAssembly, label = 'Modify road assembly'): RoadAssembly {
+    const prev = this.state.assemblies.get(id);
+    if (!prev) throw new Error('Road assembly not found.');
+    const candidate = updater(cloneRoadAssembly(prev));
+    if (!candidate || candidate.id !== id) throw new Error('An assembly update must keep the id.');
+    if (!candidate.name || !candidate.name.trim()) throw new Error('Assembly name cannot be empty.');
+    const next = cloneRoadAssembly(candidate);
+    next.validation = validateRoadAssembly(next);
+    this.run(label, () => {
+      this.touch();
+      const m = new Map(this.state.assemblies);
+      m.set(id, next);
+      this.state.assemblies = m;
+    });
+    return next;
+  }
+
+  removeAssembly(id: string): boolean {
+    if (!this.state.assemblies.has(id)) return false;
+    const name = this.state.assemblies.get(id)!.name;
+    this.run('Remove road assembly', () => {
+      this.touch();
+      const m = new Map(this.state.assemblies);
+      m.delete(id);
+      this.state.assemblies = m;
+      this.state.assemblyOrder = this.state.assemblyOrder.filter((x) => x !== id);
+      this.state.audit = [...this.state.audit.slice(-499), { at: nowIso(), action: 'Road assembly removed', note: name }];
+    });
+    return true;
+  }
+
+  // ---- Road corridors (Phase 8) ------------------------------------------
+
+  getCorridor(id: string): Corridor | undefined {
+    return this.state.corridors.get(id);
+  }
+
+  getCorridorByName(name: string): Corridor | undefined {
+    const lower = name.trim().toLowerCase();
+    for (const c of this.state.corridors.values()) if (c.name.toLowerCase() === lower) return c;
+  }
+
+  orderedCorridors(): Corridor[] {
+    const out: Corridor[] = [];
+    for (const id of this.state.corridorOrder) {
+      const c = this.state.corridors.get(id);
+      if (c) out.push(c);
+    }
+    for (const c of this.state.corridors.values()) {
+      if (!this.state.corridorOrder.includes(c.id)) out.push(c);
+    }
+    return out;
+  }
+
+  addCorridor(corridor: Corridor, label = 'Add road corridor'): Corridor {
+    if (!corridor || typeof corridor.id !== 'string' || !corridor.id) throw new Error('Corridor needs an id.');
+    if (typeof corridor.name !== 'string' || !corridor.name.trim()) throw new Error('Corridor name cannot be empty.');
+    if (this.state.corridors.has(corridor.id)) throw new Error(`Corridor id "${corridor.id}" already exists.`);
+    const copy = cloneCorridor(corridor);
+    this.run(label, () => {
+      this.touch();
+      const m = new Map(this.state.corridors);
+      m.set(copy.id, copy);
+      this.state.corridors = m;
+      this.state.corridorOrder = [...this.state.corridorOrder, copy.id];
+      this.state.audit = [...this.state.audit.slice(-499), { at: nowIso(), action: 'Road corridor added', note: copy.name }];
+    });
+    return copy;
+  }
+
+  updateCorridor(id: string, updater: (corridor: Corridor) => Corridor, label = 'Modify road corridor'): Corridor {
+    const prev = this.state.corridors.get(id);
+    if (!prev) throw new Error('Road corridor not found.');
+    const candidate = updater(cloneCorridor(prev));
+    if (!candidate || candidate.id !== id) throw new Error('A corridor update must keep the id.');
+    if (!candidate.name || !candidate.name.trim()) throw new Error('Corridor name cannot be empty.');
+    const next = cloneCorridor(candidate);
+    // Preserve generated validation (section-level errors/warnings). Do not recompute here.
+    this.run(label, () => {
+      this.touch();
+      const m = new Map(this.state.corridors);
+      m.set(id, next);
+      this.state.corridors = m;
+    });
+    return next;
+  }
+
+  removeCorridor(id: string): boolean {
+    if (!this.state.corridors.has(id)) return false;
+    const name = this.state.corridors.get(id)!.name;
+    this.run('Remove road corridor', () => {
+      this.touch();
+      const m = new Map(this.state.corridors);
+      m.delete(id);
+      this.state.corridors = m;
+      this.state.corridorOrder = this.state.corridorOrder.filter((x) => x !== id);
+      this.state.audit = [...this.state.audit.slice(-499), { at: nowIso(), action: 'Road corridor removed', note: name }];
     });
     return true;
   }
@@ -1183,6 +2106,104 @@ export class DrawingDocument {
       },
     };
     this.emit();
+  }
+
+  setPavementHiddenLayers(ids: string[]): void {
+    const next = [...new Set(ids.filter((x) => typeof x === 'string'))];
+    const current = this.state.viewState.hiddenPavementLayers;
+    const currentSet = new Set(current);
+    if (next.length === currentSet.size && next.every((id) => currentSet.has(id))) return;
+    this.state = {
+      ...this.state,
+      viewState: { hiddenPavementLayers: next },
+      modifiedAt: nowIso(),
+      dirty: true,
+    };
+    this.emit();
+  }
+
+  setBoq(items: BoqItem[]): void {
+    const next = Array.isArray(items) ? items.map((item) => ({ ...item })) : [];
+    const current = this.state.boq;
+    const same =
+      next.length === current.length &&
+      next.every((item, index) => {
+        const c = current[index];
+        return (
+          !!c &&
+          c.id === item.id &&
+          c.code === item.code &&
+          c.category === item.category &&
+          c.description === item.description &&
+          c.unit === item.unit &&
+          c.quantity === item.quantity &&
+          c.source === item.source &&
+          c.method === item.method &&
+          (c.crs ?? null) === (item.crs ?? null)
+        );
+      });
+    if (same) return;
+    this.state = {
+      ...this.state,
+      boq: next,
+      modifiedAt: nowIso(),
+      dirty: true,
+    };
+    this.emit();
+  }
+
+  setCosting(costing: CostingState): void {
+    const next = cloneCosting(costing);
+    if (JSON.stringify(next) === JSON.stringify(this.state.costing)) return;
+    this.touch();
+    this.state = {
+      ...this.state,
+      costing: next,
+      modifiedAt: nowIso(),
+      dirty: true,
+    };
+    this.emit();
+  }
+
+  setPlanning(planning: PlanningState): void {
+    const next = clonePlanning(planning);
+    if (JSON.stringify(next) === JSON.stringify(this.state.planning)) return;
+    this.touch();
+    this.state = {
+      ...this.state,
+      planning: next,
+      modifiedAt: nowIso(),
+      dirty: true,
+    };
+    this.emit();
+  }
+
+  setProgress(progress: ProgressState): void {
+    const next = cloneProgress(progress);
+    if (JSON.stringify(next) === JSON.stringify(this.state.progress)) return;
+    this.touch();
+    this.state = {
+      ...this.state,
+      progress: next,
+      modifiedAt: nowIso(),
+      dirty: true,
+    };
+    this.emit();
+  }
+
+  /** True when a previously generated BOQ no longer matches the current design data. */
+  isBoqStale(): boolean {
+    const items = this.state.boq;
+    if (items.length === 0) return false;
+    const referenced = new Set<string>();
+    for (const item of items) {
+      const m = item.source.match(/^corridor:([^:]+)/);
+      if (m) referenced.add(m[1]);
+    }
+    const currentIds = new Set(this.orderedCorridors().map((c) => c.id));
+    if (referenced.size !== currentIds.size) return true;
+    for (const id of referenced) if (!currentIds.has(id)) return true;
+    return !reconcileBoq(this, items).ok;
   }
 
   // ---- Queries ------------------------------------------------------------

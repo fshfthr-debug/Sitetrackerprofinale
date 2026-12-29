@@ -1,0 +1,199 @@
+{
+  "horizontalAlignment": {
+    "description": "100 m tangent plus a 90 degree circular curve of radius 50 m",
+    "expectedLength": 178.53981633974485,
+    "expectedPointAtStation50": {
+      "x": 50,
+      "y": 0
+    },
+    "tolerance": 0.000001
+  },
+  "verticalProfile": {
+    "description": "Straight grade from elevation 10 m at station 0 to 12 m at station 100",
+    "expectedElevationAtStation50": 11,
+    "expectedGrade": 0.02,
+    "tolerance": 0.000001
+  },
+  "terrain": {
+    "description": "Right triangle with legs 10 m by 10 m",
+    "expectedArea": 50,
+    "tolerance": 0.000001
+  },
+  "earthwork": {
+    "description": "Existing flat triangle at z=0, proposed flat triangle at z=1 over the same 50 m2 area",
+    "expectedTinFillVolume": 50,
+    "expectedGridFillVolumeApprox": 45,
+    "tolerance": 0.000001
+  },
+  "corridor": {
+    "description": "3 sections at stations 0, 20, and 40 m with a 7 m wide assembly",
+    "expectedSectionCount": 3,
+    "expectedStations": [
+      0,
+      20,
+      40
+    ],
+    "tolerance": 0.000001
+  },
+  "verticalCurve": {
+    "description": "Parabolic vertical curve: PVI station 100, elevation 105 m, incoming grade -2%, outgoing grade 3%, length 60 m",
+    "pviStation": 100,
+    "pviElevation": 105,
+    "incomingGradePercent": -2,
+    "outgoingGradePercent": 3,
+    "length": 60,
+    "expectedElevationAtPvc": 105.6,
+    "expectedElevationAtPviStation": 105.375,
+    "expectedElevationAtPvt": 105.9,
+    "expectedGradeAtMidpoint": 0.005,
+    "tolerance": 0.000001
+  },
+  "crossSection": {
+    "description": "Flat terrain 2 m above a 7 m wide road with a 2% crown crossfall; cut area is width times vertical separation",
+    "terrainElevation": 2,
+    "roadCenterElevation": 0,
+    "crownCrossfall": 0.02,
+    "leftWidth": 3.5,
+    "rightWidth": 3.5,
+    "expectedCutArea": 14,
+    "tolerance": 0.000001
+  },
+  "corridorTransition": {
+    "description": "Terrain falls linearly from 2 m to -2 m over 100 m on a 7 m wide road; cut and fill volumes are equal triangles",
+    "terrainSlope": -0.04,
+    "terrainIntercept": 2,
+    "roadCenterElevation": 0,
+    "width": 7,
+    "length": 100,
+    "expectedCutVolume": 350,
+    "expectedFillVolume": 350,
+    "expectedTransitionStation": 50,
+    "tolerance": 0.000001
+  },
+  "pavement": {
+    "description": "Straight 100 m by 7 m corridor with one 0.15 m pavement layer",
+    "length": 100,
+    "width": 7,
+    "thickness": 0.15,
+    "expectedPlanArea": 700,
+    "expectedVolume": 105,
+    "tolerance": 0.000001
+  },
+  "boq": {
+    "description": "One 100 m corridor on terrain 1 m above the road, with a 0.15 m pavement layer and two survey points",
+    "expectedCutVolume": 700,
+    "expectedFillVolume": 0,
+    "expectedNetVolume": 700,
+    "expectedPavementVolume": 105,
+    "expectedCenterlineLength": 100,
+    "expectedSurveyPointCount": 2,
+    "tolerance": 0.000001
+  },
+  "phaseD": {
+    "multipleCurves": {
+      "description": "Tangent 100 m, left curve R=50 m and turn 90 deg, tangent 50 m, right curve R=50 m and turn 90 deg, tangent 60 m; width 7 m",
+      "expectedLength": 367.0796326794897,
+      "expectedPavementPlanArea": 2569.5574287564277,
+      "referenceMethod": "Sum of tangent lengths plus 2 * (pi/2) * 50; symmetric width area = width * length",
+      "tolerance": 0.000001
+    },
+    "multipleLayers": {
+      "baseThickness": 0.15,
+      "wearingThickness": 0.05,
+      "expectedBaseVolume": 385.43361431346415,
+      "expectedWearingVolume": 128.4778714378214,
+      "referenceMethod": "Exact curved plan area times each layer thickness",
+      "tolerance": 0.000001
+    },
+    "variableWidths": {
+      "description": "100 m tangent plus 90 deg left curve R=50 m; left half-width 3.5 m, right half-width 5.25 m",
+      "leftWidth": 3.5,
+      "rightWidth": 5.25,
+      "expectedLength": 178.53981633974485,
+      "expectedTangentArea": 875,
+      "expectedCurveArea": 699.2498023497907,
+      "expectedPavementPlanArea": 1574.2498023497906,
+      "referenceMethod": "Tangent area = width * length. Left curve with positive offset to the left: outer radius R + right, inner radius R - left; curve area = (theta/2) * ((R + right)^2 - (R - left)^2)",
+      "tolerance": 0.000001
+    },
+    "curvedTerrainResidual": {
+      "description": "Quarter-turn alignment (100 m tangent plus 90 deg circular curve R=50 m), width 7 m, road elevation 0 m, terrain plane z = 6 + 0.02 x + 0.03 y (all cut)",
+      "intervals": [5, 10, 20, 50],
+      "referenceCutVolume": 9947.897786593031,
+      "referenceFillVolume": 0,
+      "referenceMethod": "Exact integral of width * depth along the tangent and circular arc",
+      "tolerances": [0.16, 0.65, 2.6, 21]
+    },
+    "varyingSectionArea": {
+      "description": "Straight 100 m alignment, width 7 m, road elevation 0 m, terrain plane z = 1 - 0.02 x + 0.1 y; sections change from all cut to mixed cut/fill to all fill",
+      "intervals": [5, 10, 20, 50],
+      "referenceCutVolume": 182.14583333333334,
+      "referenceFillVolume": 182.14583333333334,
+      "referenceMethod": "Exact analytic integration of piecewise linear/quadratic cross-section area",
+      "tolerances": [0.3, 1.25, 2.4, 24]
+    },
+    "spiralResidual": {
+      "description": "Clothoid spiral length 120 m, start curvature 0 and end curvature 1/100 1/m, width 7 m, road elevation 0 m, terrain plane z = 5 + 0.01 x + 0.015 y",
+      "intervals": [10, 20, 30, 60],
+      "referenceCutVolume": 4772.647510140006,
+      "referenceMethod": "Independent composite Simpson integration of width * depth along the spiral arc length",
+      "tolerances": [0.4, 1.6, 3.6, 14.5]
+    },
+    "spiralPlanArea": {
+      "description": "Clothoid spiral length 120 m, start curvature 0 and end curvature 1/100 1/m; left half-width 3.5 m, right half-width 5.25 m",
+      "expectedPlanArea": 1054.59375,
+      "referenceMethod": "Left-turn spiral: outer radius uses right width, inner radius uses left width. area = width * L - (integral of curvature) * (left^2 - right^2) / 2 = 8.75 * 120 - 0.6 * (3.5^2 - 5.25^2) / 2",
+      "tolerance": 0.000001
+    },
+    "nonlinearWidth": {
+      "description": "Quarter-turn alignment with nonlinear width profiles left(s) = 3.5 + 0.4 sin(pi s / L), right(s) = 5.25 + 0.75 cos(pi s / L); width tapers sampled at each listed spacing and run through normal corridor generation",
+      "taperSpacings": [20, 10, 5, 2],
+      "referencePlanArea": 1614.22200493058,
+      "referenceMethod": "Independent composite Simpson integration of the curvature area integrand at 200000 steps",
+      "tolerances": [0.55, 0.14, 0.035, 0.0055]
+    },
+    "nonFlatTerrain": {
+      "description": "Straight 100 m alignment, width 7 m, road elevation 9 m, terrain z = 12 - 0.06 x (cut to fill transition at station 50)",
+      "expectedCutVolume": 525,
+      "expectedFillVolume": 525,
+      "expectedTransitionStation": 50,
+      "referenceMethod": "Independent integration of linear section area: cut integral 0..50, fill integral 50..100",
+      "tolerance": 0.000001
+    },
+    "crossSectionIntervals": {
+      "description": "Same linear cut/fill terrain generated with station intervals 10, 20, 25 and 50 m",
+      "intervals": [10, 20, 25, 50],
+      "expectedCutVolume": 525,
+      "expectedFillVolume": 525,
+      "expectedPavementPlanArea": 700,
+      "referenceMethod": "Average-end-area is exact for linear section area; pavement plan area is independent of station interval",
+      "tolerance": 0.000001
+    },
+    "cutFillTransition": {
+      "description": "100 m straight road, width 7 m, terrain falls linearly from 2 m to -2 m; station intervals 25, 50 and 100 m",
+      "intervals": [25, 50, 100],
+      "expectedCutVolume": 350,
+      "expectedFillVolume": 350,
+      "expectedTransitionStation": 50,
+      "referenceMethod": "Cut and fill are equal triangles of plan area; volume = 7 * 2 * 50 / 2",
+      "tolerance": 0.000001
+    },
+    "unitMismatchProfileFt": {
+      "description": "Alignment and terrain in metres; profile in feet with road elevation 20 ft = 6.096 m; terrain 5 m; width 7 m; length 100 m",
+      "expectedRoadElevationM": 6.096,
+      "expectedFillVolume": 767.2,
+      "referenceMethod": "Explicit conversion 20 ft * 0.3048 = 6.096 m; fill depth 1.096 m * 7 m * 100 m",
+      "tolerance": 0.000001
+    },
+    "unitMismatchSurfaceFt": {
+      "description": "Alignment, profile in metres (road 0 m); terrain surface in feet with elevation 20 ft = 6.096 m; width 7 m; length 100 m",
+      "expectedCutVolume": 4267.2,
+      "referenceMethod": "Explicit conversion 20 ft * 0.3048 = 6.096 m; cut depth 6.096 m * 7 m * 100 m",
+      "tolerance": 0.000001
+    },
+    "crsMismatch": {
+      "description": "Engineering corridor attempts with geographic degrees or two different projected CRSs",
+      "expectedStatus": "error"
+    }
+  }
+}

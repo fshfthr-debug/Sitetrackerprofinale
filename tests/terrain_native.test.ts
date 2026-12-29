@@ -57,7 +57,7 @@ describe('Surface document model and native v4 persistence', () => {
   });
 
   it('round-trips surfaces (points, CRS, TIN, contours, validation, provenance) through native v4', () => {
-    expect(NATIVE_VERSION).toBe(4);
+    expect(NATIVE_VERSION).toBe(12);
     const doc = new DrawingDocument({ name: 'persist terrain', units: 'm', crs: 'EPSG:32633' });
     const a = makeSurface('Existing');
     const b = makeSurface('Proposed');
@@ -65,7 +65,7 @@ describe('Surface document model and native v4 persistence', () => {
     doc.addSurface(b);
     doc.addEntity({ kind: 'point', x: 10, y: 10, z: 13 }, { properties: { survey: true, pointNo: 'P1' } });
     const raw = serializeDocument(doc);
-    expect(raw.version).toBe(4);
+    expect(raw.version).toBe(12);
     expect(raw.surfaces).toHaveLength(2);
     expect(raw.surfaceOrder).toEqual([a.id, b.id]);
     const json = JSON.stringify(raw);
@@ -112,11 +112,13 @@ describe('Surface document model and native v4 persistence', () => {
     };
     const mig = migrateNative(v3, 3);
     expect(mig.migrated).toBe(true);
-    expect(mig.raw.version).toBe(4);
+    expect(mig.raw.version).toBe(12);
     expect(mig.raw.surfaces).toEqual([]);
+    expect(mig.raw.alignments).toEqual([]);
+    expect(mig.raw.profiles).toEqual([]);
     expect(mig.raw.surfaceOrder).toEqual([]);
     const { doc, warnings } = parseNativeJson(JSON.stringify(v3));
-    expect(warnings.some((w) => /migrated from v3 to v4/i.test(w))).toBe(true);
+    expect(warnings.some((w) => /migrated from v3 to v12/i.test(w))).toBe(true);
     expect(doc.state.surfaces.size).toBe(0);
     expect(doc.state.entities.size).toBe(1);
     // Version newer than supported is rejected.

@@ -128,6 +128,7 @@
       <div class="card">
         <h2>Crew location</h2>
         <button id="shareLocation">Share my location</button>
+        <button id="refreshCrew">Refresh</button>
         <div id="crewStatus" class="small"></div>
         <div id="crewMap" style="width:100%;height:240px;margin-top:8px;border:1px solid #ccc;background:#eef"></div>
         <div id="crewList" class="list" style="margin-top:8px"></div>
@@ -146,10 +147,20 @@
             <select id="bfType" class="cost-select">
               <option value="text">Text</option>
               <option value="number">Number</option>
+              <option value="email">Email</option>
+              <option value="date">Date</option>
               <option value="textarea">Textarea</option>
               <option value="select">Select</option>
             </select>
             <label class="small"><input type="checkbox" id="bfRequired" /> Required</label>
+          </div>
+          <div class="cost-grid-2" style="margin-top:6px">
+            <input id="bfMin" class="cost-input" placeholder="Min (number)" />
+            <input id="bfMax" class="cost-input" placeholder="Max (number)" />
+          </div>
+          <div class="cost-grid-2" style="margin-top:6px">
+            <input id="bfMinLen" class="cost-input" placeholder="Min length" />
+            <input id="bfMaxLen" class="cost-input" placeholder="Max length" />
           </div>
           <input id="bfOptions" class="cost-input" placeholder="Options (comma, for select)" style="margin-top:6px" />
           <div class="row" style="margin-top:6px">
@@ -183,7 +194,7 @@
   </footer>
 
   <script type="module">
-    import { mergeCapture, validateProgress, validateSurvey, validateAttribute, validateCustomForm, buildCustomCapture } from './logic.js';
+         import { mergeCapture, validateProgress, validateSurvey, validateAttribute, validateCustomForm, buildCustomCapture, conflictDiffRows } from './logic.js';
     const STORAGE_KEY = 'stp.field.queue.v1';
     const queue = loadQueue();
     let gps = null;
@@ -343,11 +354,6 @@
       if (!locations.length) { el.innerHTML = '<div class="small">No shared locations.</div>'; return; }
       el.innerHTML = locations.map((l) => `<div class="item"><strong>${l.userId}</strong><span class="small">${Number(l.lat).toFixed(5)}, ${Number(l.lon).toFixed(5)} (${new Date(l.updatedAt).toLocaleString()})</span></div>`).join('');
       const map = document.getElementById('crewMap');
-      if (locations.length === 1) {
-        const l = locations[0];
-        map.innerHTML = `<iframe width="100%" height="240" style="border:0" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${l.lon-0.01},${l.lat-0.01},${l.lon+0.01},${l.lat+0.01}&layer=mapnik&marker=${l.lat},${l.lon}"></iframe>`;
-        return;
-      }
       const lats = locations.map((l) => Number(l.lat));
       const lons = locations.map((l) => Number(l.lon));
       const minLat = Math.min(...lats), maxLat = Math.max(...lats);
@@ -356,14 +362,37 @@
       const padLon = (maxLon - minLon) * 0.15 || 0.005;
       const loLat = minLat - padLat, hiLat = maxLat + padLat;
       const loLon = minLon - padLon, hiLon = maxLon + padLon;
-      const w = 300, h = 240;
+      const w = 320, h = 240;
       const x = (lon) => ((lon - loLon) / (hiLon - loLon)) * w;
       const y = (lat) => h - ((lat - loLat) / (hiLat - loLat)) * h;
-      const dots = locations.map((l) => `
-        <circle cx="${x(Number(l.lon))}" cy="${y(Number(l.lat))}" r="6" fill="#d33" />
-        <text x="${x(Number(l.lon)) + 8}" y="${y(Number(l.lat)) + 4}" font-size="10" fill="#222">${String(l.userId).slice(0, 8)}</text>`).join('');
-      map.innerHTML = `<svg width="100%" height="240" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${dots}</svg>`;
+      const colors = ['#d33', '#2a7', '#27a', '#a72', '#72a', '#a27'];
+      const markers = locations.map((l, i) => {
+        const cx = x(Number(l.lon));
+        const cy = y(Number(l.lat));
+        const color = colors[i % colors.length];
+        const label = String(l.userId);
+        return `
+          <g class="crew-marker">
+            <circle cx="${cx}" cy="${cy}" r="9" fill="${color}" stroke="#fff" stroke-width="2" />
+            <circle cx="${cx}" cy="${cy}" r="3" fill="#fff" />
+            <text x="${cx}" y="${cy - 14}" text-anchor="middle" font-size="10" font-weight="bold" fill="#222">${label}</text>
+            <text x="${cx}" y="${cy + 22}" text-anchor="middle" font-size="8" fill="#444">${Number(l.lat).toFixed(4)}, ${Number(l.lon).toFixed(4)}</text>
+          </g>`;
+      }).join('');
+      map.innerHTML = `<svg width="100%" height="240" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">${markers}</svg>`;
+      const status = document.getElementById('crewStatus');
+      if (status) status.textContent = `Showing ${locations.length} crew${locations.length === 1 ? '' : 's'} · updated ${new Date().toLocaleTimeString()}`;
     }
+
+    let crewTimer = null;
+    function startCrewPolling() {
+      stopCrewPolling();
+      crewTimer = setInterval(() => { renderCrew(); }, 15000);
+    }
+    function stopCrewPolling() {
+      if (crewTimer) { clearInterval(crewTimer); crewTimer = null; }
+    }
+    document.getElementById('refreshCrew').addEventListener('click', () => { renderCrew(); });
 
     document.getElementById('shareLocation').addEventListener('click', () => {
       if (!navigator.geolocation) { alert('Geolocation not available'); return; }
@@ -380,8 +409,6 @@
         saveQueue();
         renderQueue();
         renderCrew();
-        const map = document.getElementById('crewMap');
-        map.src = `https://www.openstreetmap.org/export/embed.html?bbox=${pos.coords.longitude-0.01},${pos.coords.latitude-0.01},${pos.coords.longitude+0.01},${pos.coords.latitude+0.01}&layer=mapnik&marker=${pos.coords.latitude},${pos.coords.longitude}`;
         document.getElementById('crewStatus').textContent = `Shared location: ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
         (async () => {
           try {
@@ -401,21 +428,26 @@
       const el = document.getElementById('conflictList');
       const pairs = conflictPairs();
       if (!pairs.length) { el.innerHTML = '<div class="small">No conflicts.</div>'; return; }
-      el.innerHTML = pairs.map((p, i) => `
+      el.innerHTML = pairs.map((p, i) => {
+        const fmt = (v) => v === undefined ? '—' : (v === null ? 'null' : (typeof v === 'object' ? JSON.stringify(v) : String(v)));
+        const rows = (typeof conflictDiffRows === 'function' ? conflictDiffRows(p.server, p.local) : []);
+        const diffHtml = rows.length === 0
+          ? '<div class="small">No fields to compare.</div>'
+          : '<div class="conflict-diff"><div class="conflict-diff-head"><span>Field</span><span>Server</span><span>Client</span></div>' +
+            rows.map((r) => `<div class="conflict-diff-row${r.differ ? ' differs' : ''}"><span class="conflict-diff-key">${escapeHtml(r.key)}</span><span class="conflict-diff-val">${escapeHtml(fmt(r.server))}</span><span class="conflict-diff-val">${escapeHtml(fmt(r.client))}</span></div>`).join('') +
+            '</div>';
+        return `
         <div class="card">
           <strong>Conflict ${i + 1}</strong>
-          <div class="row">
-            <div><div class="small">Server</div><pre style="white-space:pre-wrap;font-size:12px">${escapeHtml(JSON.stringify(p.server, null, 2))}</pre></div>
-            <div><div class="small">Local</div><pre style="white-space:pre-wrap;font-size:12px">${escapeHtml(JSON.stringify(p.local, null, 2))}</pre></div>
-          </div>
+          ${diffHtml}
           <div class="row" style="margin-top:8px">
             <button onclick="resolveConflict(${i}, 'keepServer')">Keep server</button>
             <button onclick="resolveConflict(${i}, 'keepLocal')">Keep local</button>
             <button onclick="resolveConflict(${i}, 'merge')">Merge</button>
             <button onclick="resolveConflict(${i}, 'discard')">Discard both</button>
           </div>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
     }
     function escapeHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
     window.resolveConflict = function(index, action) {
@@ -593,13 +625,78 @@
       }).join('');
     }
     let builderFields = getCustomForm().slice();
+    let editingIndex = -1;
+    function fieldSummary(f) {
+      const bits = [`${f.label || f.name} (${f.type})${f.required ? ' *' : ''}`];
+      if (f.min !== undefined && f.min !== '') bits.push(`min ${f.min}`);
+      if (f.max !== undefined && f.max !== '') bits.push(`max ${f.max}`);
+      if (f.minLength) bits.push(`min len ${f.minLength}`);
+      if (f.maxLength) bits.push(`max len ${f.maxLength}`);
+      if (f.type === 'select' && f.options && f.options.length) bits.push(`options: ${f.options.join('/')}`);
+      return bits.join(' · ');
+    }
+    function resetBuilderForm() {
+      editingIndex = -1;
+      ['bfName', 'bfLabel', 'bfMin', 'bfMax', 'bfMinLen', 'bfMaxLen', 'bfOptions'].forEach((id) => { document.getElementById(id).value = ''; });
+      document.getElementById('bfRequired').checked = false;
+      document.getElementById('bfAdd').textContent = 'Add field';
+    }
+    function loadForEdit(i) {
+      const f = builderFields[i];
+      if (!f) return;
+      editingIndex = i;
+      document.getElementById('bfName').value = f.name || '';
+      document.getElementById('bfLabel').value = f.label || '';
+      document.getElementById('bfType').value = f.type || 'text';
+      document.getElementById('bfRequired').checked = !!f.required;
+      document.getElementById('bfMin').value = f.min ?? '';
+      document.getElementById('bfMax').value = f.max ?? '';
+      document.getElementById('bfMinLen').value = f.minLength ?? '';
+      document.getElementById('bfMaxLen').value = f.maxLength ?? '';
+      document.getElementById('bfOptions').value = (f.options || []).join(', ');
+      document.getElementById('bfAdd').textContent = 'Update field';
+    }
     function renderBuilderList() {
       const el = document.getElementById('bfList');
-      el.innerHTML = builderFields.map((f, i) => `<div class="cost-line"><span>${f.label || f.name} (${f.type})${f.required ? ' *' : ''}</span><button data-del="${i}">Delete</button></div>`).join('');
+      el.innerHTML = builderFields.map((f, i) => `<div class="cost-line"><span>${escapeHtml(fieldSummary(f))}</span><span>
+        <button data-up="${i}" ${i === 0 ? 'disabled' : ''} title="Move up">↑</button>
+        <button data-down="${i}" ${i === builderFields.length - 1 ? 'disabled' : ''} title="Move down">↓</button>
+        <button data-edit="${i}">Edit</button>
+        <button data-del="${i}">Delete</button>
+      </span></div>`).join('');
+      el.querySelectorAll('button[data-up]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const i = Number(b.getAttribute('data-up'));
+          if (i <= 0) return;
+          const tmp = builderFields[i - 1];
+          builderFields[i - 1] = builderFields[i];
+          builderFields[i] = tmp;
+          if (editingIndex === i) editingIndex = i - 1;
+          else if (editingIndex === i - 1) editingIndex = i;
+          renderBuilderList();
+        });
+      });
+      el.querySelectorAll('button[data-down]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const i = Number(b.getAttribute('data-down'));
+          if (i >= builderFields.length - 1) return;
+          const tmp = builderFields[i + 1];
+          builderFields[i + 1] = builderFields[i];
+          builderFields[i] = tmp;
+          if (editingIndex === i) editingIndex = i + 1;
+          else if (editingIndex === i + 1) editingIndex = i;
+          renderBuilderList();
+        });
+      });
+      el.querySelectorAll('button[data-edit]').forEach((b) => {
+        b.addEventListener('click', () => loadForEdit(Number(b.getAttribute('data-edit'))));
+      });
       el.querySelectorAll('button[data-del]').forEach((b) => {
         b.addEventListener('click', () => {
           const i = Number(b.getAttribute('data-del'));
           builderFields.splice(i, 1);
+          if (editingIndex === i) resetBuilderForm();
+          else if (editingIndex > i) editingIndex--;
           renderBuilderList();
         });
       });
@@ -611,14 +708,38 @@
       const required = document.getElementById('bfRequired').checked;
       const options = document.getElementById('bfOptions').value.split(',').map((s) => s.trim()).filter(Boolean);
       if (!name) { alert('Field name required'); return; }
-      if (builderFields.some((f) => f.name === name)) { alert('Field name already used'); return; }
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) { alert('Field name must start with a letter or _ and use only letters, numbers and _'); return; }
+      if (builderFields.some((f, i) => f.name === name && i !== editingIndex)) { alert('Field name already used'); return; }
+      if (type === 'number') {
+        const minRaw = document.getElementById('bfMin').value.trim();
+        const maxRaw = document.getElementById('bfMax').value.trim();
+        const min = minRaw === '' ? undefined : Number(minRaw);
+        const max = maxRaw === '' ? undefined : Number(maxRaw);
+        if ((min !== undefined && !Number.isFinite(min)) || (max !== undefined && !Number.isFinite(max))) { alert('Min and max must be numbers'); return; }
+        if (min !== undefined && max !== undefined && min > max) { alert('Min cannot be greater than max'); return; }
+      }
+      if (type === 'select' && options.length === 0) { alert('Add at least one option for a select field'); return; }
+      if (type === 'select' && new Set(options).size !== options.length) { alert('Options must be unique'); return; }
+      const minLenRaw = document.getElementById('bfMinLen').value.trim();
+      const maxLenRaw = document.getElementById('bfMaxLen').value.trim();
+      const minLength = minLenRaw === '' ? undefined : Number(minLenRaw);
+      const maxLength = maxLenRaw === '' ? undefined : Number(maxLenRaw);
+      if ((minLength !== undefined && (!Number.isInteger(minLength) || minLength < 0)) || (maxLength !== undefined && (!Number.isInteger(maxLength) || maxLength < 0))) { alert('Length limits must be whole numbers'); return; }
+      if (minLength !== undefined && maxLength !== undefined && minLength > maxLength) { alert('Minimum length cannot be greater than maximum length'); return; }
       const field = { name, label, type, required };
-      if (type === 'select') field.options = options.length ? options : ['Option 1'];
-      builderFields.push(field);
+      if (type === 'number') {
+        const minRaw = document.getElementById('bfMin').value.trim();
+        const maxRaw = document.getElementById('bfMax').value.trim();
+        if (minRaw !== '') field.min = Number(minRaw);
+        if (maxRaw !== '') field.max = Number(maxRaw);
+      }
+      if (minLength !== undefined) field.minLength = minLength;
+      if (maxLength !== undefined) field.maxLength = maxLength;
+      if (type === 'select') field.options = options;
+      if (editingIndex >= 0) builderFields[editingIndex] = field;
+      else builderFields.push(field);
       renderBuilderList();
-      document.getElementById('bfName').value = '';
-      document.getElementById('bfLabel').value = '';
-      document.getElementById('bfOptions').value = '';
+      resetBuilderForm();
     });
     document.getElementById('bfSave').addEventListener('click', () => {
       localStorage.setItem(CUSTOM_FORM_KEY, JSON.stringify(builderFields));
@@ -664,7 +785,8 @@
       document.getElementById('tabCrew').classList.toggle('active', name === 'crew');
       document.getElementById('tabCustom').classList.toggle('active', name === 'custom');
       if (name === 'conflicts') renderConflicts();
-      if (name === 'crew') renderCrew();
+      if (name === 'crew') { renderCrew(); startCrewPolling(); }
+      else stopCrewPolling();
       if (name === 'custom') renderCustom();
     }
     document.getElementById('tabProgress').addEventListener('click', () => showTab('progress'));

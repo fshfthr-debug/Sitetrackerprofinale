@@ -17,6 +17,8 @@ export default defineConfig(({ mode }) => {
               if (id.includes('three')) return 'three';
               if (id.includes('geotiff') || id.includes('proj4')) return 'geo';
             }
+            // Keep the GeoPackage loader out of the main engine chunk so sql.js loads only on import.
+            if (id.includes('/src/engine/core/geoPackage')) return undefined;
             if (id.includes('/src/engine/')) return 'engine';
             if (id.includes('/src/render/')) return 'render';
             if (id.includes('/src/components/')) return 'ui';

@@ -6,6 +6,11 @@ import type { ContourOptions } from '../core/contours';
 import type { EarthworkOptions, EarthworkResult } from '../core/earthwork';
 import type { CrossSectionResult, ProfileResult } from '../core/profile';
 import type { TerrainSurface } from '../core/terrain';
+import type { Alignment } from '../core/alignment';
+import type { VerticalProfile } from '../core/vertical';
+import type { CivilDesignCriteria } from '../core/criteria';
+import type { RoadAssembly } from '../core/assembly';
+import type { Corridor } from '../core/corridor';
 
 export interface RubberSpec {
   kind: 'line' | 'polyline' | 'circle' | 'rect' | 'arc3';
@@ -83,6 +88,31 @@ export interface CommandApi {
   setLastChamfer(v: number): void;
   openGeoref(): void;
   openTerrain(): void;
+  openCivil(): void;
+  openProgress(): void;
+  alignments(): Alignment[];
+  profiles(): VerticalProfile[];
+  surfaces(): TerrainSurface[];
+  criteria(): CivilDesignCriteria[];
+  assemblies(): RoadAssembly[];
+  corridors(): Corridor[];
+  createAlignmentFromPoints(name: string, points: Vec2[]): { ok: boolean; alignment?: Alignment; error?: string };
+  createVerticalProfileForAlignment(name: string, alignmentId: string): { ok: boolean; profile?: VerticalProfile; error?: string };
+  insertCircularCurve(alignmentId: string, junctionIndex: number, radius: number): { ok: boolean; alignment?: Alignment; error?: string };
+  insertSpiralAtJunction(alignmentId: string, junctionIndex: number): { ok: boolean; alignment?: Alignment; error?: string };
+  addGradeToProfile(profileId: string, startStation: number, startElevation: number, endStation: number, gradePercent: number): { ok: boolean; profile?: VerticalProfile; error?: string };
+  addVerticalCurveToProfile(profileId: string, pviStation: number, pviElevation: number, incomingGradePercent: number, outgoingGradePercent: number, length: number): { ok: boolean; profile?: VerticalProfile; error?: string };
+  extractExistingProfile(alignmentId: string, surfaceId: string, interval: number, name?: string): { ok: boolean; profile?: VerticalProfile; error?: string };
+  createCriteria(name: string, partial?: Partial<CivilDesignCriteria>): { ok: boolean; criteria?: CivilDesignCriteria; error?: string };
+  createAssembly(name: string, partial?: Partial<RoadAssembly>): { ok: boolean; assembly?: RoadAssembly; error?: string };
+  createCorridor(name: string, partial?: Partial<Corridor>): { ok: boolean; corridor?: Corridor; error?: string };
+  deleteAssembly(id: string): boolean;
+  generateCorridor(id: string): { ok: boolean; corridor?: Corridor; error?: string };
+  deleteCorridor(id: string): boolean;
+  checkAlignmentCriteria(alignmentId: string, criteriaId?: string): { ok: boolean; results: any[]; error?: string };
+  checkProfileCriteria(profileId: string, criteriaId?: string): { ok: boolean; results: any[]; error?: string };
+  deleteAlignment(id: string): boolean;
+  deleteProfile(id: string): boolean;
   createSurfaceFromSurveyPoints(name: string, options?: { autoBoundary?: boolean; crs?: string | null }): { ok: boolean; surface?: TerrainSurface; error?: string };
   rebuildSurface(id: string): { ok: boolean; surface?: TerrainSurface; error?: string };
   deleteSurface(id: string): boolean;
@@ -97,7 +127,7 @@ export interface CommandDef {
   name: string;
   title: string;
   aliases: string[];
-  group: 'draw' | 'modify' | 'query' | 'view' | 'survey' | 'gis' | 'terrain';
+  group: 'draw' | 'modify' | 'query' | 'view' | 'survey' | 'gis' | 'terrain' | 'civil';
   description: string;
   /** UNDO/REDO manage history themselves and must not run inside a transaction. */
   managesHistory?: boolean;
