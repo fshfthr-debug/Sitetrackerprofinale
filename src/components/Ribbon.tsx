@@ -23,6 +23,7 @@ interface Props {
   onOpenTerrain: () => void;
   onOpenCivil: () => void;
   onOpenCompare?: () => void;
+  onOpenMarkup?: () => void;
 }
 
 function RibbonBtn({ btn, disabled }: { btn: Btn; disabled?: boolean }) {
@@ -91,7 +92,7 @@ const QUERY_BTNS: Omit<Btn, 'action'>[] = [
 const TABS = ['Home', 'Draw', 'Modify', 'Layers', 'View', 'Survey', 'Tools'] as const;
 type Tab = (typeof TABS)[number];
 
-export function Ribbon({ adapter, project, onOpenLayers, onOpenCrs, onOpenGeoref, onOpenTerrain, onOpenCivil, onOpenCompare }: Props) {
+export function Ribbon({ adapter, project, onOpenLayers, onOpenCrs, onOpenGeoref, onOpenTerrain, onOpenCivil, onOpenCompare, onOpenMarkup }: Props) {
   useEngineVersion();
   const [tab, setTab] = useState<Tab>('Home');
   const hasDoc = engine.hasActiveSession;
@@ -319,6 +320,9 @@ export function Ribbon({ adapter, project, onOpenLayers, onOpenCrs, onOpenGeoref
           <>
             <Group title="Revisions">
               <RibbonBtn btn={{ label: 'Compare', glyph: '⇄', hint: 'Compare revisions: added, removed and moved geometry plus cut/fill volume change between two versions', action: onOpenCompare }} disabled={!hasDoc} />
+            </Group>
+            <Group title="Markup">
+              <RibbonBtn btn={{ label: 'Pins', glyph: '✎', hint: 'Markup pins: numbered comments and photos on drawing points, with a status and review report', action: onOpenMarkup }} disabled={!hasDoc} />
             </Group>
             {gisGroup}
             {isManager && georefGroup}

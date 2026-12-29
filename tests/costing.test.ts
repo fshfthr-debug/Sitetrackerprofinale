@@ -565,7 +565,7 @@ describe('Cost estimation — engine integration', () => {
 
 describe('Cost estimation — native persistence and migration (schema v12)', () => {
   it('reports schema version 11 and round-trips cost settings, estimates and rate library', () => {
-    expect(NATIVE_VERSION).toBe(12);
+    expect(NATIVE_VERSION).toBe(13);
     const { state, item } = stateWithRate();
     let costing = updateCostSettings(state, {
       currency: 'ETB',
@@ -582,7 +582,7 @@ describe('Cost estimation — native persistence and migration (schema v12)', ()
     });
     const doc = new DrawingDocument({ name: 'Cost round-trip', units: 'm', boq: [item], costing });
     const raw = serializeDocument(doc);
-    expect(raw.version).toBe(12);
+    expect(raw.version).toBe(13);
     expect(raw.costing?.estimates).toHaveLength(1);
     expect(raw.costing?.rateLibrary).toHaveLength(1);
     const { doc: loaded, warnings } = parseNativeJson(JSON.stringify(raw));
@@ -615,7 +615,7 @@ describe('Cost estimation — native persistence and migration (schema v12)', ()
     };
     const mig = migrateNative(v9 as any, 9);
     expect(mig.migrated).toBe(true);
-    expect(mig.raw.version).toBe(12);
+    expect(mig.raw.version).toBe(13);
     expect((mig.raw as any).costing).toBeUndefined();
     const { doc, warnings } = parseNativeJson(JSON.stringify(v9));
     expect(warnings.some((w) => /migrated from v9 to v12/i.test(w))).toBe(true);

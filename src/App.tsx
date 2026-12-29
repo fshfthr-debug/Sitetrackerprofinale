@@ -176,6 +176,7 @@ export default function App() {
         onOpenTerrain={() => setLeftTab('terrain')}
         onOpenCivil={() => setLeftTab('civil')}
         onOpenCompare={() => setCompareOpen(true)}
+        onOpenMarkup={() => setLeftTab('markup')}
       />
       <div
         className="workspace"
@@ -211,6 +212,7 @@ export default function App() {
             <div className="vp-badge">
               {viewMode === '2d' ? '2D Drafting' : '3D View (foundation)'}
               {engine.toolMode === 'pan' ? ' · Pan mode (Esc exits)' : ''}
+              {engine.markupPlacement ? ' · Markup: click a point (Esc exits)' : ''}
               {engine.hasActiveSession ? ` · ${engine.doc.state.entities.size} objects` : ''}
             </div>
           </div>

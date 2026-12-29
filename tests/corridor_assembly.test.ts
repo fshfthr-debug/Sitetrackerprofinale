@@ -68,7 +68,7 @@ describe('Corridor model (Phase 8)', () => {
 
 describe('Native v8 persistence (Phase 8)', () => {
   it('reports NATIVE_VERSION 11', () => {
-    expect(NATIVE_VERSION).toBe(12);
+    expect(NATIVE_VERSION).toBe(13);
   });
 
   it('round-trips assemblies and corridors through native v7', () => {
@@ -78,7 +78,7 @@ describe('Native v8 persistence (Phase 8)', () => {
     doc.addAssembly(a);
     doc.addCorridor(c);
     const raw = serializeDocument(doc);
-    expect(raw.version).toBe(12);
+    expect(raw.version).toBe(13);
     expect(raw.assemblies).toHaveLength(1);
     expect(raw.corridors).toHaveLength(1);
     const { doc: loaded, warnings } = parseNativeJson(JSON.stringify(raw));
@@ -113,7 +113,7 @@ describe('Native v8 persistence (Phase 8)', () => {
     };
     const mig = migrateNative(v6 as any, 6);
     expect(mig.migrated).toBe(true);
-    expect(mig.raw.version).toBe(12);
+    expect(mig.raw.version).toBe(13);
     expect(mig.raw.assemblies).toEqual([]);
     expect(mig.raw.corridors).toEqual([]);
     const { doc, warnings } = parseNativeJson(JSON.stringify(v6));

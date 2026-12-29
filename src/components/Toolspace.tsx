@@ -15,9 +15,10 @@ const CostPanel = lazy(() => import('./CostPanel').then((m) => ({ default: m.Cos
 const PlanningPanel = lazy(() => import('./PlanningPanel').then((m) => ({ default: m.PlanningPanel })));
 const ProgressPanel = lazy(() => import('./ProgressPanel').then((m) => ({ default: m.ProgressPanel })));
 const AttributesPanel = lazy(() => import('./AttributesPanel').then((m) => ({ default: m.AttributesPanel })));
+const MarkupPanel = lazy(() => import('./MarkupPanel').then((m) => ({ default: m.MarkupPanel })));
 
 
-export type LeftTab = 'layers' | 'drawing' | 'gis' | 'georef' | 'terrain' | 'civil' | 'boq' | 'cost' | 'planning' | 'progress' | 'attributes';
+export type LeftTab = 'layers' | 'drawing' | 'gis' | 'markup' | 'georef' | 'terrain' | 'civil' | 'boq' | 'cost' | 'planning' | 'progress' | 'attributes';
 
 interface Props {
   tab: LeftTab;
@@ -44,6 +45,9 @@ export function Toolspace({ tab, onTab }: Props) {
             </button>
             <button className={tab === 'gis' ? 'active' : ''} onClick={() => onTab('gis')}>
               GIS Layers
+            </button>
+            <button className={tab === 'markup' ? 'active' : ''} onClick={() => onTab('markup')}>
+              Markup
             </button>
           </div>
         </section>
@@ -90,6 +94,7 @@ export function Toolspace({ tab, onTab }: Props) {
       {tab === 'layers' && <LayersPanel />}
       {tab === 'drawing' && <DrawingTreePanel />}
       {tab === 'gis' && <GisLayersPanel />}
+      {tab === 'markup' && <Suspense fallback={null}><MarkupPanel /></Suspense>}
       {/* Kept mounted so the control point draft survives tab switches. */}
       {isManager && (
       <div className="georef-host" hidden={tab !== 'georef'}>

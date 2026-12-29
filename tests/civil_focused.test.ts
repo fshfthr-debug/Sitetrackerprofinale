@@ -176,7 +176,7 @@ describe('Phase 7 focused civil tests', () => {
     const criteria = createCivilDesignCriteria('crit-1', 'C1', { minHorizontalRadius: 50, minGradePercent: -5, maxGradePercent: 5 });
     doc.addCriteria(criteria);
     const raw = serializeDocument(doc);
-    expect(raw.version).toBe(12);
+    expect(raw.version).toBe(13);
     expect(raw.criteria).toHaveLength(1);
     const { doc: loaded, warnings } = parseNativeJson(JSON.stringify(raw));
     expect(warnings).toEqual([]);

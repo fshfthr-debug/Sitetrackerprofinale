@@ -210,7 +210,7 @@ describe('BOQ generation', () => {
     const items = generateBoq(doc);
     doc.setBoq(items);
     const raw = serializeDocument(doc);
-    expect(raw.version).toBe(12);
+    expect(raw.version).toBe(13);
     expect(raw.boq).toHaveLength(items.length);
     const { doc: loaded } = parseNativeJson(JSON.stringify(raw));
     expect(loaded.state.boq).toHaveLength(items.length);
@@ -256,7 +256,7 @@ describe('BOQ generation', () => {
     };
     const mig = migrateNative(v8 as any, 8);
     expect(mig.migrated).toBe(true);
-    expect(mig.raw.version).toBe(12);
+    expect(mig.raw.version).toBe(13);
     expect((mig.raw as any).boq).toEqual([]);
     const { doc } = parseNativeJson(JSON.stringify(v8));
     expect(doc.state.boq).toEqual([]);

@@ -659,10 +659,10 @@ describe('Planning — native persistence, cloning and migration to schema v12',
   const fx = buildFixture();
 
   it('round-trips planning, cost estimates and rate snapshots through schema v12', () => {
-    expect(NATIVE_VERSION).toBe(12);
+    expect(NATIVE_VERSION).toBe(13);
     const doc = new DrawingDocument({ name: 'Planning round-trip', units: 'm', boq: fx.boq, costing: fx.costing, planning: fx.planning });
     const raw = serializeDocument(doc);
-    expect(raw.version).toBe(12);
+    expect(raw.version).toBe(13);
     expect(raw.planning?.activities).toHaveLength(7);
     expect(raw.planning?.dependencies).toHaveLength(8);
     expect(raw.planning?.productivity).toHaveLength(7);
@@ -713,7 +713,7 @@ describe('Planning — native persistence, cloning and migration to schema v12',
     const v10 = { ...raw, version: 10, planning: undefined };
     const mig = migrateNative(v10 as any, 10);
     expect(mig.migrated).toBe(true);
-    expect(mig.raw.version).toBe(12);
+    expect(mig.raw.version).toBe(13);
     const parsed = parseNativeJson(JSON.stringify(v10));
     expect(parsed.warnings.some((w) => /migrated from v10 to v12/i.test(w))).toBe(true);
     const planning = parsed.doc.state.planning;

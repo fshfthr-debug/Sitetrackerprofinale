@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import path from 'node:path';
+import { readFile } from 'node:fs/promises';
 import initSqlJs from 'sql.js';
 import { gpkgBlob, littleWkbPoint } from '../helpers/gisFixtures';
 
@@ -245,5 +246,43 @@ test.describe('key drawing flows in the browser', () => {
     await expect(modal.locator('.compare-summary')).toContainText('Moved / modified: 1');
     await expect(modal.locator('.compare-summary')).toContainText('Unchanged: 1');
     await expect(modal).toContainText('distance 10.000');
+  });
+
+  test('places a markup pin with a photo, changes status and exports the report', async ({ page }) => {
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    await openApp(page, 'crew');
+    await page.locator('.left-panel').getByRole('button', { name: 'Markup', exact: true }).click();
+    await page.getByRole('button', { name: 'Place pin', exact: true }).click();
+    await page.locator('canvas.viewport-canvas').click({ position: { x: 400, y: 300 } });
+
+    const dialog = page.getByRole('dialog', { name: 'Markup pin editor' });
+    await expect(dialog.getByRole('heading', { name: 'Place markup pin' })).toBeVisible();
+    await dialog.getByLabel('Title').fill('Crack in slab');
+    await dialog.getByLabel('Comment').fill('Check before pour');
+    await dialog.getByLabel('Status').selectOption('in-progress');
+    await dialog.getByLabel('Photo (optional)').setInputFiles({ name: 'crack.png', mimeType: 'image/png', buffer: png });
+    await expect(dialog.getByAltText('Selected markup photo')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Add pin', exact: true }).click();
+
+    const panel = page.locator('.left-panel');
+    await expect(panel).toContainText('Crack in slab');
+    await expect(panel).toContainText('Check before pour');
+    await expect(panel.locator('.markup-summary')).toContainText('1 pin(s): 0 open, 1 in progress, 0 resolved');
+    await panel.getByLabel('Status for pin 1').selectOption('resolved');
+    await expect(panel.locator('.markup-summary')).toContainText('1 pin(s): 0 open, 0 in progress, 1 resolved');
+
+    const downloadPromise = page.waitForEvent('download');
+    await panel.getByRole('button', { name: 'Export report', exact: true }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toContain('markup-report.txt');
+    const reportPath = await download.path();
+    const report = await readFile(reportPath, 'utf8');
+    expect(report).toContain('Pins: 1 (open: 0, in progress: 0, resolved: 1)');
+    expect(report).toContain('[1] Resolved - Crack in slab');
+    expect(report).toContain('Comment: Check before pour');
+    expect(report).toContain('Photo: crack.png');
   });
 });

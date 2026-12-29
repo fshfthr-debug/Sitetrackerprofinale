@@ -2544,3 +2544,141 @@ textarea.cost-input {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Markup pins ---------- */
+
+.viewport-canvas.markup {
+  cursor: crosshair;
+}
+
+.markup-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+
+.markup-toolbar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.markup-toolbar .tb-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.markup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.markup-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-2);
+}
+
+.markup-num {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #04201f;
+  background: #ff5c5c;
+}
+
+.markup-num.in-progress {
+  background: #ffb454;
+}
+
+.markup-num.resolved {
+  background: #35d07f;
+}
+
+.markup-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.markup-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.markup-comment {
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.markup-status {
+  align-self: flex-start;
+  background: var(--bg-0);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--text);
+  font-size: 11px;
+  padding: 2px 4px;
+}
+
+.markup-photo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+
+.markup-photo img {
+  max-width: 100%;
+  max-height: 140px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  object-fit: contain;
+}
+
+.markup-row-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.markup-modal {
+  width: min(500px, 94vw);
+}
+
+.form-label textarea {
+  background: var(--bg-0);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 6px 8px;
+  color: var(--text);
+  font-family: inherit;
+  resize: vertical;
+}
+
+.form-label textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

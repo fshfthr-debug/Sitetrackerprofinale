@@ -6,6 +6,12 @@
  */
 import { DrawingDocument } from './core/document';
 import type { AttributeRecord, AttributeRecordKind } from './core/document';
+import {
+  markupReviewReport,
+  type MarkupPin,
+  type MarkupPinInput,
+  type MarkupPinPatch,
+} from './core/markups';
 import type { DrawingSettings, Entity, Layer } from './core/types';
 import type { BBox, Vec2 } from './core/vec';
 import { bboxCenter, dist } from './core/vec';
@@ -220,6 +226,10 @@ export class DrawingEngine {
   snap: SnapResult | null = null;
   selectionBox: { a: Vec2; b: Vec2; mode: 'window' | 'crossing' } | null = null;
   toolMode: 'pan' | null = null;
+  /** True while the user must click a drawing point to place a markup pin. */
+  markupPlacement = false;
+  /** Drawing point picked for a new markup pin; the host UI opens the editor for it. */
+  pendingMarkupPoint: Vec2 | null = null;
   lastFilletRadius = 0;
   lastChamferDist = 1;
   /** Non-destructive georeferencing preview transform for the active drawing (null = no preview). */
@@ -325,6 +335,8 @@ export class DrawingEngine {
     this.panning = null;
     this.selectionBox = null;
     this.toolMode = null;
+    this.markupPlacement = false;
+    this.pendingMarkupPoint = null;
     this.georefPreview = null;
   }
 
@@ -518,6 +530,12 @@ export class DrawingEngine {
     const s = this.session;
     const world = this.screenToWorld(s, screen);
     this.cursorWorld = world;
+    if (!this.pending && this.markupPlacement) {
+      this.markupPlacement = false;
+      this.pendingMarkupPoint = { x: world.x, y: world.y };
+      this.notify();
+      return;
+    }
     if (!this.pending && this.toolMode === 'pan') {
       this.panning = { lastScreen: screen };
       return;
@@ -699,6 +717,13 @@ export class DrawingEngine {
       this.selectionBox = null;
       this.promptText = this.activeCommandName ? this.promptText : 'Command:';
       p.reject(new CommandCancelled());
+      return;
+    }
+    if (this.markupPlacement || this.pendingMarkupPoint) {
+      this.markupPlacement = false;
+      this.pendingMarkupPoint = null;
+      this.log('Markup placement canceled.');
+      this.notify();
       return;
     }
     if (this.toolMode) {
@@ -1690,6 +1715,78 @@ export class DrawingEngine {
   attributeRecords(kind?: AttributeRecordKind): AttributeRecord[] {
     if (!this.hasActiveSession) return [];
     return kind ? this.doc.state.attributeRecords.filter((r) => r.kind === kind) : [...this.doc.state.attributeRecords];
+  }
+
+  // ---- Markup pins --------------------------------------------------------
+
+  /** Enter markup placement mode. The next click on the drawing sets pendingMarkupPoint. */
+  beginMarkupPlacement(): void {
+    if (!this.hasActiveSession) return;
+    if (this.activeCommandName) {
+      this.log('Finish or cancel the active command first (Esc).', 'warn');
+      return;
+    }
+    this.toolMode = null;
+    this.markupPlacement = true;
+    this.pendingMarkupPoint = null;
+    this.log('Markup pin: click a drawing point to place the pin. Esc cancels.');
+    this.notify();
+  }
+
+  clearPendingMarkup(): void {
+    if (!this.pendingMarkupPoint) return;
+    this.pendingMarkupPoint = null;
+    this.notify();
+  }
+
+  /** List markup pins of the active drawing, ordered by number. */
+  markups(): MarkupPin[] {
+    if (!this.hasActiveSession) return [];
+    return [...this.doc.state.markups].sort((a, b) => a.number - b.number);
+  }
+
+  addMarkup(input: MarkupPinInput): MarkupPin | null {
+    if (!this.hasActiveSession) return null;
+    let pin: MarkupPin | null = null;
+    const ok = this.runAction('Add markup pin', (d) => {
+      pin = d.addMarkup(input);
+    });
+    const added = pin as MarkupPin | null;
+    if (!ok || !added) return null;
+    this.log(`Markup pin #${added.number} added.`);
+    return added;
+  }
+
+  updateMarkup(id: string, patch: MarkupPinPatch): MarkupPin | null {
+    if (!this.hasActiveSession) return null;
+    let pin: MarkupPin | null = null;
+    const ok = this.runAction('Update markup pin', (d) => {
+      pin = d.updateMarkup(id, patch);
+    });
+    const updated = pin as MarkupPin | null;
+    if (!ok || !updated) return null;
+    this.log(`Markup pin #${updated.number} updated.`);
+    return updated;
+  }
+
+  removeMarkup(id: string): boolean {
+    if (!this.hasActiveSession) return false;
+    const pin = this.doc.state.markups.find((m) => m.id === id);
+    if (!pin) return false;
+    const ok = this.runAction('Remove markup pin', (d) => {
+      d.removeMarkup(id);
+    });
+    if (ok) this.log(`Markup pin #${pin.number} removed.`);
+    return ok;
+  }
+
+  /** Export the markup review report for the active drawing as plain text. */
+  exportMarkupReport(): { ok: boolean; text: string; count: number } {
+    if (!this.hasActiveSession) return { ok: false, text: '', count: 0 };
+    const pins = this.doc.state.markups;
+    if (!pins.length) return { ok: false, text: '', count: 0 };
+    const text = markupReviewReport(pins, this.doc.state.name).join('\n');
+    return { ok: true, text, count: pins.length };
   }
 
   /** Export survey point entities of the active drawing as CSV. */

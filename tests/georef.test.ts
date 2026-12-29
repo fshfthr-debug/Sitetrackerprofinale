@@ -573,7 +573,7 @@ describe('Georeferencing — geometry, document, persistence and undo', () => {
   });
 
   it('persists control points, georeference record and audit in native v3 and migrates v1/v2', () => {
-    expect(NATIVE_VERSION).toBe(12);
+    expect(NATIVE_VERSION).toBe(13);
     const doc = new DrawingDocument({ name: 'persist', units: 'm', crs: null });
     doc.addEntity({ kind: 'point', x: 10, y: 20, z: 3 }, { properties: { id: 'BM1' } });
     const truth: GeorefTransform = { method: 'similarity', params: [1, 0, 471400, 998100] };
@@ -583,7 +583,7 @@ describe('Georeferencing — geometry, document, persistence and undo', () => {
     const rec = createGeorefRecord(fit, pts, 'EPSG:32637', { kind: 'local', crs: null }, null, 0);
     doc.applyGeoref(rec);
     const raw = serializeDocument(doc);
-    expect(raw.version).toBe(12);
+    expect(raw.version).toBe(13);
     expect(raw.controlPoints).toHaveLength(4);
     expect(raw.georef?.method).toBe('similarity');
     const json = JSON.stringify(raw);
@@ -619,7 +619,7 @@ describe('Georeferencing — geometry, document, persistence and undo', () => {
     };
     const mig = migrateNative(v2, 2);
     expect(mig.migrated).toBe(true);
-    expect(mig.raw.version).toBe(12);
+    expect(mig.raw.version).toBe(13);
     const fromV2 = parseNativeJson(JSON.stringify(v2));
     expect(fromV2.warnings.some((w) => /migrated from v2 to v12/i.test(w))).toBe(true);
     expect(fromV2.doc.state.controlPoints).toEqual([]);

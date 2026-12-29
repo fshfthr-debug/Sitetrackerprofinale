@@ -207,6 +207,7 @@ export class CanvasRenderer {
     ctx.restore();
 
     this.drawPreview(s, W);
+    this.drawMarkups(doc, W);
     if (this.engine.selectionBox) this.drawSelectionBox(s, W, this.engine.selectionBox);
     if (this.engine.snap && this.engine.previewPoint) {
       this.drawSnapMarker(s, W, this.engine.snap.type, this.engine.previewPoint);
@@ -825,6 +826,54 @@ export class CanvasRenderer {
         ctx.arc(c.x, c.y, Math.max(arc.r * s.view.scale, 0.5), -arc.start, -arc.end, arc.ccw);
         ctx.stroke();
         break;
+      }
+    }
+    ctx.restore();
+  }
+
+  private drawMarkups(doc: DrawingDocument, W: (p: Vec2) => Vec2): void {
+    const pins = doc.state.markups;
+    if (!pins.length) return;
+    const ctx = this.ctx;
+    const colors = {
+      open: '#ff5c5c',
+      'in-progress': '#ffb454',
+      resolved: '#35d07f',
+    } as const;
+    ctx.save();
+    ctx.font = 'bold 11px "Segoe UI", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const pin of pins) {
+      const p = W({ x: pin.x, y: pin.y });
+      if (p.x < -40 || p.y < -40 || p.x > this.width + 40 || p.y > this.height + 40) continue;
+      const color = colors[pin.status];
+      const cy = p.y - 28;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x, cy + 12);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(p.x, cy, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = BG;
+      ctx.stroke();
+      ctx.fillStyle = '#04201f';
+      ctx.fillText(String(pin.number), p.x, cy + 0.5);
+      if (pin.photo) {
+        ctx.beginPath();
+        ctx.arc(p.x + 10, cy - 10, 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = BG;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
       }
     }
     ctx.restore();

@@ -33,7 +33,7 @@ export function Viewport2D() {
   return (
     <canvas
       ref={ref}
-      className={`viewport-canvas${engine.toolMode === 'pan' ? ' pan' : ''}`}
+      className={`viewport-canvas${engine.toolMode === 'pan' ? ' pan' : ''}${engine.markupPlacement ? ' markup' : ''}`}
       onPointerDown={(e) => {
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);

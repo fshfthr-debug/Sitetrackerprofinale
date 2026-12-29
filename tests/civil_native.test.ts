@@ -32,14 +32,14 @@ describe('Civil document model and native v5 persistence', () => {
   });
 
   it('round-trips alignments and profiles through native v5', () => {
-    expect(NATIVE_VERSION).toBe(12);
+    expect(NATIVE_VERSION).toBe(13);
     const doc = new DrawingDocument({ name: 'persist civil', units: 'm', crs: 'EPSG:32633' });
     const a = createAlignment('a1', 'Main', [tangentEntity('t1', { x: 0, y: 0 }, { x: 100, y: 0 })]);
     doc.addAlignment(a);
     const p = createVerticalProfile('p1', 'VP', a.id, 'm');
     doc.addProfile(p);
     const raw = serializeDocument(doc);
-    expect(raw.version).toBe(12);
+    expect(raw.version).toBe(13);
     expect(raw.alignments).toHaveLength(1);
     expect(raw.profiles).toHaveLength(1);
     const { doc: loaded, warnings } = parseNativeJson(JSON.stringify(raw));
@@ -68,7 +68,7 @@ describe('Civil document model and native v5 persistence', () => {
     };
     const mig = migrateNative(v4 as any, 4);
     expect(mig.migrated).toBe(true);
-    expect(mig.raw.version).toBe(12);
+    expect(mig.raw.version).toBe(13);
     expect(mig.raw.alignments).toEqual([]);
     expect(mig.raw.profiles).toEqual([]);
     const { doc, warnings } = parseNativeJson(JSON.stringify(v4));

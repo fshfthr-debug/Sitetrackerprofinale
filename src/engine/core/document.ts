@@ -36,6 +36,15 @@ import { cloneProgress, createEmptyProgress, type ProgressState } from './progre
 import { cloneCorridor, validateCorridor, generateCorridor, refreshCorridorSourceStamps, type Corridor } from './corridor';
 import { cloneCivilDesignCriteria, type CivilDesignCriteria } from './criteria';
 import type { BBox } from './vec';
+import {
+  cleanMarkupComment,
+  cleanMarkupTitle,
+  isMarkupStatus,
+  sanitizeMarkupPhoto,
+  type MarkupPin,
+  type MarkupPinInput,
+  type MarkupPinPatch,
+} from './markups';
 
 export interface AuditEntry {
   at: string;
@@ -105,6 +114,8 @@ export interface DocState {
   corridorOrder: string[];
   /** Attribute data collection records (takeoff, socio-economic, incidents). */
   attributeRecords: AttributeRecord[];
+  /** Numbered review pins with comments, status and optional photo. */
+  markups: MarkupPin[];
   createdAt: string;
   modifiedAt: string;
 }
@@ -278,6 +289,7 @@ export interface DocumentInit {
   corridors?: Corridor[];
   corridorOrder?: string[];
   attributeRecords?: AttributeRecord[];
+  markups?: MarkupPin[];
   createdAt?: string;
   modifiedAt?: string;
   audit?: AuditEntry[];
@@ -406,6 +418,7 @@ export class DrawingDocument {
       attributeRecords: Array.isArray(init.attributeRecords)
         ? init.attributeRecords.map((r) => ({ ...r, data: { ...r.data } }))
         : [],
+      markups: (init.markups ?? []).map(cloneMarkup),
       audit: init.audit ? init.audit.slice(-500) : [],
       viewState: {
         hiddenPavementLayers: Array.isArray(init.viewState?.hiddenPavementLayers)
@@ -465,6 +478,7 @@ export class DrawingDocument {
       planning: clonePlanning(s.planning),
       progress: cloneProgress(s.progress),
       attributeRecords: s.attributeRecords.map((r) => ({ ...r, data: { ...r.data } })),
+      markups: s.markups.map(cloneMarkup),
     };
   }
 
@@ -963,10 +977,11 @@ export class DrawingDocument {
       const crm = new Map<string, CivilDesignCriteria>();
       for (const [id, c] of this.state.criteria) crm.set(id, scaleCriteriaUnits(c, factor));
       this.state.criteria = crm;
-      // Attribute locations and origin metadata.
+      // Attribute locations, markup pins and origin metadata.
       this.state.attributeRecords = this.state.attributeRecords.map((r) =>
         r.location ? { ...r, location: { x: r.location.x * factor, y: r.location.y * factor } } : r,
       );
+      this.state.markups = this.state.markups.map((m) => ({ ...m, x: m.x * factor, y: m.y * factor }));
       this.state.origin = { x: this.state.origin.x * factor, y: this.state.origin.y * factor };
       this.state.units = units;
     });
@@ -2191,6 +2206,57 @@ export class DrawingDocument {
     this.emit();
   }
 
+  // ---- Markup pins --------------------------------------------------------
+
+  /** Add a numbered markup pin at a drawing point. */
+  addMarkup(input: MarkupPinInput): MarkupPin {
+    return this.run('Add markup pin', () => {
+      if (!Number.isFinite(input.x) || !Number.isFinite(input.y)) throw new Error('Markup position is invalid.');
+      const now = nowIso();
+      const number = Math.max(0, ...this.state.markups.map((m) => m.number)) + 1;
+      const pin: MarkupPin = {
+        id: newId('markup'),
+        number,
+        x: input.x,
+        y: input.y,
+        title: cleanMarkupTitle(input.title, number),
+        comment: cleanMarkupComment(input.comment),
+        status: isMarkupStatus(input.status) ? input.status : 'open',
+        photo: sanitizeMarkupPhoto(input.photo),
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.touch();
+      this.state.markups = [...this.state.markups, pin];
+      return pin;
+    });
+  }
+
+  /** Change a markup pin. The pin number never changes. */
+  updateMarkup(id: string, patch: MarkupPinPatch): MarkupPin {
+    const prev = this.state.markups.find((m) => m.id === id);
+    if (!prev) throw new Error('Markup pin not found.');
+    return this.run('Update markup pin', () => {
+      const next: MarkupPin = { ...prev, updatedAt: nowIso() };
+      if (patch.title !== undefined) next.title = cleanMarkupTitle(patch.title, prev.number);
+      if (patch.comment !== undefined) next.comment = cleanMarkupComment(patch.comment);
+      if (patch.status !== undefined && isMarkupStatus(patch.status)) next.status = patch.status;
+      if (patch.photo !== undefined) next.photo = sanitizeMarkupPhoto(patch.photo);
+      this.touch();
+      this.state.markups = this.state.markups.map((m) => (m.id === id ? next : m));
+      return next;
+    });
+  }
+
+  removeMarkup(id: string): boolean {
+    if (!this.state.markups.some((m) => m.id === id)) return false;
+    this.run('Remove markup pin', () => {
+      this.touch();
+      this.state.markups = this.state.markups.filter((m) => m.id !== id);
+    });
+    return true;
+  }
+
   /** True when a previously generated BOQ no longer matches the current design data. */
   isBoqStale(): boolean {
     const items = this.state.boq;
@@ -2242,4 +2308,8 @@ export class DrawingDocument {
   unitsList(): LengthUnit[] {
     return LENGTH_UNITS;
   }
+}
+
+function cloneMarkup(m: MarkupPin): MarkupPin {
+  return { ...m, photo: m.photo ? { ...m.photo } : null };
 }
