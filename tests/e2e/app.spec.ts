@@ -194,4 +194,56 @@ test.describe('key drawing flows in the browser', () => {
     await page.locator('.left-panel').getByRole('button', { name: 'GIS Layers' }).click();
     await expect(page.locator('.left-panel')).toContainText('manholes');
   });
+
+  test('compares two saved drawing revisions', async ({ page }) => {
+    const drawing = (name: string, entities: unknown[]) => ({
+      format: 'SiteTrackerPro.Drawing',
+      version: 12,
+      id: 'd1',
+      name,
+      projectId: null,
+      units: 'm',
+      crs: null,
+      layers: [{ id: 'l0', name: '0' }],
+      layerOrder: ['l0'],
+      currentLayerId: 'l0',
+      entities,
+    });
+    const before = drawing('v1', [
+      { id: 'keep', layerId: 'l0', geometry: { kind: 'line', a: { x: 0, y: 0 }, b: { x: 10, y: 0 } } },
+      { id: 'move', layerId: 'l0', geometry: { kind: 'point', x: 0, y: 0 } },
+    ]);
+    const after = drawing('v2', [
+      { id: 'keep', layerId: 'l0', geometry: { kind: 'line', a: { x: 0, y: 0 }, b: { x: 10, y: 0 } } },
+      { id: 'move', layerId: 'l0', geometry: { kind: 'point', x: 10, y: 0 } },
+      { id: 'new', layerId: 'l0', geometry: { kind: 'line', a: { x: 0, y: 5 }, b: { x: 10, y: 5 } } },
+    ]);
+
+    await openApp(page, 'crew');
+    await page.getByRole('button', { name: 'File', exact: true }).click();
+    await page.locator('.menu-panel').getByRole('button', { name: /Compare revisions/ }).click();
+    await expect(page.getByRole('heading', { name: 'Compare drawing revisions' })).toBeVisible();
+
+    const inputs = page.locator('.compare-modal input[type="file"]');
+    await inputs.nth(0).setInputFiles({
+      name: 'v1.stpdraw.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(before)),
+    });
+    const afterSide = page.locator('.compare-side').nth(1);
+    await afterSide.getByLabel('Saved file (.stpdraw.json)').check();
+    await inputs.nth(1).setInputFiles({
+      name: 'v2.stpdraw.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(after)),
+    });
+    await page.locator('.compare-modal').getByRole('button', { name: 'Compare', exact: true }).click();
+
+    const modal = page.locator('.compare-modal');
+    await expect(modal.locator('.compare-summary')).toContainText('Added: 1');
+    await expect(modal.locator('.compare-summary')).toContainText('Removed: 0');
+    await expect(modal.locator('.compare-summary')).toContainText('Moved / modified: 1');
+    await expect(modal.locator('.compare-summary')).toContainText('Unchanged: 1');
+    await expect(modal).toContainText('distance 10.000');
+  });
 });

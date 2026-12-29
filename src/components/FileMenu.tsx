@@ -12,9 +12,10 @@ interface Props {
   project: ProjectInfo;
   onOpenCrs: () => void;
   onOpenGeoref: () => void;
+  onOpenCompare?: () => void;
 }
 
-export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref }: Props) {
+export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref, onOpenCompare }: Props) {
   useEngineVersion();
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState<null | 'open' | 'saveas'>(null);
@@ -502,6 +503,16 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref }: Props) {
               Georeferencing workspace…
             </button>
           )}
+          <button
+            onClick={() => {
+              setOpen(false);
+              onOpenCompare?.();
+              focusCommand();
+            }}
+            disabled={!canEdit}
+          >
+            Compare revisions…
+          </button>
           <div className="menu-sep" />
           {isManager && <button onClick={() => dxfInput.current?.click()} disabled={!canEdit}>Import DXF…</button>}
           <button onClick={() => surveyInput.current?.click()} disabled={!canEdit}>

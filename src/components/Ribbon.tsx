@@ -22,6 +22,7 @@ interface Props {
   onOpenGeoref: () => void;
   onOpenTerrain: () => void;
   onOpenCivil: () => void;
+  onOpenCompare?: () => void;
 }
 
 function RibbonBtn({ btn, disabled }: { btn: Btn; disabled?: boolean }) {
@@ -90,7 +91,7 @@ const QUERY_BTNS: Omit<Btn, 'action'>[] = [
 const TABS = ['Home', 'Draw', 'Modify', 'Layers', 'View', 'Survey', 'Tools'] as const;
 type Tab = (typeof TABS)[number];
 
-export function Ribbon({ adapter, project, onOpenLayers, onOpenCrs, onOpenGeoref, onOpenTerrain, onOpenCivil }: Props) {
+export function Ribbon({ adapter, project, onOpenLayers, onOpenCrs, onOpenGeoref, onOpenTerrain, onOpenCivil, onOpenCompare }: Props) {
   useEngineVersion();
   const [tab, setTab] = useState<Tab>('Home');
   const hasDoc = engine.hasActiveSession;
@@ -262,7 +263,7 @@ export function Ribbon({ adapter, project, onOpenLayers, onOpenCrs, onOpenGeoref
   return (
     <div className="ribbon">
       <div className="ribbon-tabs">
-        <FileMenu adapter={adapter} project={project} onOpenCrs={onOpenCrs} onOpenGeoref={onOpenGeoref} />
+        <FileMenu adapter={adapter} project={project} onOpenCrs={onOpenCrs} onOpenGeoref={onOpenGeoref} onOpenCompare={onOpenCompare} />
         {TABS.map((t) => (
           <button key={t} className={`ribbon-tab${tab === t ? ' active' : ''}`} onClick={() => setTab(t)}>
             {t}
@@ -316,6 +317,9 @@ export function Ribbon({ adapter, project, onOpenLayers, onOpenCrs, onOpenGeoref
         )}
         {tab === 'Tools' && (
           <>
+            <Group title="Revisions">
+              <RibbonBtn btn={{ label: 'Compare', glyph: '⇄', hint: 'Compare revisions: added, removed and moved geometry plus cut/fill volume change between two versions', action: onOpenCompare }} disabled={!hasDoc} />
+            </Group>
             {gisGroup}
             {isManager && georefGroup}
             {queryGroup}

@@ -12,6 +12,7 @@ import { PropertiesPanel } from './components/PropertiesPanel';
 import { CommandLine } from './components/CommandLine';
 import { StatusBar } from './components/StatusBar';
 import { CrsDialog } from './components/CrsDialog';
+import { CompareDialog } from './components/CompareDialog';
 const Viewport3D = lazy(() => import('./components/Viewport3D').then((m) => ({ default: m.Viewport3D })));
 
 
@@ -26,6 +27,7 @@ export default function App() {
   const [rightWidth, setRightWidth] = useState(320);
   const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d');
   const [crsOpen, setCrsOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
   const bootstrapped = useRef(false);
 
   // Boot: restore autosave or create the first drawing.
@@ -173,6 +175,7 @@ export default function App() {
         onOpenGeoref={() => setLeftTab('georef')}
         onOpenTerrain={() => setLeftTab('terrain')}
         onOpenCivil={() => setLeftTab('civil')}
+        onOpenCompare={() => setCompareOpen(true)}
       />
       <div
         className="workspace"
@@ -218,6 +221,7 @@ export default function App() {
       <CommandLine />
       <StatusBar onOpenCrs={() => setCrsOpen(true)} />
       <CrsDialog open={crsOpen} onClose={() => setCrsOpen(false)} />
+      <CompareDialog open={compareOpen} onClose={() => setCompareOpen(false)} />
     </div>
   );
 }
