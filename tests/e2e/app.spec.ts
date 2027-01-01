@@ -248,11 +248,7 @@ test.describe('key drawing flows in the browser', () => {
     await expect(modal).toContainText('distance 10.000');
   });
 
-  test('places a markup pin with a photo, changes status and exports the report', async ({ page }) => {
-    const png = Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-      'base64',
-    );
+  test('places a markup pin, changes status and exports the report', async ({ page }) => {
     await openApp(page, 'crew');
     await page.locator('.left-panel').getByRole('button', { name: 'Markup', exact: true }).click();
     await page.getByRole('button', { name: 'Place pin', exact: true }).click();
@@ -263,8 +259,6 @@ test.describe('key drawing flows in the browser', () => {
     await dialog.getByLabel('Title').fill('Crack in slab');
     await dialog.getByLabel('Comment').fill('Check before pour');
     await dialog.getByLabel('Status').selectOption('in-progress');
-    await dialog.getByLabel('Photo (optional)').setInputFiles({ name: 'crack.png', mimeType: 'image/png', buffer: png });
-    await expect(dialog.getByAltText('Selected markup photo')).toBeVisible();
     await dialog.getByRole('button', { name: 'Add pin', exact: true }).click();
 
     const panel = page.locator('.left-panel');
@@ -283,6 +277,6 @@ test.describe('key drawing flows in the browser', () => {
     expect(report).toContain('Pins: 1 (open: 0, in progress: 0, resolved: 1)');
     expect(report).toContain('[1] Resolved - Crack in slab');
     expect(report).toContain('Comment: Check before pour');
-    expect(report).toContain('Photo: crack.png');
+    expect(report).not.toContain('Photo:');
   });
 });

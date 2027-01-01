@@ -225,9 +225,9 @@ export function surfaceSummary(s: TerrainSurface): string[] {
   lines.push(`CRS: ${s.crs ?? 'not set'}, units: ${s.units}, vertical unit: ${s.metadata.verticalUnit}`);
   const range = s.metadata.elevationRange;
   lines.push(`Points: ${s.points.length}, triangles: ${s.triangles.length}, breaklines: ${s.breaklines.length}, holes: ${s.holes.length}, boundary: ${s.boundary ? 'yes' : 'no'}`);
-  lines.push(`Elevation range: ${range ? `${range[0].toFixed(3)} to ${range[1].toFixed(3)}` : 'n/a'}`);
+  lines.push(`Elevation range: ${range ? `${range[0].toFixed(3)} to ${range[1].toFixed(3)} ${s.metadata.verticalUnit}` : 'n/a'}`);
   lines.push(`Source: ${s.metadata.source}; provenance: ${s.provenance.source}; modified: ${s.provenance.modifiedAt}`);
   lines.push(`Validation: ${s.validation.ok ? 'passed' : 'has errors'} (errors ${s.validation.errors.length}, warnings ${s.validation.warnings.length + s.validation.constraintErrors.length}, duplicate points ${s.validation.duplicatePoints}, degenerate triangles ${s.validation.degenerateTriangles})`);
-  if (s.contours) lines.push(`Contours: interval ${s.contours.interval}, index ${s.contours.indexInterval}, lines ${s.contours.lines.length}${s.contours.smoothed ? `, smoothed (${s.contours.smoothIterations})` : ''}`);
+  if (s.contours) lines.push(`Contours: interval ${s.contours.interval} ${s.metadata.verticalUnit}, index ${s.contours.indexInterval}, lines ${s.contours.lines.length}${s.contours.smoothed ? `, smoothed (${s.contours.smoothIterations})` : ''}`);
   return lines;
 }

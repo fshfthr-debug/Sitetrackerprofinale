@@ -518,6 +518,20 @@ describe('Earthwork', () => {
     expect(report).toMatch(/Boundary clipping: yes/);
   });
 
+  it('labels earthwork volumes with the drawing unit and does not rescale coordinates', () => {
+    const existing = addGrid(xs, xs, () => 10, { name: 'Existing' });
+    const proposed = addGrid(xs, xs, () => 8, { name: 'Proposed' });
+    const inM = computeEarthwork(existing, proposed, { method: 'grid', gridSize: 10, units: 'm' });
+    const inCm = computeEarthwork(existing, proposed, { method: 'grid', gridSize: 10, units: 'cm' });
+    const inKm = computeEarthwork(existing, proposed, { method: 'grid', gridSize: 10, units: 'km' });
+    // Same stored coordinates give the same numbers; only the unit label changes.
+    expect(inCm.grid!.cutVolume).toBeCloseTo(inM.grid!.cutVolume, 9);
+    expect(inKm.grid!.cutVolume).toBeCloseTo(inM.grid!.cutVolume, 9);
+    expect(earthworkReport(inM, 'E', 'P').join('\n')).toMatch(/m³/);
+    expect(earthworkReport(inCm, 'E', 'P').join('\n')).toMatch(/cm³/);
+    expect(earthworkReport(inKm, 'E', 'P').join('\n')).toMatch(/km³/);
+  });
+
   it('cross-checks grid and TIN methods on a non-planar mound and handles errors', () => {
     const existing = addGrid(xs, xs, () => 0, { name: 'Flat' });
     const proposed = addGrid(xs, xs, (x, y) => 0.001 * (x - 50) * (x - 50) + 0.001 * (y - 50) * (y - 50), { name: 'Mound' });

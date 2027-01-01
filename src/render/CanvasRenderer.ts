@@ -866,15 +866,6 @@ export class CanvasRenderer {
       ctx.stroke();
       ctx.fillStyle = '#04201f';
       ctx.fillText(String(pin.number), p.x, cy + 0.5);
-      if (pin.photo) {
-        ctx.beginPath();
-        ctx.arc(p.x + 10, cy - 10, 4, 0, Math.PI * 2);
-        ctx.fillStyle = '#ffffff';
-        ctx.fill();
-        ctx.strokeStyle = BG;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-      }
     }
     ctx.restore();
   }

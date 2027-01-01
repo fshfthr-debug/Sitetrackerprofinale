@@ -206,7 +206,7 @@ export function Viewport3D() {
             <div key={layer.id} style={{ display:'flex', alignItems:'center', gap:6 }}>
               <input type="checkbox" checked={!hiddenLayers.has(layer.id)} onChange={() => toggleLayer(layer.id)} />
               <span style={{ width:12, height:12, background: layer.color, border:'1px solid rgba(255,255,255,0.35)', borderRadius:2 }} />
-              <span>{layer.name} ({layer.thickness} m)</span>
+              <span>{layer.name} ({layer.thickness} {layer.unit})</span>
             </div>
           ))}
         </div>

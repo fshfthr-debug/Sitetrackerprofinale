@@ -18,7 +18,7 @@
  *   v10 — Construction cost estimation (estimates, rate library, cost settings). v1–v9 files are migrated on load.
  *   v11 — Resource planning, productivity, WBS, scheduling, cash flow and actual records. v1–v10 files are migrated on load.
  *   v12 — Attribute data collection records. v1–v11 files are migrated on load.
- *   v13 — Markup pins (numbered comments, photos, status). v1–v12 files are migrated on load.
+ *   v13 — Markup pins (numbered comments, status). v1–v12 files are migrated on load.
  */
 import { DrawingDocument, type AuditEntry } from './document';
 import { nowIso } from './ids';
@@ -247,7 +247,7 @@ export function serializeDocument(doc: DrawingDocument): NativeDrawing {
     corridors: doc.orderedCorridors().map((c) => JSON.parse(JSON.stringify(c)) as Corridor),
     corridorOrder: [...s.corridorOrder],
     attributeRecords: s.attributeRecords.map((r) => ({ ...r, data: { ...r.data } })),
-    markups: s.markups.map((m) => ({ ...m, photo: m.photo ? { ...m.photo } : null })),
+    markups: s.markups.map((m) => ({ ...m })),
     audit: s.audit.slice(-200).map((a) => ({ ...a })),
     viewState: {
       hiddenPavementLayers: [...s.viewState.hiddenPavementLayers],

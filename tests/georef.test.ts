@@ -621,13 +621,13 @@ describe('Georeferencing — geometry, document, persistence and undo', () => {
     expect(mig.migrated).toBe(true);
     expect(mig.raw.version).toBe(13);
     const fromV2 = parseNativeJson(JSON.stringify(v2));
-    expect(fromV2.warnings.some((w) => /migrated from v2 to v12/i.test(w))).toBe(true);
+    expect(fromV2.warnings.some((w) => /migrated from v2 to v13/i.test(w))).toBe(true);
     expect(fromV2.doc.state.controlPoints).toEqual([]);
     expect(fromV2.doc.state.georef).toBeNull();
 
     const v1 = { ...v2, version: 1 };
     const fromV1 = parseNativeJson(JSON.stringify(v1));
-    expect(fromV1.warnings.some((w) => /migrated from v1 to v12/i.test(w))).toBe(true);
+    expect(fromV1.warnings.some((w) => /migrated from v1 to v13/i.test(w))).toBe(true);
     expect(fromV1.doc.state.georef).toBeNull();
 
     // Invalid georeference records are reported, not silently accepted.

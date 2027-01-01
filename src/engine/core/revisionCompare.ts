@@ -20,6 +20,7 @@ import type { Entity, Geometry } from './types';
 import { geometryBBox } from './geometry';
 import type { TerrainSurface } from './terrain';
 import { computeEarthwork, type EarthworkMethod } from './earthwork';
+import { AREA_UNIT, VOLUME_UNIT, type LengthUnit } from './units';
 
 export interface RevisionCompareOptions {
   /** Coordinate comparison tolerance in drawing units. Default 1e-6. */
@@ -68,6 +69,8 @@ export interface RevisionCompareResult {
   error?: string;
   beforeName: string;
   afterName: string;
+  /** Drawing units used for the reported distances and volumes (After version when available). */
+  units: LengthUnit;
   tolerance: number;
   added: Entity[];
   removed: Entity[];
@@ -162,11 +165,13 @@ export function compareRevisions(
     'Volume change compares each matched surface (Before as existing, After as proposed) with the approximate earthwork methods. It is not a substitute for an engineering-grade design model and independent checking.',
   ];
 
+  const units: LengthUnit = after?.state.units ?? before?.state.units ?? 'm';
   const base = (error: string): RevisionCompareResult => ({
     ok: false,
     error,
     beforeName: before?.state.name ?? '',
     afterName: after?.state.name ?? '',
+    units,
     tolerance,
     added: [],
     removed: [],
@@ -275,6 +280,7 @@ export function compareRevisions(
     const ew = computeEarthwork(beforeSurface, afterSurface, {
       method: options.earthworkMethod ?? 'both',
       gridSize: options.gridSize,
+      units: afterSurface.units ?? beforeSurface.units,
     });
     if (!ew.ok || !ew.primary) {
       const error = ew.error ?? 'Earthwork volume could not be computed.';
@@ -330,6 +336,7 @@ export function compareRevisions(
     ok: true,
     beforeName: before.state.name,
     afterName: after.state.name,
+    units,
     tolerance,
     added,
     removed,
@@ -373,13 +380,13 @@ export function revisionCompareReport(result: RevisionCompareResult): string[] {
     else if (s.error) lines.push(`- ${s.name}: changed, volume not computed (${s.error})`);
     else {
       lines.push(
-        `- ${s.name}: changed, area ${(s.area ?? 0).toFixed(3)}, cut ${(s.cutVolume ?? 0).toFixed(3)}, fill ${(s.fillVolume ?? 0).toFixed(3)}, net ${(s.netVolume ?? 0).toFixed(3)}`,
+        `- ${s.name}: changed, area ${(s.area ?? 0).toFixed(3)} ${AREA_UNIT[result.units]}, cut ${(s.cutVolume ?? 0).toFixed(3)}, fill ${(s.fillVolume ?? 0).toFixed(3)}, net ${(s.netVolume ?? 0).toFixed(3)} ${VOLUME_UNIT[result.units]}`,
       );
     }
     for (const n of s.notes) lines.push(`  note: ${n}`);
   }
   lines.push(
-    `Totals: area ${result.totals.area.toFixed(3)}, cut ${result.totals.cutVolume.toFixed(3)}, fill ${result.totals.fillVolume.toFixed(3)}, net (cut - fill) ${result.totals.netVolume.toFixed(3)} drawing cubic units`,
+    `Totals: area ${result.totals.area.toFixed(3)} ${AREA_UNIT[result.units]}, cut ${result.totals.cutVolume.toFixed(3)}, fill ${result.totals.fillVolume.toFixed(3)}, net (cut - fill) ${result.totals.netVolume.toFixed(3)} ${VOLUME_UNIT[result.units]}`,
   );
   if (result.warnings.length) {
     lines.push('');

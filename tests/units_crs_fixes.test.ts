@@ -9,13 +9,13 @@ import { createCorridor, generateCorridor } from '../src/engine/core/corridor';
 import { crsUnitWarnings, isGeographicCrs } from '../src/engine/core/crs';
 
 describe('unit and CRS consistency fixes', () => {
-  it('setUnits rescales entity coordinates', () => {
+  it('setUnits relabels units without rescaling coordinates', () => {
     const doc = new DrawingDocument({ name: 't', units: 'm' });
     doc.addEntity({ kind: 'point', x: 1000, y: 2000 });
     doc.setUnits('km');
     const g = doc.entityList()[0].geometry as { kind: string; x: number; y: number };
-    expect(g.x).toBeCloseTo(1, 9);
-    expect(g.y).toBeCloseTo(2, 9);
+    expect(g.x).toBeCloseTo(1000, 9);
+    expect(g.y).toBeCloseTo(2000, 9);
     expect(doc.state.units).toBe('km');
   });
 

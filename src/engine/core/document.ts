@@ -40,7 +40,6 @@ import {
   cleanMarkupComment,
   cleanMarkupTitle,
   isMarkupStatus,
-  sanitizeMarkupPhoto,
   type MarkupPin,
   type MarkupPinInput,
   type MarkupPinPatch,
@@ -114,7 +113,7 @@ export interface DocState {
   corridorOrder: string[];
   /** Attribute data collection records (takeoff, socio-economic, incidents). */
   attributeRecords: AttributeRecord[];
-  /** Numbered review pins with comments, status and optional photo. */
+  /** Numbered review pins with comments and status. */
   markups: MarkupPin[];
   createdAt: string;
   modifiedAt: string;
@@ -418,7 +417,7 @@ export class DrawingDocument {
       attributeRecords: Array.isArray(init.attributeRecords)
         ? init.attributeRecords.map((r) => ({ ...r, data: { ...r.data } }))
         : [],
-      markups: (init.markups ?? []).map(cloneMarkup),
+      markups: (init.markups ?? []).map((m) => ({ ...m })),
       audit: init.audit ? init.audit.slice(-500) : [],
       viewState: {
         hiddenPavementLayers: Array.isArray(init.viewState?.hiddenPavementLayers)
@@ -478,7 +477,7 @@ export class DrawingDocument {
       planning: clonePlanning(s.planning),
       progress: cloneProgress(s.progress),
       attributeRecords: s.attributeRecords.map((r) => ({ ...r, data: { ...r.data } })),
-      markups: s.markups.map(cloneMarkup),
+      markups: s.markups.map((m) => ({ ...m })),
     };
   }
 
@@ -822,7 +821,7 @@ export class DrawingDocument {
     });
   }
 
-  /** Change the drawing unit, rescaling all stored coordinates and quantities. */
+  /** Change the drawing unit label. Coordinates and quantities are not rescaled. */
   setUnits(units: LengthUnit): void {
     if (!isLengthUnit(units)) throw new Error('Unknown unit.');
     if (units === this.state.units) return;
@@ -833,156 +832,36 @@ export class DrawingDocument {
     if (crsInfo?.coordinateUnit === 'metre' && units !== 'm') {
       throw new Error(`The drawing CRS ${crsInfo.code} uses metre coordinates. Changing drawing units to "${units}" would rescale the coordinates so they no longer match the CRS. Keep metres, or clear the CRS before changing units.`);
     }
-    const factor = TO_METERS[this.state.units] / TO_METERS[units];
-    const scalePt = (p: { x: number; y: number }) => ({ x: p.x * factor, y: p.y * factor });
-    const scaleGeom = (g: Geometry): Geometry => {
-      switch (g.kind) {
-        case 'point': return { ...g, x: g.x * factor, y: g.y * factor, ...(g.z !== undefined ? { z: g.z * factor } : {}) };
-        case 'line': return { kind: 'line', a: scalePt(g.a), b: scalePt(g.b) };
-        case 'polyline': return { kind: 'polyline', vertices: g.vertices.map(scalePt), closed: g.closed };
-        case 'circle': return { kind: 'circle', c: scalePt(g.c), r: g.r * factor };
-        case 'arc': return { kind: 'arc', c: scalePt(g.c), r: g.r * factor, start: g.start, end: g.end, ccw: g.ccw };
-        case 'text': return { kind: 'text', at: scalePt(g.at), text: g.text, height: g.height * factor, rotation: g.rotation };
-      }
-    };
     this.run('Change drawing units', () => {
       this.touch();
-      // Entities.
+      // Relabel units only; coordinates and quantities are not rescaled.
       const em = new Map<string, Entity>();
-      for (const [id, e] of this.state.entities) em.set(id, { ...e, geometry: scaleGeom(e.geometry), units, modifiedAt: nowIso(), revision: e.revision + 1 });
+      for (const [id, e] of this.state.entities) em.set(id, { ...e, units });
       this.state.entities = em;
-      // Alignments.
       const am = new Map(this.state.alignments);
-      for (const [id, a] of this.state.alignments) {
-        const ents = a.entities.map((e) => {
-          if (e.kind === 'tangent') return { ...e, start: scalePt(e.start), end: scalePt(e.end) };
-          if (e.kind === 'circular') return { ...e, center: scalePt(e.center), radius: e.radius * factor, start: scalePt(e.start), end: scalePt(e.end) };
-          return { ...e, start: scalePt(e.start), end: scalePt(e.end), length: e.length * factor, startCurvature: e.startCurvature / factor, endCurvature: e.endCurvature / factor };
-        });
-        am.set(id, { ...a, units, startStation: a.startStation * factor, entities: ents, stationEquations: a.stationEquations.map((q) => ({ atDistance: q.atDistance * factor, backStation: q.backStation * factor, aheadStation: q.aheadStation * factor })) });
-      }
+      for (const [id, a] of this.state.alignments) am.set(id, { ...a, units });
       this.state.alignments = am;
-      // Profiles.
       const pm = new Map(this.state.profiles);
-      for (const [id, p] of this.state.profiles) {
-        pm.set(id, {
-          ...p,
-          units,
-          points: p.points.map((pt) => ({ station: pt.station * factor, elevation: pt.elevation * factor })),
-          grades: p.grades.map((g) => ({ ...g, startStation: g.startStation * factor, endStation: g.endStation * factor, startElevation: g.startElevation * factor })),
-          curves: p.curves.map((c) => ({ ...c, pvcStation: c.pvcStation * factor, pviStation: c.pviStation * factor, pvtStation: c.pvtStation * factor, pviElevation: c.pviElevation * factor, length: c.length * factor })),
-        });
-      }
+      for (const [id, p] of this.state.profiles) pm.set(id, { ...p, units });
       this.state.profiles = pm;
-      // Surfaces.
       const sm = new Map(this.state.surfaces);
       for (const [id, s] of this.state.surfaces) {
-        sm.set(id, {
-          ...s,
-          units,
-          points: s.points.map((pt) => ({ ...pt, x: pt.x * factor, y: pt.y * factor, z: pt.z * factor })),
-          breaklines: s.breaklines.map((b) => ({ ...b, vertices: b.vertices.map(scalePt) })),
-          boundary: s.boundary ? { ...s.boundary, vertices: s.boundary.vertices.map(scalePt) } : null,
-          holes: s.holes.map((h) => ({ ...h, vertices: h.vertices.map(scalePt) })),
-          metadata: {
-            ...s.metadata,
-            verticalUnit: units,
-            elevationRange: s.metadata.elevationRange ? [s.metadata.elevationRange[0] * factor, s.metadata.elevationRange[1] * factor] : null,
-            dem: s.metadata.dem ? { ...s.metadata.dem, resolutionX: s.metadata.dem.resolutionX * factor, resolutionY: s.metadata.dem.resolutionY * factor } : undefined,
-          },
-        });
+        sm.set(id, { ...s, units, metadata: { ...s.metadata, verticalUnit: units } });
       }
       this.state.surfaces = sm;
-      // Assemblies.
       const asm = new Map(this.state.assemblies);
-      for (const [id, a] of this.state.assemblies) {
-        asm.set(id, {
-          ...a,
-          units,
-          lanes: a.lanes.map((l) => ({ ...l, width: l.width * factor })),
-          shoulders: a.shoulders.map((s) => ({ ...s, width: s.width * factor })),
-          pavementLayers: a.pavementLayers.map((l) => ({ ...l, thickness: l.thickness * factor })),
-          subgrade: a.subgrade ? { depth: a.subgrade.depth * factor } : null,
-          ditches: a.ditches.map((d) => ({ ...d, width: d.width * factor, depth: d.depth * factor })),
-          drainage: a.drainage.map((d) => ({ ...d, width: d.width * factor, depth: d.depth * factor })),
-          median: a.median ? { width: a.median.width * factor } : null,
-          widthTapers: (a.widthTapers ?? []).map((t) => ({ station: t.station * factor, leftHalfWidth: t.leftHalfWidth * factor, rightHalfWidth: t.rightHalfWidth * factor })),
-        });
-      }
+      for (const [id, a] of this.state.assemblies) asm.set(id, { ...a, units });
       this.state.assemblies = asm;
-      // Corridors.
-      const f2 = factor * factor;
-      const f3 = f2 * factor;
-      const cm = new Map(this.state.corridors);
-      for (const [id, c] of this.state.corridors) {
-        cm.set(id, {
-          ...c,
-          units,
-          startStation: c.startStation === null ? null : c.startStation * factor,
-          endStation: c.endStation === null ? null : c.endStation * factor,
-          stationInterval: c.stationInterval * factor,
-          criticalStations: c.criticalStations.map((v) => v * factor),
-          sections: c.sections.map((s) => ({
-            ...s,
-            station: s.station * factor,
-            centerlineElevation: s.centerlineElevation === null ? null : s.centerlineElevation * factor,
-            leftHalfWidth: s.leftHalfWidth * factor,
-            rightHalfWidth: s.rightHalfWidth * factor,
-            cutArea: s.cutArea === null ? null : s.cutArea * f2,
-            fillArea: s.fillArea === null ? null : s.fillArea * f2,
-          })),
-          geometry: c.geometry ? {
-            centerline: c.geometry.centerline.map((p) => ({ x: p.x * factor, y: p.y * factor, z: p.z * factor })),
-            leftEdge: c.geometry.leftEdge.map((p) => ({ x: p.x * factor, y: p.y * factor, z: p.z * factor })),
-            rightEdge: c.geometry.rightEdge.map((p) => ({ x: p.x * factor, y: p.y * factor, z: p.z * factor })),
-          } : null,
-          earthwork: c.earthwork ? {
-            ...c.earthwork,
-            cutVolume: c.earthwork.cutVolume === null ? null : c.earthwork.cutVolume * f3,
-            fillVolume: c.earthwork.fillVolume === null ? null : c.earthwork.fillVolume * f3,
-            segments: c.earthwork.segments.map((s) => ({
-              ...s,
-              fromStation: s.fromStation * factor,
-              toStation: s.toStation * factor,
-              cutVolume: s.cutVolume === null ? null : s.cutVolume * f3,
-              fillVolume: s.fillVolume === null ? null : s.fillVolume * f3,
-              transitionStation: s.transitionStation === null ? null : s.transitionStation * factor,
-            })),
-            adjustments: c.earthwork.adjustments ? {
-              ...c.earthwork.adjustments,
-              looseExcavationVolume: c.earthwork.adjustments.looseExcavationVolume === null ? null : c.earthwork.adjustments.looseExcavationVolume * f3,
-              compactedFillVolume: c.earthwork.adjustments.compactedFillVolume === null ? null : c.earthwork.adjustments.compactedFillVolume * f3,
-            } : null,
-          } : null,
-          quantities: c.quantities ? {
-            ...c.quantities,
-            centerlineLength: c.quantities.centerlineLength === null ? null : c.quantities.centerlineLength * factor,
-            centerlineLengthTolerance: c.quantities.centerlineLengthTolerance * factor,
-            pavementPlanArea: c.quantities.pavementPlanArea === null ? null : c.quantities.pavementPlanArea * f2,
-            pavementAreaTolerance: c.quantities.pavementAreaTolerance * f2,
-            layers: c.quantities.layers.map((l) => ({ ...l, thickness: l.thickness * factor, volume: l.volume * f3 })),
-          } : null,
-        });
-      }
       const cmFinal = new Map<string, Corridor>();
-      for (const [id, c] of cm) {
-        const ca = c.alignmentId ? am.get(c.alignmentId) ?? null : null;
-        const cp = c.profileId ? pm.get(c.profileId) ?? null : null;
-        const cs = c.existingSurfaceId ? sm.get(c.existingSurfaceId) ?? null : null;
-        const casm = c.assemblyId ? asm.get(c.assemblyId) ?? null : null;
-        cmFinal.set(id, { ...c, sourceStamps: refreshCorridorSourceStamps(c, ca, cp, cs, casm) });
+      for (const [id, c] of this.state.corridors) {
+        const updated = { ...c, units };
+        const ca = updated.alignmentId ? am.get(updated.alignmentId) ?? null : null;
+        const cp = updated.profileId ? pm.get(updated.profileId) ?? null : null;
+        const cs = updated.existingSurfaceId ? sm.get(updated.existingSurfaceId) ?? null : null;
+        const casm = updated.assemblyId ? asm.get(updated.assemblyId) ?? null : null;
+        cmFinal.set(id, { ...updated, sourceStamps: refreshCorridorSourceStamps(updated, ca, cp, cs, casm) });
       }
       this.state.corridors = cmFinal;
-      // Design criteria.
-      const crm = new Map<string, CivilDesignCriteria>();
-      for (const [id, c] of this.state.criteria) crm.set(id, scaleCriteriaUnits(c, factor));
-      this.state.criteria = crm;
-      // Attribute locations, markup pins and origin metadata.
-      this.state.attributeRecords = this.state.attributeRecords.map((r) =>
-        r.location ? { ...r, location: { x: r.location.x * factor, y: r.location.y * factor } } : r,
-      );
-      this.state.markups = this.state.markups.map((m) => ({ ...m, x: m.x * factor, y: m.y * factor }));
-      this.state.origin = { x: this.state.origin.x * factor, y: this.state.origin.y * factor };
       this.state.units = units;
     });
   }
@@ -2222,7 +2101,6 @@ export class DrawingDocument {
         title: cleanMarkupTitle(input.title, number),
         comment: cleanMarkupComment(input.comment),
         status: isMarkupStatus(input.status) ? input.status : 'open',
-        photo: sanitizeMarkupPhoto(input.photo),
         createdAt: now,
         updatedAt: now,
       };
@@ -2241,7 +2119,6 @@ export class DrawingDocument {
       if (patch.title !== undefined) next.title = cleanMarkupTitle(patch.title, prev.number);
       if (patch.comment !== undefined) next.comment = cleanMarkupComment(patch.comment);
       if (patch.status !== undefined && isMarkupStatus(patch.status)) next.status = patch.status;
-      if (patch.photo !== undefined) next.photo = sanitizeMarkupPhoto(patch.photo);
       this.touch();
       this.state.markups = this.state.markups.map((m) => (m.id === id ? next : m));
       return next;
@@ -2310,6 +2187,3 @@ export class DrawingDocument {
   }
 }
 
-function cloneMarkup(m: MarkupPin): MarkupPin {
-  return { ...m, photo: m.photo ? { ...m.photo } : null };
-}

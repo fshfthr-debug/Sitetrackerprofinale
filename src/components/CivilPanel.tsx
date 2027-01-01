@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { engine, useEngineVersion } from '../engineInstance';
 import { focusCommand } from '../ui/focus';
 import { alignmentLength } from '../engine/core/alignment';
+import { formatLength } from '../engine/core/units';
 import { isCorridorStale } from '../engine/core/corridor';
 
 export function CivilPanel() {
@@ -40,7 +41,7 @@ export function CivilPanel() {
               <b style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</b>
               <span className="count">{a.entities.length}</span>
             </div>
-            <div className="muted small">{a.validation.ok ? 'valid' : 'errors'} · length {alignmentLength(a).toFixed(3)} · {a.entities.map((e) => e.kind).join(', ')}</div>
+            <div className="muted small">{a.validation.ok ? 'valid' : 'errors'} · length {formatLength(alignmentLength(a), a.units)} · {a.entities.map((e) => e.kind).join(', ')}</div>
             {selectedAlignment?.id === a.id && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 3 }}>
                 <button className="rb-mini" onClick={() => run('ALIGNMENTCURVE')}>Add curve</button>
@@ -113,7 +114,7 @@ export function CivilPanel() {
         {criteria.length === 0 && <div className="muted small">No criteria profiles yet. Use CIVILCRITERIA.</div>}
         {criteria.map((c) => (
           <div key={c.id} className="muted small" style={{ marginTop: 2 }}>
-            {c.name}: Rmin {c.minHorizontalRadius ?? '—'}{c.minHorizontalRadiusWarning !== null ? ` (warn ${c.minHorizontalRadiusWarning})` : ''}, grade {c.minGradePercent ?? '—'}…{c.maxGradePercent ?? '—'}%
+            {c.name}: Rmin {c.minHorizontalRadius !== null ? formatLength(c.minHorizontalRadius, doc.state.units) : '—'}{c.minHorizontalRadiusWarning !== null ? ` (warn ${formatLength(c.minHorizontalRadiusWarning, doc.state.units)})` : ''}, grade {c.minGradePercent ?? '—'}…{c.maxGradePercent ?? '—'}%
           </div>
         ))}
       </section>
@@ -123,7 +124,7 @@ export function CivilPanel() {
           <div className="prop-head">Selected alignment geometry</div>
           <div className="muted small" style={{ fontFamily: 'monospace' }}>
             {selectedAlignment.entities.map((e, i) => (
-              <div key={e.id}>{i + 1}. {e.kind}{e.kind === 'circular' ? ` r=${e.radius.toFixed(3)}` : e.kind === 'spiral' ? ` L=${e.length.toFixed(3)}` : ''}</div>
+              <div key={e.id}>{i + 1}. {e.kind}{e.kind === 'circular' ? ` r=${formatLength(e.radius, selectedAlignment.units)}` : e.kind === 'spiral' ? ` L=${formatLength(e.length, selectedAlignment.units)}` : ''}</div>
             ))}
           </div>
         </section>

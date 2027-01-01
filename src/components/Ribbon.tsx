@@ -322,7 +322,7 @@ export function Ribbon({ adapter, project, onOpenLayers, onOpenCrs, onOpenGeoref
               <RibbonBtn btn={{ label: 'Compare', glyph: '⇄', hint: 'Compare revisions: added, removed and moved geometry plus cut/fill volume change between two versions', action: onOpenCompare }} disabled={!hasDoc} />
             </Group>
             <Group title="Markup">
-              <RibbonBtn btn={{ label: 'Pins', glyph: '✎', hint: 'Markup pins: numbered comments and photos on drawing points, with a status and review report', action: onOpenMarkup }} disabled={!hasDoc} />
+              <RibbonBtn btn={{ label: 'Pins', glyph: '✎', hint: 'Markup pins: numbered comments on drawing points, with a status and review report', action: onOpenMarkup }} disabled={!hasDoc} />
             </Group>
             {gisGroup}
             {isManager && georefGroup}

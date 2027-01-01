@@ -22,6 +22,16 @@ export const AREA_UNIT: Record<LengthUnit, string> = {
   ft: 'ft²',
 };
 
+/** Cubic unit label for a length unit (volume = length³). */
+export const VOLUME_UNIT: Record<LengthUnit, string> = {
+  mm: 'mm³',
+  cm: 'cm³',
+  m: 'm³',
+  km: 'km³',
+  in: 'in³',
+  ft: 'ft³',
+};
+
 export function toMeters(value: number, unit: LengthUnit): number {
   return value * TO_METERS[unit];
 }

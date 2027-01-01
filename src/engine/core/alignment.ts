@@ -7,6 +7,7 @@
  * station equations for displayed chainage.
  */
 import type { Vec2 } from './vec';
+import { isLengthUnit, type LengthUnit } from './units';
 import { dist, normAngle, sub, add, rotate } from './vec';
 
 export type AlignmentEntityKind = 'tangent' | 'circular' | 'spiral';
@@ -74,7 +75,7 @@ export interface Alignment {
   name: string;
   startStation: number;
   crs: string | null;
-  units: string;
+  units: LengthUnit;
   entities: AlignmentEntity[];
   stationEquations: StationEquation[];
   metadata: AlignmentMetadata;
@@ -305,7 +306,7 @@ export function createAlignment(
   id: string,
   name: string,
   entities: AlignmentEntity[],
-  options: { startStation?: number; crs?: string | null; units?: string; description?: string } = {},
+  options: { startStation?: number; crs?: string | null; units?: LengthUnit; description?: string } = {},
 ): Alignment {
   const alignment: Alignment = {
     id,
@@ -603,7 +604,7 @@ export function sanitizeAlignment(raw: unknown, warnings: string[]): Alignment |
   const alignment = createAlignment(r.id as string, (r.name as string).trim(), sanitizedEntities, {
     startStation: typeof r.startStation === 'number' ? r.startStation : 0,
     crs: typeof r.crs === 'string' ? r.crs : (r.crs === null ? null : undefined),
-    units: typeof r.units === 'string' ? r.units : 'm',
+    units: isLengthUnit(r.units) ? r.units : 'm',
     description: typeof (r.metadata as any)?.description === 'string' ? (r.metadata as any).description : undefined,
   });
   alignment.stationEquations = Array.isArray(r.stationEquations) ? r.stationEquations.filter(isStationEquation) : [];

@@ -12,12 +12,14 @@ import { isCorridorStale } from '../engine/core/corridor';
 import { alignmentLength, pointAtAlignment, distanceToStationValue } from '../engine/core/alignment';
 import { indexSurface } from '../engine/core/tin';
 import type { Vec2 } from '../engine/core/vec';
+import type { LengthUnit } from '../engine/core/units';
 
 export interface PavementLegendItem {
   id: string;
   name: string;
   color: string;
   thickness: number;
+  unit: LengthUnit;
 }
 
 export interface Drawing3DBounds {
@@ -590,7 +592,7 @@ export function buildDrawingGroup(doc: DrawingDocument, options: { selectedSurfa
           const mesh = new THREE.Mesh(geom, mat);
           const layerKey = `${c.id}:${layers[li].id}`;
           mesh.userData.pavementLayer = layerKey;
-          if (!legendLayers.has(layerKey)) legendLayers.set(layerKey, { id: layerKey, name: layers[li].name, color, thickness: layers[li].thickness });
+          if (!legendLayers.has(layerKey)) legendLayers.set(layerKey, { id: layerKey, name: layers[li].name, color, thickness: layers[li].thickness, unit: asm?.units ?? c.units });
           mesh.renderOrder = 2;
           solidGroup.add(mesh);
           topDepth = bottomDepth;

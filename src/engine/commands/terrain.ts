@@ -100,7 +100,7 @@ export const TERRAIN_COMMANDS: CommandDef[] = [
         return;
       }
       for (const w of res.warnings) api.log(w, 'warn');
-      for (const line of formatTraverseReport('TRAVERSE', res)) api.log(line);
+      for (const line of formatTraverseReport('TRAVERSE', res, api.doc.state.units)) api.log(line);
     },
   },
   {
@@ -163,14 +163,15 @@ export const TERRAIN_COMMANDS: CommandDef[] = [
           return;
         }
       }
-      const res = computeLeveling(rows, { startElevation, closed, endElevation });
+      const res = computeLeveling(rows, { startElevation, closed, endElevation, units: api.doc.state.units });
       if (!res.ok) {
         for (const e of res.errors) api.log(`Leveling: ${e}`, 'error');
         return;
       }
       for (const w of res.warnings) api.log(w, 'warn');
       for (const line of res.report) api.log(line);
-      api.log(`Leveling result: end elevation ${res.endElevation.toFixed(4)}${res.adjustedEndElevation !== null ? `, adjusted end ${res.adjustedEndElevation.toFixed(4)}` : ''}.`);
+      const u = api.doc.state.units;
+      api.log(`Leveling result: end elevation ${res.endElevation.toFixed(4)} ${u}${res.adjustedEndElevation !== null ? `, adjusted end ${res.adjustedEndElevation.toFixed(4)} ${u}` : ''}.`);
     },
   },
   {
@@ -275,8 +276,9 @@ export const TERRAIN_COMMANDS: CommandDef[] = [
       }
       const res = api.sampleSurfaceProfile(s.id, alignment, interval);
       if (!res.ok) return;
+      const vu = s.metadata.verticalUnit;
       for (const smp of res.samples.slice(0, 60)) {
-        api.log(`Station ${smp.station.toFixed(3)}: (${smp.x.toFixed(3)}, ${smp.y.toFixed(3)}) elevation ${smp.z === null ? 'outside surface' : smp.z.toFixed(4)}`);
+        api.log(`Station ${smp.station.toFixed(3)} ${s.units}: (${smp.x.toFixed(3)}, ${smp.y.toFixed(3)}) ${s.units} elevation ${smp.z === null ? 'outside surface' : `${smp.z.toFixed(4)} ${vu}`}`);
       }
       if (res.samples.length > 60) api.log(`... ${res.samples.length - 60} more station(s) not shown.`);
     },
@@ -316,9 +318,10 @@ export const TERRAIN_COMMANDS: CommandDef[] = [
       }
       const res = api.sampleSurfaceSections(s.id, alignment, stations, offsets);
       if (!res.ok) return;
+      const vu = s.metadata.verticalUnit;
       for (const cs of res.sections.slice(0, 10)) {
-        const vals = cs.samples.map((p) => `${p.offset}: ${p.z === null ? 'outside' : p.z.toFixed(3)}`).join(', ');
-        api.log(`Station ${cs.station.toFixed(3)} at (${cs.center.x.toFixed(3)}, ${cs.center.y.toFixed(3)}): ${vals}`);
+        const vals = cs.samples.map((p) => `${p.offset} ${s.units}: ${p.z === null ? 'outside' : `${p.z.toFixed(3)} ${vu}`}`).join(', ');
+        api.log(`Station ${cs.station.toFixed(3)} ${s.units} at (${cs.center.x.toFixed(3)}, ${cs.center.y.toFixed(3)}) ${s.units}: ${vals}`);
       }
     },
   },
@@ -406,7 +409,8 @@ export const TERRAIN_COMMANDS: CommandDef[] = [
         return;
       }
       for (const w of res.warnings) api.log(w, 'warn');
-      api.log(`Resection P: X ${res.point.x.toFixed(6)}, Y ${res.point.y.toFixed(6)}; angle check residual ${res.check?.maxErrorDeg.toExponential(2) ?? 'n/a'}°.`);
+      const u = api.doc.state.units;
+      api.log(`Resection P: X ${res.point.x.toFixed(6)} ${u}, Y ${res.point.y.toFixed(6)} ${u}; angle check residual ${res.check?.maxErrorDeg.toExponential(2) ?? 'n/a'}°.`);
     },
   },
   {
@@ -434,7 +438,8 @@ export const TERRAIN_COMMANDS: CommandDef[] = [
         return;
       }
       for (const w of res.warnings) api.log(w, 'warn');
-      api.log(`Intersection point: X ${res.point.x.toFixed(6)}, Y ${res.point.y.toFixed(6)}.`);
+      const u = api.doc.state.units;
+      api.log(`Intersection point: X ${res.point.x.toFixed(6)} ${u}, Y ${res.point.y.toFixed(6)} ${u}.`);
     },
   },
   {
@@ -456,7 +461,7 @@ export const TERRAIN_COMMANDS: CommandDef[] = [
         api.log(res.error ?? dist.error ?? 'Azimuth failed.', 'error');
         return;
       }
-      api.log(`A→B: azimuth ${res.azimuth.toFixed(6)}° (clockwise from north), horizontal distance ${dist.distance.toFixed(6)}.`);
+      api.log(`A→B: azimuth ${res.azimuth.toFixed(6)}° (clockwise from north), horizontal distance ${dist.distance.toFixed(6)} ${api.doc.state.units}.`);
     },
   },
 ];

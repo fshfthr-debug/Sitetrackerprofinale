@@ -373,6 +373,14 @@ export function reconcileBoq(doc: DrawingDocument, items: readonly BoqItem[] = d
     }
   }
 
+  // BOQ item units must match the drawing units; a stale unit label makes the BOQ stale.
+  for (const item of items) {
+    const base = item.unit.replace(/\d+$/, '');
+    if (isLengthUnit(base) && base !== doc.state.units) {
+      ok = false;
+      warnings.push(`BOQ item "${item.code}" (${item.id}) uses unit "${item.unit}" but drawing units are "${doc.state.units}". Regenerate the BOQ.`);
+    }
+  }
   const corridors = doc.orderedCorridors();
   const corridorIds = new Set(corridors.map((c) => c.id));
   for (const item of items) {

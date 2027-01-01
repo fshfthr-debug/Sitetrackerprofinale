@@ -14,7 +14,7 @@ export function StatusBar({ onOpenCrs }: Props) {
   const s = has ? engine.session : null;
   const cur = engine.previewPoint ?? engine.cursorWorld;
   const crs = doc?.state.crs ?? null;
-  const readout = cursorReadout(cur, crs, doc?.state.settings.coordinatePrecision ?? 3);
+  const readout = cursorReadout(cur, crs, doc?.state.settings.coordinatePrecision ?? 3, doc?.state.units ?? 'm');
   const st = doc?.state.settings;
   const selCount = s?.selection.size ?? 0;
 

@@ -7,6 +7,7 @@ import type { DrawingDocument } from '../engine/core/document';
 import type { Geometry } from '../engine/core/types';
 import { geometryBBox, sampleGeometry } from '../engine/core/geometry';
 import { describeEntityShort } from '../ui/describe';
+import { AREA_UNIT, formatLength, VOLUME_UNIT } from '../engine/core/units';
 import {
   compareRevisions,
   revisionCompareReport,
@@ -53,6 +54,9 @@ export function CompareDialog({ open, onClose }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const hasDoc = engine.hasActiveSession;
+  const resultUnits = result?.units ?? 'm';
+  const resultAreaUnit = AREA_UNIT[resultUnits];
+  const resultVolumeUnit = VOLUME_UNIT[resultUnits];
 
   const loadFile = async (side: 'before' | 'after', file: File | null) => {
     if (!file) return;
@@ -94,8 +98,9 @@ export function CompareDialog({ open, onClose }: Props) {
     const res = compareRevisions(beforeDoc, afterDoc);
     setResult(res);
     if (res.ok) {
+      const volUnit = VOLUME_UNIT[res.units];
       engine.log(
-        `Revision compare: ${res.added.length} added, ${res.removed.length} removed, ${res.moved.length} moved/modified; volume change cut ${res.totals.cutVolume.toFixed(3)}, fill ${res.totals.fillVolume.toFixed(3)}.`,
+        `Revision compare: ${res.added.length} added, ${res.removed.length} removed, ${res.moved.length} moved/modified; volume change cut ${res.totals.cutVolume.toFixed(3)} ${volUnit}, fill ${res.totals.fillVolume.toFixed(3)} ${volUnit}.`,
       );
     }
   };
@@ -382,7 +387,7 @@ export function CompareDialog({ open, onClose }: Props) {
                         </span>
                         <span className="muted">
                           {m.kind === 'moved'
-                            ? `dx ${m.dx.toFixed(3)}, dy ${m.dy.toFixed(3)}, distance ${m.distance.toFixed(3)}`
+                            ? `dx ${formatLength(m.dx, result.units)}, dy ${formatLength(m.dy, result.units)}, distance ${formatLength(m.distance, result.units)}`
                             : 'modified'}
                         </span>
                       </div>
@@ -402,10 +407,10 @@ export function CompareDialog({ open, onClose }: Props) {
                       <th>Status</th>
                       <th>Before pts</th>
                       <th>After pts</th>
-                      <th>Area</th>
-                      <th>Cut</th>
-                      <th>Fill</th>
-                      <th>Net (cut - fill)</th>
+                      <th>Area ({resultAreaUnit})</th>
+                      <th>Cut ({resultVolumeUnit})</th>
+                      <th>Fill ({resultVolumeUnit})</th>
+                      <th>Net (cut - fill) ({resultVolumeUnit})</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -433,8 +438,8 @@ export function CompareDialog({ open, onClose }: Props) {
                 </div>
               )}
               <div className="compare-totals">
-                <b>Volume change totals:</b> cut {result.totals.cutVolume.toFixed(3)}, fill {result.totals.fillVolume.toFixed(3)},
-                net {result.totals.netVolume.toFixed(3)} drawing cubic units over area {result.totals.area.toFixed(3)}
+                <b>Volume change totals:</b> cut {result.totals.cutVolume.toFixed(3)} {resultVolumeUnit}, fill {result.totals.fillVolume.toFixed(3)} {resultVolumeUnit},
+                net {result.totals.netVolume.toFixed(3)} {resultVolumeUnit} over area {result.totals.area.toFixed(3)} {resultAreaUnit}
               </div>
               {result.warnings.length > 0 && (
                 <div className="compare-warnings">

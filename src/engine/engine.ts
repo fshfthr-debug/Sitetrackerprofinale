@@ -42,7 +42,7 @@ import {
   type GeorefSource,
   type GeorefTransform,
 } from './core/georef';
-import type { LengthUnit } from './core/units';
+import { formatLength, VOLUME_UNIT, type LengthUnit } from './core/units';
 import { loadGeoTiff } from './core/dem';
 import { contourElevationError, exportContoursDxf, exportContoursGeoJson, generateContours, type ContourOptions } from './core/contours';
 import { computeEarthwork, earthworkReport, type EarthworkOptions, type EarthworkResult } from './core/earthwork';
@@ -1996,7 +1996,7 @@ export class DrawingEngine {
       this.notify();
       for (const e of added.validation.errors) this.log(`Alignment "${added.name}": ${e}`, 'error');
       for (const w of added.validation.warnings) this.log(`Alignment "${added.name}": ${w}`, 'warn');
-      this.log(`Alignment "${added.name}" created: ${added.entities.length} entity(s), length ${alignmentLength(added).toFixed(3)}, validation ${added.validation.ok ? 'passed' : 'has errors'}.`);
+      this.log(`Alignment "${added.name}" created: ${added.entities.length} entity(s), length ${formatLength(alignmentLength(added), added.units)}, validation ${added.validation.ok ? 'passed' : 'has errors'}.`);
       return { ok: true, alignment: added };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -2146,7 +2146,8 @@ export class DrawingEngine {
       this.notify();
       for (const e of saved.validation.errors) this.log(`Corridor "${saved.name}": ${e}`, 'error');
       for (const w of saved.validation.warnings) this.log(`Corridor "${saved.name}": ${w}`, 'warn');
-      this.log(`Corridor "${saved.name}": ${saved.sections.length} section(s), status ${saved.status}${saved.earthwork ? `, cut ${saved.earthwork.cutVolume?.toFixed(3) ?? 'n/a'}, fill ${saved.earthwork.fillVolume?.toFixed(3) ?? 'n/a'}` : ''}.`);
+      const volUnit = VOLUME_UNIT[saved.units];
+      this.log(`Corridor "${saved.name}": ${saved.sections.length} section(s), status ${saved.status}${saved.earthwork ? `, cut ${saved.earthwork.cutVolume?.toFixed(3) ?? 'n/a'} ${volUnit}, fill ${saved.earthwork.fillVolume?.toFixed(3) ?? 'n/a'} ${volUnit}` : ''}.`);
       return { ok: true, corridor: saved };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -2310,7 +2311,7 @@ export class DrawingEngine {
       this.log(msg, 'error');
       return { ok: false, error: msg };
     }
-    const result = computeEarthwork(existing, proposed, options);
+    const result = computeEarthwork(existing, proposed, { units: existing.units ?? this.doc.state.units, ...options });
     const lines = earthworkReport(result, existing.name, proposed.name);
     for (const line of lines) this.log(line, result.ok ? 'info' : 'error');
     return result.ok ? { ok: true, result } : { ok: false, error: result.error, result };

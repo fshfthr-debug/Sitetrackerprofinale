@@ -15,6 +15,7 @@
  *    as errors and the computation returns `ok: false`; bad observations are never adjusted silently.
  */
 import { dist, type Vec2 } from './vec';
+import type { LengthUnit } from './units';
 
 const DEG = Math.PI / 180;
 
@@ -570,6 +571,8 @@ export interface LevelOptions {
   allowableMisclosure?: number;
   /** Apply distance-weighted adjustment when the loop closes. Default true. */
   adjust?: boolean;
+  /** Length unit used for the report labels. Default 'm'. */
+  units?: LengthUnit;
 }
 
 /**
@@ -660,6 +663,7 @@ export function computeLeveling(rows: LevelRow[], options: LevelOptions): LevelR
   let adjustedEndElevation = endElevation;
   let adjustment: LevelReduction['adjustment'] = 'none';
   const report: string[] = [];
+  const units = options.units ?? 'm';
   report.push('Differential leveling reduction');
   report.push(`Start elevation: ${options.startElevation}`);
   for (const r of out) {
@@ -675,7 +679,7 @@ export function computeLeveling(rows: LevelRow[], options: LevelOptions): LevelR
     closureOk = Math.abs(misclosure) <= allowable;
     if (!closureOk) {
       warnings.push(
-        `Leveling misclosure ${misclosure.toFixed(5)} m exceeds the allowable ${allowable.toFixed(5)} m. The loop does not meet the stated tolerance.`,
+        `Leveling misclosure ${misclosure.toFixed(5)} ${units} exceeds the allowable ${allowable.toFixed(5)} ${units}. The loop does not meet the stated tolerance.`,
       );
     }
     if (options.adjust !== false && loopDistance > 0) {
@@ -685,13 +689,13 @@ export function computeLeveling(rows: LevelRow[], options: LevelOptions): LevelR
         if (r.fs !== null && r.elevation !== null) r.elevation = r.elevation + factor * r.cumDistance;
       }
       adjustedEndElevation = target;
-      report.push(`Adjusted elevations with a distance-weighted correction of ${factor.toPrecision(8)} m per metre (total correction ${(-misclosure).toPrecision(8)} m).`);
+      report.push(`Adjusted elevations with a distance-weighted correction of ${factor.toPrecision(8)} ${units} per ${units} (total correction ${(-misclosure).toPrecision(8)} ${units}).`);
     } else {
       adjustedEndElevation = endElevation;
     }
-    report.push(`Loop distance: ${loopDistance.toFixed(4)} m; misclosure: ${misclosure.toFixed(6)} m; allowable: ${allowable.toFixed(6)} m; within tolerance: ${closureOk ? 'yes' : 'no'}.`);
+    report.push(`Loop distance: ${loopDistance.toFixed(4)} ${units}; misclosure: ${misclosure.toFixed(6)} ${units}; allowable: ${allowable.toFixed(6)} ${units}; within tolerance: ${closureOk ? 'yes' : 'no'}.`);
   } else {
-    report.push(`Open level line: end elevation ${endElevation.toFixed(6)} m (no closure check).`);
+    report.push(`Open level line: end elevation ${endElevation.toFixed(6)} ${units} (no closure check).`);
   }
   if (adjustment === 'none' && isClosed && options.adjust === false) {
     report.push('The loop was not adjusted (adjust = false).');
@@ -713,14 +717,14 @@ export function computeLeveling(rows: LevelRow[], options: LevelOptions): LevelR
 }
 
 /** Plain-text report for a traverse result. */
-export function formatTraverseReport(title: string, res: TraverseResult): string[] {
+export function formatTraverseReport(title: string, res: TraverseResult, units: LengthUnit = 'm'): string[] {
   const lines: string[] = [`Traverse report: ${title}`];
   for (const s of res.stations) {
     lines.push(
       `${s.id}: X ${s.x.toFixed(6)}  Y ${s.y.toFixed(6)}  leg ${s.distance.toFixed(4)}  az ${s.azimuthDeg.toFixed(5)}°  adj X ${s.adjX.toFixed(6)}  adj Y ${s.adjY.toFixed(6)}`,
     );
   }
-  lines.push(`Perimeter: ${res.perimeter.toFixed(4)} m; closed: ${res.closed ? 'yes' : 'no'}; adjustment: ${res.adjustment}`);
+  lines.push(`Perimeter: ${res.perimeter.toFixed(4)} ${units}; closed: ${res.closed ? 'yes' : 'no'}; adjustment: ${res.adjustment}`);
   if (res.linearClosure) {
     lines.push(
       `Linear closure: dE ${res.linearClosure.dE.toFixed(6)}  dN ${res.linearClosure.dN.toFixed(6)}  total ${res.linearClosure.distance.toFixed(6)}; precision ${Number.isFinite(res.linearClosure.precision) ? `1:${res.linearClosure.precision.toFixed(0)}` : 'exact'}`,

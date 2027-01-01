@@ -1,4 +1,5 @@
 /** Road assembly model for Phase 8 (Milestone B). Pure TypeScript, no DOM. */
+import { isLengthUnit, type LengthUnit } from './units';
 export interface RoadAssemblyValidation {
   ok: boolean;
   errors: string[];
@@ -69,7 +70,7 @@ export interface AssemblyWidthTaper {
 export interface RoadAssembly {
   id: string;
   name: string;
-  units: string;
+  units: LengthUnit;
   crownCrossfall: number;
   lanes: AssemblyLane[];
   shoulders: AssemblyShoulder[];
@@ -308,7 +309,7 @@ export function sanitizeRoadAssembly(raw: unknown, warnings: string[]): RoadAsse
     }
   }
   const assembly = createRoadAssembly(r.id, (r.name as string).trim(), {
-    units: typeof r.units === 'string' ? r.units : 'm',
+    units: isLengthUnit(r.units) ? r.units : 'm',
     crownCrossfall: num(r.crownCrossfall) ?? 0,
     lanes, shoulders, pavementLayers, subgrade, sideSlopes, ditches, drainage, median, widthTapers, extraComponents,
   });

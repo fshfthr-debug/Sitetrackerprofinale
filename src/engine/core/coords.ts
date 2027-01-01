@@ -9,7 +9,7 @@ import {
   tryDescribeCrs,
   utmZoneForLonLat,
 } from './crs';
-import { formatNumber } from './units';
+import { formatNumber, type LengthUnit } from './units';
 import type { Vec2 } from './vec';
 
 export interface CoordinateReadout {
@@ -47,14 +47,14 @@ export function crsShortLabel(code: string | null | undefined): string {
   return info.kind === 'utm' ? `${info.code} · UTM ${info.zone}${info.hemisphere}` : `${info.code} · WGS 84 lat/long`;
 }
 
-export function cursorReadout(p: Vec2 | null, crs: string | null, precision = 3): CoordinateReadout {
+export function cursorReadout(p: Vec2 | null, crs: string | null, precision = 3, units: LengthUnit = 'm'): CoordinateReadout {
   const digits = Math.max(0, Math.min(8, Math.round(precision)));
   const info = tryDescribeCrs(crs);
   if (!info) {
     return {
-      primary: p ? `X ${formatNumber(p.x, digits)}  Y ${formatNumber(p.y, digits)}` : 'X —  Y —',
+      primary: p ? `X ${formatNumber(p.x, digits)} ${units}  Y ${formatNumber(p.y, digits)} ${units}` : 'X —  Y —',
       secondary: null,
-      title: 'Local drawing coordinates. No CRS is assigned, so latitude/longitude is not shown.',
+      title: `Local drawing coordinates in ${units}. No CRS is assigned, so latitude/longitude is not shown.`,
       crsKind: 'none',
     };
   }

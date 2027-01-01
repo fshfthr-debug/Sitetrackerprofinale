@@ -118,7 +118,7 @@ describe('Surface document model and native v4 persistence', () => {
     expect(mig.raw.profiles).toEqual([]);
     expect(mig.raw.surfaceOrder).toEqual([]);
     const { doc, warnings } = parseNativeJson(JSON.stringify(v3));
-    expect(warnings.some((w) => /migrated from v3 to v12/i.test(w))).toBe(true);
+    expect(warnings.some((w) => /migrated from v3 to v13/i.test(w))).toBe(true);
     expect(doc.state.surfaces.size).toBe(0);
     expect(doc.state.entities.size).toBe(1);
     // Version newer than supported is rejected.

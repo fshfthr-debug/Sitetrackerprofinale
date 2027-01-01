@@ -707,7 +707,7 @@ describe('Planning — native persistence, cloning and migration to schema v12',
     expect(doc.state.planning.paymentCertificates).toEqual([]);
   });
 
-  it('migrates a v10 drawing to v12 with default planning and preserved estimates, BOQ and rate snapshots', () => {
+  it('migrates a v10 drawing to v13 with default planning and preserved estimates, BOQ and rate snapshots', () => {
     const doc = new DrawingDocument({ name: 'v10 source', units: 'm', boq: fx.boq, costing: fx.costing, planning: fx.planning });
     const raw = serializeDocument(doc);
     const v10 = { ...raw, version: 10, planning: undefined };
@@ -715,7 +715,7 @@ describe('Planning — native persistence, cloning and migration to schema v12',
     expect(mig.migrated).toBe(true);
     expect(mig.raw.version).toBe(13);
     const parsed = parseNativeJson(JSON.stringify(v10));
-    expect(parsed.warnings.some((w) => /migrated from v10 to v12/i.test(w))).toBe(true);
+    expect(parsed.warnings.some((w) => /migrated from v10 to v13/i.test(w))).toBe(true);
     const planning = parsed.doc.state.planning;
     expect(planning.activities).toEqual([]);
     expect(planning.dependencies).toEqual([]);

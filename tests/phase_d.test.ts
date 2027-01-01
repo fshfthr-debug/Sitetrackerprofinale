@@ -728,9 +728,9 @@ describe('Phase D data integrity — authoritative corridor quantities and BOQ r
 
     doc.setUnits('km');
     const scaled = doc.getAssembly('asm')!;
-    expect(scaled.widthTapers[0].leftHalfWidth).toBeCloseTo(0.0035, 12);
-    expect(scaled.widthTapers[1].leftHalfWidth).toBeCloseTo(0.005, 12);
-    expect(scaled.widthTapers[1].station).toBeCloseTo(length / 1000, 12);
+    expect(scaled.widthTapers[0].leftHalfWidth).toBeCloseTo(3.5, 12);
+    expect(scaled.widthTapers[1].leftHalfWidth).toBeCloseTo(5, 12);
+    expect(scaled.widthTapers[1].station).toBeCloseTo(length, 12);
   });
 
   it('setUnits rescales corridor quantities and makes the saved BOQ stale until regenerated', () => {
@@ -742,15 +742,15 @@ describe('Phase D data integrity — authoritative corridor quantities and BOQ r
     const layerVol = before.quantities!.layers[0].volume;
     doc.setUnits('km');
     const after = doc.getCorridor('cor1')!;
-    expect(after.earthwork!.cutVolume!).toBeCloseTo(cut * 1e-9, 12);
-    expect(after.quantities!.pavementPlanArea!).toBeCloseTo(area * 1e-6, 12);
-    expect(after.quantities!.layers[0].volume).toBeCloseTo(layerVol * 1e-9, 12);
+    expect(after.earthwork!.cutVolume!).toBeCloseTo(cut, 12);
+    expect(after.quantities!.pavementPlanArea!).toBeCloseTo(area, 12);
+    expect(after.quantities!.layers[0].volume).toBeCloseTo(layerVol, 12);
     expect(doc.isBoqStale()).toBe(true);
     doc.setBoq(generateBoq(doc));
     expect(doc.isBoqStale()).toBe(false);
     const pv = doc.state.boq.find((i) => i.code === 'PV-BASE')!;
     expect(pv.unit).toBe('km3');
-    expect(pv.quantity).toBeCloseTo(layerVol * 1e-9, 12);
+    expect(pv.quantity).toBeCloseTo(layerVol, 12);
   });
 });
 

@@ -58,6 +58,8 @@ export function SurveyTerrainPanel() {
   const surfaces = doc.orderedSurfaces();
   const selectedId = engine.selectedSurfaceId && doc.state.surfaces.has(engine.selectedSurfaceId) ? engine.selectedSurfaceId : surfaces[0]?.id ?? null;
   const selected = selectedId ? doc.getSurface(selectedId) ?? null : null;
+  const surfaceUnits = selected?.units ?? doc.state.units;
+  const verticalUnit = selected?.metadata.verticalUnit ?? doc.state.units;
   const surveyCount = engine.surveyPointCount();
   const existingId = exId && doc.state.surfaces.has(exId) ? exId : surfaces[0]?.id ?? '';
   const proposedId = prId && doc.state.surfaces.has(prId) ? prId : surfaces[1]?.id ?? surfaces[0]?.id ?? '';
@@ -271,7 +273,7 @@ export function SurveyTerrainPanel() {
         {selected?.contours && (
           <>
             <div className="muted small" style={{ marginTop: 3 }}>
-              {selected.contours.lines.length} line(s), interval {selected.contours.interval}, index {selected.contours.indexInterval}{selected.contours.smoothed ? `, smoothed copy (${selected.contours.smoothIterations})` : ''}.
+              {selected.contours.lines.length} line(s), interval {selected.contours.interval} {verticalUnit}, index {selected.contours.indexInterval}{selected.contours.smoothed ? `, smoothed copy (${selected.contours.smoothIterations})` : ''}.
             </div>
             <div style={{ display: 'flex', gap: 4, marginTop: 3 }}>
               <button className="rb-mini" onClick={() => exportContours('geojson')}>Export GeoJSON</button>
@@ -303,12 +305,12 @@ export function SurveyTerrainPanel() {
         </div>
         {profile?.ok && (
           <div style={{ marginTop: 3 }}>
-            <div className="muted small">Length {profile.length.toFixed(3)} · stations {profile.samples.length} · elev {profile.minZ === null ? 'n/a' : `${profile.minZ.toFixed(2)}…${profile.maxZ!.toFixed(2)}`}{profile.outsideCount ? ` · ${profile.outsideCount} outside` : ''}</div>
+            <div className="muted small">Length {profile.length.toFixed(3)} {surfaceUnits} · stations {profile.samples.length} · elev {profile.minZ === null ? 'n/a' : `${profile.minZ.toFixed(2)}…${profile.maxZ!.toFixed(2)} ${verticalUnit}`}{profile.outsideCount ? ` · ${profile.outsideCount} outside` : ''}</div>
             {/* Basic profile plot */}
             <ProfileChart profile={profile} />
             <div className="muted small" style={{ maxHeight: 90, overflowY: 'auto', fontFamily: 'monospace' }}>
               {profile.samples.slice(0, 20).map((p) => (
-                <div key={p.station}>S {p.station.toFixed(2)} → {p.z === null ? 'outside' : p.z.toFixed(3)}</div>
+                <div key={p.station}>S {p.station.toFixed(2)} {surfaceUnits} → {p.z === null ? 'outside' : `${p.z.toFixed(3)} ${verticalUnit}`}</div>
               ))}
               {profile.samples.length > 20 && <div>… {profile.samples.length - 20} more</div>}
             </div>
@@ -325,7 +327,7 @@ export function SurveyTerrainPanel() {
             <div className="muted small">{sections.sections.length} section(s).</div>
             <div className="muted small" style={{ maxHeight: 90, overflowY: 'auto', fontFamily: 'monospace' }}>
               {sections.sections.slice(0, 6).map((cs) => (
-                <div key={cs.station}>S {cs.station.toFixed(2)}: {cs.samples.map((p) => `${p.offset}:${p.z === null ? '—' : p.z.toFixed(2)}`).join(' ')}</div>
+                <div key={cs.station}>S {cs.station.toFixed(2)} {surfaceUnits}: {cs.samples.map((p) => `${p.offset} ${surfaceUnits}:${p.z === null ? '—' : `${p.z.toFixed(2)} ${verticalUnit}`}`).join(' ')}</div>
               ))}
             </div>
             <button className="rb-mini" style={{ marginTop: 3 }} onClick={exportSections}>Export sections CSV</button>

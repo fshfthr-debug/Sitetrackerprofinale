@@ -49,7 +49,7 @@ describe('Civil document model and native v5 persistence', () => {
     expect(loaded.getProfile(p.id)!.alignmentId).toBe(a.id);
   });
 
-  it('migrates v4 files to v12 with empty alignments/profiles', () => {
+  it('migrates v4 files to v13 with empty alignments/profiles', () => {
     const v4 = {
       format: 'SiteTrackerPro.Drawing',
       version: 4,
@@ -72,7 +72,7 @@ describe('Civil document model and native v5 persistence', () => {
     expect(mig.raw.alignments).toEqual([]);
     expect(mig.raw.profiles).toEqual([]);
     const { doc, warnings } = parseNativeJson(JSON.stringify(v4));
-    expect(warnings.some((w) => /migrated from v4 to v12/i.test(w))).toBe(true);
+    expect(warnings.some((w) => /migrated from v4 to v13/i.test(w))).toBe(true);
     expect(doc.state.alignments.size).toBe(0);
     expect(doc.state.profiles.size).toBe(0);
   });

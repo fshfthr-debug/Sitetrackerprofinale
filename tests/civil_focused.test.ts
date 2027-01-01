@@ -140,7 +140,7 @@ describe('Phase 7 focused civil tests', () => {
     expect(looseResults[0]).toMatchObject({ rule: 'Minimum crest K', status: 'pass' });
   });
 
-  it('migrates a v5 drawing to v12 with empty criteria', () => {
+  it('migrates a v5 drawing to v13 with empty criteria', () => {
     const v5 = {
       format: 'SiteTrackerPro.Drawing',
       version: 5,
@@ -167,7 +167,7 @@ describe('Phase 7 focused civil tests', () => {
     expect(mig.raw.criteria).toEqual([]);
     expect(mig.raw.criteriaOrder).toEqual([]);
     const { doc, warnings } = parseNativeJson(JSON.stringify(v5));
-    expect(warnings.some((w) => /migrated from v5 to v12/i.test(w))).toBe(true);
+    expect(warnings.some((w) => /migrated from v5 to v13/i.test(w))).toBe(true);
     expect(doc.orderedCriteria()).toHaveLength(0);
   });
 

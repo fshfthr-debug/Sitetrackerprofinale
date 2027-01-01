@@ -6,7 +6,7 @@ import type { VerticalProfile } from './vertical';
 import { profileElevationAt } from './vertical';
 import type { TerrainSurface } from './terrain';
 import { indexSurface } from './tin';
-import { isLengthUnit, TO_METERS } from './units';
+import { isLengthUnit, TO_METERS, type LengthUnit } from './units';
 import { engineeringCrsErrors, tryDescribeCrs } from './crs';
 
 /**
@@ -113,7 +113,7 @@ export interface CorridorQuantities {
 export interface Corridor {
   id: string;
   name: string;
-  units: string;
+  units: LengthUnit;
   calculationVersion: number;
   alignmentId: string | null;
   profileId: string | null;
@@ -311,7 +311,7 @@ export function sanitizeCorridor(raw: unknown, warnings: string[]): Corridor | n
   const tol = typeof cs.integrationTolerance === 'number' && Number.isFinite(cs.integrationTolerance) ? cs.integrationTolerance : 0.001;
   const maxSub = typeof cs.maxSubdivisions === 'number' && Number.isFinite(cs.maxSubdivisions) ? cs.maxSubdivisions : 6;
   const corridor = createCorridor(r.id, (r.name as string).trim(), {
-    units: typeof r.units === 'string' ? r.units : 'm',
+    units: isLengthUnit(r.units) ? r.units : 'm',
     calculationVersion: typeof r.calculationVersion === 'number' && Number.isFinite(r.calculationVersion) ? r.calculationVersion : 0,
     alignmentId: str(r.alignmentId),
     profileId: str(r.profileId),
@@ -786,7 +786,7 @@ function computeSection(
   return { centerZ, cutArea: Number.isFinite(cutArea) ? cutArea : 0, fillArea: Number.isFinite(fillArea) ? fillArea : 0, terrainCoverage, sampleCount, converged, integrationMethod, pt, secErrors, secWarnings };
 }
 
-function convertProfileUnits(p: VerticalProfile, factor: number, targetUnits: string): VerticalProfile {
+function convertProfileUnits(p: VerticalProfile, factor: number, targetUnits: LengthUnit): VerticalProfile {
   return {
     ...p,
     units: targetUnits,
@@ -803,11 +803,11 @@ function convertProfileUnits(p: VerticalProfile, factor: number, targetUnits: st
   };
 }
 
-function convertSurfaceUnits(s: TerrainSurface, factor: number, targetUnits: string): TerrainSurface {
+function convertSurfaceUnits(s: TerrainSurface, factor: number, targetUnits: LengthUnit): TerrainSurface {
   const scale = (p: { x: number; y: number }) => ({ ...p, x: p.x * factor, y: p.y * factor });
   return {
     ...s,
-    units: targetUnits as TerrainSurface['units'],
+    units: targetUnits,
     points: s.points.map((p) => ({ ...p, x: p.x * factor, y: p.y * factor, z: p.z * factor })),
     breaklines: s.breaklines.map((b) => ({ ...b, vertices: b.vertices.map(scale) })),
     boundary: s.boundary ? { ...s.boundary, vertices: s.boundary.vertices.map(scale) } : null,
@@ -816,7 +816,7 @@ function convertSurfaceUnits(s: TerrainSurface, factor: number, targetUnits: str
   };
 }
 
-function convertAssemblyUnits(a: RoadAssembly, factor: number, targetUnits: string): RoadAssembly {
+function convertAssemblyUnits(a: RoadAssembly, factor: number, targetUnits: LengthUnit): RoadAssembly {
   return {
     ...a,
     units: targetUnits,
@@ -991,7 +991,7 @@ export function generateCorridor(
   let workProfile = profile;
   let workSurface = surface;
   let workAssembly = assembly;
-  let alignmentUnits = 'm';
+  let alignmentUnits: LengthUnit = 'm';
   if (alignment) {
     if (!isLengthUnit(alignment.units)) {
       errors.push(`Alignment units "${alignment.units}" are not supported.`);

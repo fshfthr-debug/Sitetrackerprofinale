@@ -88,7 +88,7 @@ describe('Native v8 persistence (Phase 8)', () => {
     expect(loaded.getCorridor(c.id)!.assemblyId).toBe(a.id);
   });
 
-  it('migrates a v6 drawing to v12 with empty assemblies/corridors', () => {
+  it('migrates a v6 drawing to v13 with empty assemblies/corridors', () => {
     const v6 = {
       format: 'SiteTrackerPro.Drawing',
       version: 6,
@@ -117,12 +117,12 @@ describe('Native v8 persistence (Phase 8)', () => {
     expect(mig.raw.assemblies).toEqual([]);
     expect(mig.raw.corridors).toEqual([]);
     const { doc, warnings } = parseNativeJson(JSON.stringify(v6));
-    expect(warnings.some((w) => /migrated from v6 to v12/i.test(w))).toBe(true);
+    expect(warnings.some((w) => /migrated from v6 to v13/i.test(w))).toBe(true);
     expect(doc.state.assemblies.size).toBe(0);
     expect(doc.state.corridors.size).toBe(0);
   });
 
-  it('migrates a v5 drawing to v12 with empty criteria/assemblies/corridors', () => {
+  it('migrates a v5 drawing to v13 with empty criteria/assemblies/corridors', () => {
     const v5 = {
       format: 'SiteTrackerPro.Drawing',
       version: 5,
@@ -144,7 +144,7 @@ describe('Native v8 persistence (Phase 8)', () => {
       profileOrder: [],
     };
     const { doc, warnings } = parseNativeJson(JSON.stringify(v5));
-    expect(warnings.some((w) => /migrated from v5 to v12/i.test(w))).toBe(true);
+    expect(warnings.some((w) => /migrated from v5 to v13/i.test(w))).toBe(true);
     expect(doc.state.criteria.size).toBe(0);
     expect(doc.state.assemblies.size).toBe(0);
     expect(doc.state.corridors.size).toBe(0);

@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
 import { engine, useEngineVersion } from '../engineInstance';
-import { downloadText, readFileAsDataUrl, safeFileName } from '../actions';
+import { downloadText, safeFileName } from '../actions';
 import {
   MARKUP_STATUSES,
   MARKUP_STATUS_LABELS,
-  MAX_MARKUP_PHOTO_BYTES,
   formatMarkupCoord,
   markupStatusCounts,
-  type MarkupPhoto,
   type MarkupStatus,
 } from '../engine/core/markups';
 
@@ -19,7 +17,6 @@ interface EditorState {
   title: string;
   comment: string;
   status: MarkupStatus;
-  photo: MarkupPhoto | null;
 }
 
 export function MarkupPanel() {
@@ -41,7 +38,6 @@ export function MarkupPanel() {
       title: '',
       comment: '',
       status: 'open',
-      photo: null,
     });
   }, [pending]);
 
@@ -70,7 +66,6 @@ export function MarkupPanel() {
       title: pin.title,
       comment: pin.comment,
       status: pin.status,
-      photo: pin.photo ? { ...pin.photo } : null,
     });
   };
 
@@ -87,7 +82,6 @@ export function MarkupPanel() {
         title: editor.title,
         comment: editor.comment,
         status: editor.status,
-        photo: editor.photo,
       });
       if (!res) {
         setError('Could not save the pin.');
@@ -100,7 +94,6 @@ export function MarkupPanel() {
         title: editor.title,
         comment: editor.comment,
         status: editor.status,
-        photo: editor.photo,
       });
       if (!res) {
         setError('Could not add the pin.');
@@ -110,25 +103,6 @@ export function MarkupPanel() {
     }
     setEditor(null);
     setError(null);
-  };
-
-  const onPhoto = async (file: File | null) => {
-    if (!file || !editor) return;
-    if (!file.type.startsWith('image/')) {
-      setError('Choose an image file (PNG, JPEG, WebP or GIF).');
-      return;
-    }
-    if (file.size > MAX_MARKUP_PHOTO_BYTES) {
-      setError(`Photo is too large. The limit is ${Math.round(MAX_MARKUP_PHOTO_BYTES / (1024 * 1024))} MB.`);
-      return;
-    }
-    try {
-      const dataUrl = await readFileAsDataUrl(file);
-      setError(null);
-      setEditor((prev) => (prev ? { ...prev, photo: { name: file.name, dataUrl } } : prev));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not read the photo.');
-    }
   };
 
   return (
@@ -175,12 +149,6 @@ export function MarkupPanel() {
                   </option>
                 ))}
               </select>
-              {pin.photo && (
-                <div className="markup-photo">
-                  <img src={pin.photo.dataUrl} alt={`Photo for pin ${pin.number}`} />
-                  <span className="muted small">{pin.photo.name}</span>
-                </div>
-              )}
             </div>
             <div className="markup-row-actions">
               <button type="button" className="icon-btn" title="Edit pin" onClick={() => openEdit(pin.id)}>
@@ -240,26 +208,6 @@ export function MarkupPanel() {
                   ))}
                 </select>
               </label>
-              <label className="form-label">
-                Photo (optional)
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0] ?? null;
-                    e.target.value = '';
-                    void onPhoto(file);
-                  }}
-                />
-              </label>
-              {editor.photo && (
-                <div className="markup-photo">
-                  <img src={editor.photo.dataUrl} alt="Selected markup photo" />
-                  <button type="button" className="tb-btn" onClick={() => setEditor({ ...editor, photo: null })}>
-                    Remove photo
-                  </button>
-                </div>
-              )}
               {error && <div className="form-error">{error}</div>}
               <div className="modal-actions">
                 <button type="button" className="tb-btn" onClick={closeEditor}>

@@ -595,7 +595,7 @@ describe('Cost estimation — native persistence and migration (schema v12)', ()
     expect(s.grandTotal).toBeCloseTo(60000 * 1.1 * 1.05 * 1.02 * 1.15, 6);
   });
 
-  it('migrates a v9 drawing to v12 with default cost settings and preserved BOQ', () => {
+  it('migrates a v9 drawing to v13 with default cost settings and preserved BOQ', () => {
     const boq = [makeItem()];
     const v9 = {
       format: 'SiteTrackerPro.Drawing',
@@ -618,7 +618,7 @@ describe('Cost estimation — native persistence and migration (schema v12)', ()
     expect(mig.raw.version).toBe(13);
     expect((mig.raw as any).costing).toBeUndefined();
     const { doc, warnings } = parseNativeJson(JSON.stringify(v9));
-    expect(warnings.some((w) => /migrated from v9 to v12/i.test(w))).toBe(true);
+    expect(warnings.some((w) => /migrated from v9 to v13/i.test(w))).toBe(true);
     expect(doc.state.boq).toEqual(boq);
     expect(doc.state.costing.settings.currency).toBe('ETB');
     expect(doc.state.costing.settings.overheadPct).toBe(0);

@@ -5,6 +5,7 @@ import type { Alignment } from './alignment';
 import { pointAtAlignment, alignmentLength, distanceToStationValue } from './alignment';
 import type { TerrainSurface } from './terrain';
 import { indexSurface } from './tin';
+import { isLengthUnit, type LengthUnit } from './units';
 
 export interface VerticalPoint {
   station: number;
@@ -40,7 +41,7 @@ export interface VerticalProfile {
   id: string;
   name: string;
   alignmentId: string | null;
-  units: string;
+  units: LengthUnit;
   points: VerticalPoint[];
   grades: GradeSegment[];
   curves: VerticalCurve[];
@@ -187,7 +188,7 @@ export function createVerticalProfile(
   id: string,
   name: string,
   alignmentId: string | null = null,
-  units = 'm',
+  units: LengthUnit = 'm',
 ): VerticalProfile {
   const profile: VerticalProfile = {
     id,
@@ -262,7 +263,7 @@ export function sanitizeVerticalProfile(raw: unknown, warnings: string[]): Verti
   const r = raw as Record<string, unknown>;
   if (typeof r.id !== 'string' || !r.id) return null;
   if (typeof r.name !== 'string' || !r.name.trim()) return null;
-  const profile = createVerticalProfile(r.id, (r.name as string).trim(), typeof r.alignmentId === 'string' ? r.alignmentId : (r.alignmentId === null ? null : null), typeof r.units === 'string' ? r.units : 'm');
+  const profile = createVerticalProfile(r.id, (r.name as string).trim(), typeof r.alignmentId === 'string' ? r.alignmentId : (r.alignmentId === null ? null : null), isLengthUnit(r.units) ? r.units : 'm');
   if (Array.isArray(r.points)) {
     profile.points = r.points.filter((p): p is VerticalPoint => !!p && typeof p === 'object' && typeof (p as VerticalPoint).station === 'number' && typeof (p as VerticalPoint).elevation === 'number');
   }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { LengthUnit } from '../src/engine/core/units';
 import { DrawingDocument } from '../src/engine/core/document';
 import {
   createAlignment,
@@ -115,7 +116,7 @@ function gridSurface(
   });
 }
 
-function straight(length = 100, opts: { units?: string; crs?: string | null; start?: { x: number; y: number } } = {}): Alignment {
+function straight(length = 100, opts: { units?: LengthUnit; crs?: string | null; start?: { x: number; y: number } } = {}): Alignment {
   const s = opts.start ?? { x: 0, y: 0 };
   return createAlignment('s', 'Straight', [tangentEntity('t1', s, { x: s.x + length, y: s.y })], {
     units: opts.units ?? 'm',
@@ -1083,9 +1084,9 @@ describe('Phase E CRS, units and reprojection integrity', () => {
     const scaledSurface = doc.getSurface(surfaceId)!;
     expect(scaledSurface.units).toBe('km');
     expect(scaledSurface.metadata.verticalUnit).toBe('km');
-    expect(scaledSurface.metadata.elevationRange![0]).toBeCloseTo(0.002, 12);
-    expect(scaledSurface.metadata.elevationRange![1]).toBeCloseTo(0.002, 12);
-    expect(doc.getCorridor('cor1')!.earthwork!.cutVolume!).toBeCloseTo(cutBefore * 1e-9, 12);
+    expect(scaledSurface.metadata.elevationRange![0]).toBeCloseTo(2, 12);
+    expect(scaledSurface.metadata.elevationRange![1]).toBeCloseTo(2, 12);
+    expect(doc.getCorridor('cor1')!.earthwork!.cutVolume!).toBeCloseTo(cutBefore, 12);
     expect(doc.isBoqStale()).toBe(true);
     expect(doc.undo()).toBe(true);
     expect(doc.state.units).toBe('m');

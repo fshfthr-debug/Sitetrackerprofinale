@@ -93,7 +93,7 @@ describe('Pavement visibility persistence (schema v8)', () => {
     expect((mig.raw as any).viewState).toEqual({ hiddenPavementLayers: [] });
 
     const { doc, warnings } = parseNativeJson(JSON.stringify(v7));
-    expect(warnings.some((w) => /migrated from v7 to v12/i.test(w))).toBe(true);
+    expect(warnings.some((w) => /migrated from v7 to v13/i.test(w))).toBe(true);
     expect(doc.state.viewState.hiddenPavementLayers).toEqual([]);
   });
 });

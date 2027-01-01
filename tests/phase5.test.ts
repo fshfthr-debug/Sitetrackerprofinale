@@ -125,9 +125,9 @@ describe('Phase 5B — CRS engine with proj4js', () => {
     const y1 = before.a.y;
     engine.doc.setUnits('km');
     const after = engine.doc.entityList()[0].geometry as LineGeometry;
-    // Changing units rescales coordinates from metres to kilometres.
-    expect(after.a.x).toBeCloseTo(x1 / 1000, 9);
-    expect(after.a.y).toBeCloseTo(y1 / 1000, 9);
+    // Changing units relabels only; coordinates are not rescaled.
+    expect(after.a.x).toBeCloseTo(x1, 9);
+    expect(after.a.y).toBeCloseTo(y1, 9);
     expect(engine.doc.state.units).toBe('km');
 
     const utm = new DrawingEngine();
@@ -187,7 +187,7 @@ describe('Phase 5A — document foundation', () => {
     expect(mig.migrated).toBe(true);
     expect(mig.raw.version).toBe(13);
     const { doc, warnings } = parseNativeJson(JSON.stringify(v1));
-    expect(warnings.some((w) => /migrated from v1 to v12/i.test(w))).toBe(true);
+    expect(warnings.some((w) => /migrated from v1 to v13/i.test(w))).toBe(true);
     expect(doc.state.crs).toBe('EPSG:32637');
     expect(doc.state.origin).toEqual({ x: 0, y: 0 });
     expect(doc.state.entities.size).toBe(1);

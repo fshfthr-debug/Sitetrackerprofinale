@@ -2637,21 +2637,6 @@ textarea.cost-input {
   padding: 2px 4px;
 }
 
-.markup-photo {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  align-items: flex-start;
-}
-
-.markup-photo img {
-  max-width: 100%;
-  max-height: 140px;
-  border-radius: 4px;
-  border: 1px solid var(--line);
-  object-fit: contain;
-}
-
 .markup-row-actions {
   display: flex;
   flex-direction: column;

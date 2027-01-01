@@ -24,6 +24,7 @@ import { pointInPolygon } from './terrain';
 import type { TerrainSurface } from './terrain';
 import { TinIndex, tinBounds } from './tin';
 import type { Vec2 } from './vec';
+import { isLengthUnit, AREA_UNIT, VOLUME_UNIT, type LengthUnit } from './units';
 
 export type EarthworkMethod = 'grid' | 'tin' | 'both';
 
@@ -31,6 +32,8 @@ export interface EarthworkOptions {
   method?: EarthworkMethod;
   /** Grid cell size in drawing units. Default: max(width, height) / 100 (about 10,000 cells). */
   gridSize?: number;
+  /** Drawing length unit used for the volumes. Default 'm'. Volumes are in cubic drawing units. */
+  units?: LengthUnit;
   /** Optional clipping polygon (drawing coordinates). */
   boundary?: Vec2[] | null;
 }
@@ -51,6 +54,8 @@ export interface EarthworkResult {
   ok: boolean;
   error?: string;
   method: EarthworkMethod;
+  /** Drawing length unit the volumes are expressed in. */
+  units: LengthUnit;
   /** Primary result (grid when method = 'grid' or 'both'; tin when method = 'tin'). */
   primary?: VolumeResult;
   grid?: VolumeResult;
@@ -200,6 +205,7 @@ function tinVolume(
 /** Compare an existing surface with a proposed surface and compute cut/fill volumes. */
 export function computeEarthwork(existing: TerrainSurface, proposed: TerrainSurface, options: EarthworkOptions = {}): EarthworkResult {
   const method: EarthworkMethod = options.method ?? 'both';
+  const units: LengthUnit = options.units ?? 'm';
   const warnings: string[] = [];
   const assumptions: string[] = [
     'Cut is existing ground above proposed design; fill is proposed design above existing ground; net volume = cut - fill.',
@@ -208,7 +214,7 @@ export function computeEarthwork(existing: TerrainSurface, proposed: TerrainSurf
     'Volumes are in cubic drawing units; elevations use the drawing vertical unit. Check horizontal and vertical units before use.',
     'Both methods are approximate volume estimations. They are not a substitute for an engineering-grade design model and independent checking.',
   ];
-  const base = (error: string): EarthworkResult => ({ ok: false, error, method, boundaryClipped: !!(options.boundary && options.boundary.length >= 3), bounds: emptyBounds(), assumptions, warnings });
+  const base = (error: string): EarthworkResult => ({ ok: false, error, method, units, boundaryClipped: !!(options.boundary && options.boundary.length >= 3), bounds: emptyBounds(), assumptions, warnings });
   if (!existing || !existing.triangles.length) return base('The existing surface has no TIN triangles.');
   if (!proposed || !proposed.triangles.length) return base('The proposed surface has no TIN triangles.');
   if (existing.points.some((p) => !Number.isFinite(p.z)) || proposed.points.some((p) => !Number.isFinite(p.z))) {
@@ -217,6 +223,7 @@ export function computeEarthwork(existing: TerrainSurface, proposed: TerrainSurf
   if (options.boundary && options.boundary.length > 0 && options.boundary.length < 3) {
     return base('A clipping boundary needs at least three vertices.');
   }
+  if (!isLengthUnit(units)) return base('Unknown drawing unit.');
   if (method === 'grid' || method === 'both') {
     if (options.gridSize !== undefined && (!Number.isFinite(options.gridSize) || options.gridSize <= 0)) {
       return base('Grid size must be a positive number.');
@@ -237,6 +244,7 @@ export function computeEarthwork(existing: TerrainSurface, proposed: TerrainSurf
   const res: EarthworkResult = {
     ok: true,
     method,
+    units,
     boundaryClipped: !!boundary,
     bounds,
     assumptions,
@@ -263,8 +271,10 @@ export function earthworkReport(result: EarthworkResult, existingName: string, p
     lines.push(`Error: ${result.error ?? 'unknown'}`);
     return lines;
   }
+  const volUnit = VOLUME_UNIT[result.units] ?? 'm³';
+  const areaUnit = AREA_UNIT[result.units] ?? 'm²';
   const fmt = (r: VolumeResult, label: string) => {
-    lines.push(`${label}: area ${r.area.toFixed(3)}, cut ${r.cutVolume.toFixed(3)}, fill ${r.fillVolume.toFixed(3)}, net (cut - fill) ${r.netVolume.toFixed(3)} m³`);
+    lines.push(`${label}: area ${r.area.toFixed(3)} ${areaUnit}, cut ${r.cutVolume.toFixed(3)}, fill ${r.fillVolume.toFixed(3)}, net (cut - fill) ${r.netVolume.toFixed(3)} ${volUnit}`);
   };
   if (result.grid) fmt(result.grid, `Grid method (${result.grid.cellsWithData ?? 0} cells with data of ${result.grid.cells ?? 0})`);
   if (result.tin) fmt(result.tin, `TIN method (${result.tin.trianglesWithData ?? 0} triangles with data of ${result.tin.triangles ?? 0})`);
