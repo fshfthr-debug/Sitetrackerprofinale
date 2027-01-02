@@ -2,7 +2,7 @@ import type { LengthUnit } from './units';
 import type { Vec2 } from './vec';
 
 /** Supported geometry kinds in the v1 CAD foundation. */
-export type EntityType = 'point' | 'line' | 'polyline' | 'circle' | 'arc' | 'text';
+export type EntityType = 'point' | 'line' | 'polyline' | 'circle' | 'arc' | 'text' | 'hatch' | 'dimension';
 
 export interface PointGeometry {
   kind: 'point';
@@ -51,13 +51,45 @@ export interface TextGeometry {
   rotation: number;
 }
 
+export type HatchPattern = 'solid' | 'line' | 'ansi31' | 'cross' | 'grid';
+export const HATCH_PATTERNS: HatchPattern[] = ['solid', 'line', 'ansi31', 'cross', 'grid'];
+
+/** Closed polygon boundary with a fill pattern. Spacing is in drawing units. */
+export interface HatchGeometry {
+  kind: 'hatch';
+  /** Boundary polygon in world coordinates (closing point is implied). */
+  boundary: Vec2[];
+  pattern: HatchPattern;
+  /** Pattern rotation in radians, added to the pattern base angle. */
+  angle: number;
+  /** Distance between pattern lines in drawing units. */
+  spacing: number;
+}
+
+export type DimensionMode = 'aligned' | 'horizontal' | 'vertical';
+export const DIMENSION_MODES: DimensionMode[] = ['aligned', 'horizontal', 'vertical'];
+
+/** Associative linear dimension stored as two measured points and an offset. */
+export interface DimensionGeometry {
+  kind: 'dimension';
+  a: Vec2;
+  b: Vec2;
+  /** Offset of the dimension line from the measured points; sign picks the side. */
+  offset: number;
+  mode: DimensionMode;
+  /** Text height in drawing units. */
+  height: number;
+}
+
 export type Geometry =
   | PointGeometry
   | LineGeometry
   | PolylineGeometry
   | CircleGeometry
   | ArcGeometry
-  | TextGeometry;
+  | TextGeometry
+  | HatchGeometry
+  | DimensionGeometry;
 
 export type RelationshipKind =
   | 'belongs-to'

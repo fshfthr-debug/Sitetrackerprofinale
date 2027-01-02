@@ -1420,6 +1420,11 @@ export class DrawingEngine {
         'Drawing has no CRS. Survey coordinates were imported as local coordinates; no CRS was assigned. Assign a CRS explicitly if the data is georeferenced.',
       );
     }
+    if (res.units && res.units !== doc.state.units) {
+      warnings.push(
+        `Unit check: the survey CSV header states units "${res.units}" but the drawing uses "${doc.state.units}". Coordinates were imported as-is and were not converted (units are labels only). Change the drawing units or check areas and volumes.`,
+      );
+    }
     for (const w of warnings.slice(0, 25)) this.log(w, 'warn');
     if (warnings.length > 25) this.log(`${warnings.length - 25} more warning(s) were not shown.`, 'warn');
     for (const e of errors.slice(0, 25)) this.log(e, 'error');
@@ -2960,10 +2965,15 @@ export class DrawingEngine {
 
   private applyDxfResult(res: DxfImportResult, fileName: string): { ok: boolean; imported: number; warnings: string[] } {
     const warnings: string[] = [];
-    const fallbackUnits: LengthUnit = this.hasActiveSession ? this.doc.state.units : 'm';
+    const activeUnits: LengthUnit | null = this.hasActiveSession ? this.doc.state.units : null;
+    const fallbackUnits: LengthUnit = activeUnits ?? 'm';
     const units: LengthUnit = res.units ?? fallbackUnits;
     if (!res.units) {
       warnings.push(`DXF has no unit information; the current drawing unit "${units}" was used. Check the drawing units.`);
+    } else if (activeUnits && res.units !== activeUnits) {
+      warnings.push(
+        `Unit check: the DXF file states units "${res.units}" ($INSUNITS) but the open drawing uses "${activeUnits}". The imported drawing keeps "${res.units}" and coordinates were not converted (units are labels only). Check areas and volumes.`,
+      );
     }
     warnings.push(...res.warnings);
     const baseName = fileName.replace(/\.[^.]+$/, '') || 'Imported DXF';
@@ -3090,11 +3100,16 @@ export class DrawingEngine {
   importShapefile(
     shp: ArrayBuffer | Uint8Array,
     fileName: string,
-    opts: { dbf?: ArrayBuffer | Uint8Array | null; prj?: string | null } = {},
+    opts: { dbf?: ArrayBuffer | Uint8Array | null; prj?: string | null; crsInput?: string | null } = {},
   ): { ok: boolean; layerIds: string[]; features: number; warnings: string[] } {
     let parsed: GisFormatParseResult;
     try {
-      parsed = parseShapefile(shp, { dbf: opts.dbf, prj: opts.prj, name: fileName.replace(/\.[^.]+$/, '') || 'Shapefile' });
+      parsed = parseShapefile(shp, {
+        dbf: opts.dbf,
+        prj: opts.prj,
+        crsInput: opts.crsInput,
+        name: fileName.replace(/\.[^.]+$/, '') || 'Shapefile',
+      });
     } catch (err) {
       const msg = `Shapefile import failed: ${err instanceof Error ? err.message : String(err)}`;
       this.log(msg, 'error');

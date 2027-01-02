@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import type { DrawingDocument } from '../engine/core/document';
-import { geometryBBox, sampleGeometry } from '../engine/core/geometry';
+import { geometryBBox, geometrySegments, sampleGeometry } from '../engine/core/geometry';
 import { gisLayerDisplay, type GisGeometry } from '../engine/core/gis';
 import type { TerrainSurface } from '../engine/core/terrain';
 import { isCorridorStale } from '../engine/core/corridor';
@@ -32,6 +32,9 @@ export interface Drawing3DBounds {
 export interface BuiltDrawing3D {
   group: THREE.Group;
   bounds: Drawing3DBounds;
+  /** World offset of the centred 3D scene: sceneX = worldX - centerX, sceneZ = centerY - worldY. */
+  centerX: number;
+  centerY: number;
   entityCount: number;
   surfaceCount: number;
   elevationRange: [number, number] | null;
@@ -92,7 +95,10 @@ function corridorSolidMaterial(color: THREE.Color): THREE.MeshStandardMaterial {
   });
 }
 
-export function buildDrawingGroup(doc: DrawingDocument, options: { selectedSurfaceId?: string | null } = {}): BuiltDrawing3D {
+export function buildDrawingGroup(
+  doc: DrawingDocument,
+  options: { selectedSurfaceId?: string | null; selectedEntityIds?: string[] } = {},
+): BuiltDrawing3D {
   const bounds = { minX: 0, minY: 0, maxX: 0, maxY: 0, empty: true };
   const linesByColor = new Map<string, number[]>();
   const pointsByColor = new Map<string, number[]>();
@@ -125,6 +131,12 @@ export function buildDrawingGroup(doc: DrawingDocument, options: { selectedSurfa
       // Elevation is visualised on +Y. The document entity is not changed.
       arr.push(g.x, g.z ?? 0.05, -g.y);
       pointsByColor.set(color, arr);
+      continue;
+    }
+    if (g.kind === 'hatch' || g.kind === 'dimension') {
+      const arr = linesByColor.get(color) ?? [];
+      for (const [a, b] of geometrySegments(g)) addSegment(arr, a.x, -a.y, b.x, -b.y, 0);
+      linesByColor.set(color, arr);
       continue;
     }
     const pts = sampleGeometry(g, 128);
@@ -544,6 +556,7 @@ export function buildDrawingGroup(doc: DrawingDocument, options: { selectedSurfa
         geom.computeVertexNormals();
         const mat = corridorSolidMaterial(new THREE.Color(c.status === 'error' ? '#ff9c9c' : '#4fb3a8'));
         const mesh = new THREE.Mesh(geom, mat);
+        mesh.userData.corridorId = c.id;
         mesh.renderOrder = 2;
         solidGroup.add(mesh);
       } else {
@@ -592,6 +605,7 @@ export function buildDrawingGroup(doc: DrawingDocument, options: { selectedSurfa
           const mesh = new THREE.Mesh(geom, mat);
           const layerKey = `${c.id}:${layers[li].id}`;
           mesh.userData.pavementLayer = layerKey;
+          mesh.userData.corridorId = c.id;
           if (!legendLayers.has(layerKey)) legendLayers.set(layerKey, { id: layerKey, name: layers[li].name, color, thickness: layers[li].thickness, unit: asm?.units ?? c.units });
           mesh.renderOrder = 2;
           solidGroup.add(mesh);
@@ -603,6 +617,39 @@ export function buildDrawingGroup(doc: DrawingDocument, options: { selectedSurfa
     group.add(solidGroup);
   }
 
+  // ---- Selected entity highlight -------------------------------------------
+  const selectedIds = new Set(options.selectedEntityIds ?? []);
+  if (selectedIds.size) {
+    const highlight = new THREE.Group();
+    highlight.name = 'SelectionHighlight';
+    const hlLines: number[] = [];
+    const hlPoints: number[] = [];
+    for (const e of doc.state.entities.values()) {
+      if (!selectedIds.has(e.id) || !doc.isEntityVisible(e)) continue;
+      const g = e.geometry;
+      if (g.kind === 'point') {
+        hlPoints.push(g.x - cx, g.z ?? 0.05, -(g.y - cy));
+        continue;
+      }
+      if (g.kind === 'text') continue;
+      const pts = sampleGeometry(g, 128);
+      for (let i = 0; i < pts.length - 1; i++) {
+        addSegment(hlLines, pts[i].x, -pts[i].y, pts[i + 1].x, -pts[i + 1].y, 0);
+      }
+    }
+    if (hlLines.length) {
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(hlLines), 3));
+      highlight.add(new THREE.LineSegments(geom, new THREE.LineBasicMaterial({ color: '#ffd84d' })));
+    }
+    if (hlPoints.length) {
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(hlPoints), 3));
+      highlight.add(new THREE.Points(geom, new THREE.PointsMaterial({ color: '#ffd84d', size: 9, sizeAttenuation: false })));
+    }
+    if (highlight.children.length) group.add(highlight);
+  }
+
   return {
     group,
     bounds: {
@@ -611,6 +658,8 @@ export function buildDrawingGroup(doc: DrawingDocument, options: { selectedSurfa
       maxX: bounds.maxX - cx,
       maxY: bounds.maxY - cy,
     },
+    centerX: cx,
+    centerY: cy,
     entityCount: doc.state.entities.size,
     surfaceCount,
     elevationRange,

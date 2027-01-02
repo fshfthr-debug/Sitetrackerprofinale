@@ -44,6 +44,7 @@ import { sanitizeRoadAssembly, type RoadAssembly } from './assembly';
 import { sanitizeCorridor, type Corridor } from './corridor';
 import type { BoqItem } from './boq';
 import type { AttributeRecord } from './document';
+import { sanitizeBlocks, type BlockDef } from './blocks';
 import { sanitizeMarkups, type MarkupPin } from './markups';
 import { sanitizeCosting, type CostingState } from './costing';
 import { sanitizePlanning } from './planningSanitize';
@@ -110,6 +111,8 @@ export interface NativeDrawing {
   attributeRecords?: AttributeRecord[];
   /** Markup pins. Optional for v13 compatibility. */
   markups?: MarkupPin[];
+  /** Block definitions. Optional in v13 files; missing blocks load as an empty library. */
+  blocks?: BlockDef[];
 }
 
 /** Migration steps: each entry upgrades the raw object from the keyed version to key + 1. */
@@ -248,6 +251,7 @@ export function serializeDocument(doc: DrawingDocument): NativeDrawing {
     corridorOrder: [...s.corridorOrder],
     attributeRecords: s.attributeRecords.map((r) => ({ ...r, data: { ...r.data } })),
     markups: s.markups.map((m) => ({ ...m })),
+    blocks: doc.orderedBlocks().map((b) => JSON.parse(JSON.stringify(b)) as BlockDef),
     audit: s.audit.slice(-200).map((a) => ({ ...a })),
     viewState: {
       hiddenPavementLayers: [...s.viewState.hiddenPavementLayers],
@@ -604,6 +608,7 @@ export function documentFromNative(raw: unknown): { doc: DrawingDocument; warnin
   const planning = sanitizePlanning(data.planning, warnings);
   const progress = sanitizeProgress(data.progress, warnings);
   const markups = sanitizeMarkups(data.markups);
+  const blocks = sanitizeBlocks(data.blocks, warnings);
   const attributeRecords = Array.isArray(data.attributeRecords)
     ? data.attributeRecords.filter((r) => r && typeof r === 'object' && typeof (r as AttributeRecord).id === 'string' && typeof (r as AttributeRecord).kind === 'string')
         .map((r) => ({ ...(r as AttributeRecord), data: { ...(r as AttributeRecord).data } }))
@@ -654,6 +659,7 @@ export function documentFromNative(raw: unknown): { doc: DrawingDocument; warnin
     progress,
     attributeRecords,
     markups,
+    blocks,
   });
 
   return { doc, warnings };

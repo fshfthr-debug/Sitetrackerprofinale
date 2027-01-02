@@ -16,6 +16,10 @@ export function translateGeometry(g: Geometry, delta: Vec2): Geometry {
       return { ...g, c: add(g.c, delta) };
     case 'text':
       return { ...g, at: add(g.at, delta) };
+    case 'hatch':
+      return { ...g, boundary: g.boundary.map((p) => add(p, delta)) };
+    case 'dimension':
+      return { ...g, a: add(g.a, delta), b: add(g.b, delta) };
   }
 }
 
@@ -52,6 +56,18 @@ export function rotateGeometry(g: Geometry, center: Vec2, angle: number): Geomet
         at: rotateAround(g.at, center, angle),
         rotation: g.rotation + angle,
       };
+    case 'hatch':
+      return {
+        ...g,
+        boundary: g.boundary.map((p) => rotateAround(p, center, angle)),
+        angle: g.angle + angle,
+      };
+    case 'dimension':
+      return {
+        ...g,
+        a: rotateAround(g.a, center, angle),
+        b: rotateAround(g.b, center, angle),
+      };
   }
 }
 
@@ -77,6 +93,14 @@ export function scaleGeometry(g: Geometry, center: Vec2, factor: number): Geomet
       const p = s(g.at);
       return { ...g, at: p, height: g.height * factor };
     }
+    case 'hatch':
+      return {
+        ...g,
+        boundary: g.boundary.map(s),
+        spacing: g.spacing * Math.abs(factor),
+      };
+    case 'dimension':
+      return { ...g, a: s(g.a), b: s(g.b), offset: g.offset * factor, height: g.height * Math.abs(factor) };
   }
 }
 
@@ -122,6 +146,18 @@ export function mirrorGeometry(g: Geometry, p1: Vec2, p2: Vec2): Geometry {
       // Keep text readable (MIRRTEXT=0 behaviour).
       return { ...g, at, rotation: normAngle(2 * axisAngle - g.rotation) };
     }
+    case 'hatch':
+      return {
+        ...g,
+        boundary: g.boundary.map((p) => mirrorPoint(p, p1, p2)),
+        angle: 2 * axisAngle - g.angle,
+      };
+    case 'dimension':
+      return {
+        ...g,
+        a: mirrorPoint(g.a, p1, p2),
+        b: mirrorPoint(g.b, p1, p2),
+      };
   }
 }
 

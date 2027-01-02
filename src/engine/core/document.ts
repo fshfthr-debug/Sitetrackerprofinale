@@ -44,6 +44,7 @@ import {
   type MarkupPinInput,
   type MarkupPinPatch,
 } from './markups';
+import { cloneBlock, createBlock, type BlockDef, type BlockEntityDef } from './blocks';
 
 export interface AuditEntry {
   at: string;
@@ -115,6 +116,8 @@ export interface DocState {
   attributeRecords: AttributeRecord[];
   /** Numbered review pins with comments and status. */
   markups: MarkupPin[];
+  /** Named block definitions for repeated inserts. */
+  blocks: Map<string, BlockDef>;
   createdAt: string;
   modifiedAt: string;
 }
@@ -289,6 +292,7 @@ export interface DocumentInit {
   corridorOrder?: string[];
   attributeRecords?: AttributeRecord[];
   markups?: MarkupPin[];
+  blocks?: BlockDef[];
   createdAt?: string;
   modifiedAt?: string;
   audit?: AuditEntry[];
@@ -418,6 +422,7 @@ export class DrawingDocument {
         ? init.attributeRecords.map((r) => ({ ...r, data: { ...r.data } }))
         : [],
       markups: (init.markups ?? []).map((m) => ({ ...m })),
+      blocks: new Map((init.blocks ?? []).filter((b) => b && b.id && b.name).map((b) => [b.id, cloneBlock(b)])),
       audit: init.audit ? init.audit.slice(-500) : [],
       viewState: {
         hiddenPavementLayers: Array.isArray(init.viewState?.hiddenPavementLayers)
@@ -478,6 +483,7 @@ export class DrawingDocument {
       progress: cloneProgress(s.progress),
       attributeRecords: s.attributeRecords.map((r) => ({ ...r, data: { ...r.data } })),
       markups: s.markups.map((m) => ({ ...m })),
+      blocks: new Map(Array.from(s.blocks, ([id, b]) => [id, cloneBlock(b)])),
     };
   }
 
@@ -1470,6 +1476,48 @@ export class DrawingDocument {
       from: rec.targetCrs,
       to: restoreCrs ?? undefined,
     };
+  }
+
+  // ---- Blocks ------------------------------------------------------------
+
+  getBlock(id: string): BlockDef | undefined {
+    return this.state.blocks.get(id);
+  }
+
+  getBlockByName(name: string): BlockDef | undefined {
+    const lower = name.trim().toLowerCase();
+    for (const b of this.state.blocks.values()) if (b.name.toLowerCase() === lower) return b;
+    return undefined;
+  }
+
+  orderedBlocks(): BlockDef[] {
+    return Array.from(this.state.blocks.values());
+  }
+
+  /** Define or replace a block by name (one undo step). */
+  defineBlock(name: string, base: { x: number; y: number }, entities: BlockEntityDef[], label = 'Define block'): BlockDef {
+    const clean = name.trim();
+    if (!clean) throw new Error('Block name cannot be empty.');
+    return this.run(label, () => {
+      this.touch();
+      const existing = this.getBlockByName(clean);
+      const block: BlockDef = existing
+        ? { ...createBlock(clean, base, entities), id: existing.id }
+        : createBlock(clean, base, entities);
+      this.state.blocks = new Map(this.state.blocks).set(block.id, block);
+      return block;
+    });
+  }
+
+  removeBlock(id: string): boolean {
+    if (!this.state.blocks.has(id)) return false;
+    return this.run('Remove block', () => {
+      this.touch();
+      const next = new Map(this.state.blocks);
+      next.delete(id);
+      this.state.blocks = next;
+      return true;
+    });
   }
 
   // ---- Terrain surfaces ---------------------------------------------------

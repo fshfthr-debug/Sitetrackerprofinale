@@ -22,11 +22,14 @@ import {
 import type {
   ArcGeometry,
   CircleGeometry,
+  DimensionGeometry,
   Geometry,
+  HatchGeometry,
   LineGeometry,
   PolylineGeometry,
   TextGeometry,
 } from './types';
+import { formatLength, type LengthUnit } from './units';
 
 export const EMPTY_BBOX: BBox = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
 
@@ -108,18 +111,250 @@ export function geometryBBox(g: Geometry): BBox {
       return bboxFromPoints(pts);
     }
     case 'text': {
-      const w = Math.max(g.text.length, 1) * g.height * 0.62;
+      const { width: w, height: totalH } = textBlockSize(g.text, g.height);
       const c = Math.cos(g.rotation);
       const s = Math.sin(g.rotation);
+      // Local box: x from 0 to w, y from -totalH+height (top line sits on baseline at y=0) to height.
+      const y0 = -(totalH - g.height);
       const corners: Vec2[] = [
-        [0, 0],
-        [w, 0],
+        [0, y0],
+        [w, y0],
         [w, g.height],
         [0, g.height],
       ].map(([x, y]) => ({ x: g.at.x + x * c - y * s, y: g.at.y + x * s + y * c }));
       return bboxFromPoints(corners);
     }
+    case 'hatch':
+      return g.boundary.length ? bboxFromPoints(g.boundary) : { ...EMPTY_BBOX };
+    case 'dimension': {
+      const parts = dimensionParts(g, 'm');
+      const pts: Vec2[] = [];
+      for (const [p, q] of parts.lines) {
+        pts.push(p, q);
+      }
+      if (parts.text) {
+        const t = parts.text;
+        const w = Math.max(t.text.length, 1) * t.height * 0.62;
+        const c = Math.cos(t.rotation);
+        const s = Math.sin(t.rotation);
+        const x0 = -w / 2;
+        for (const [x, y] of [[x0, -t.height * 0.25], [x0 + w, -t.height * 0.25], [x0 + w, t.height * 0.85], [x0, t.height * 0.85]] as [number, number][]) {
+          pts.push({ x: t.at.x + x * c - y * s, y: t.at.y + x * s + y * c });
+        }
+      }
+      if (!pts.length) return { ...EMPTY_BBOX };
+      return bboxFromPoints(pts);
+    }
   }
+}
+
+/** Lines of a (possibly multi-line) text value. */
+export function textLines(text: string): string[] {
+  return String(text).split(/\r\n|\r|\n/);
+}
+
+/** Approximate rendered size of multi-line text: widest line and total block height. */
+export function textBlockSize(text: string, height: number): { width: number; height: number } {
+  const lines = textLines(text);
+  const longest = lines.reduce((m, l) => Math.max(m, l.length), 1);
+  const lineHeight = height * 1.35;
+  return { width: longest * height * 0.62, height: height + Math.max(0, lines.length - 1) * lineHeight };
+}
+
+/** Vertical distance between text lines in drawing units. */
+export function textLineHeight(height: number): number {
+  return height * 1.35;
+}
+
+/** Measured value of a dimension in drawing units. */
+export function dimensionValue(g: DimensionGeometry): number {
+  if (g.mode === 'horizontal') return Math.abs(g.b.x - g.a.x);
+  if (g.mode === 'vertical') return Math.abs(g.b.y - g.a.y);
+  return dist(g.a, g.b);
+}
+
+export interface DimensionParts {
+  /** Extension lines, dimension line and tick marks, in world coordinates. */
+  lines: [Vec2, Vec2][];
+  text: { text: string; at: Vec2; rotation: number; height: number; value: number };
+}
+
+/** Derive the drawn lines and text placement of a dimension. */
+export function dimensionParts(g: DimensionGeometry, unit: LengthUnit): DimensionParts {
+  const lines: [Vec2, Vec2][] = [];
+  const h = Math.max(g.height, 1e-9);
+  const overshoot = h * 0.6;
+  const gap = h * 0.25;
+  let start: Vec2;
+  let end: Vec2;
+  let extA: Vec2;
+  let extB: Vec2;
+  let angle = 0;
+
+  if (g.mode === 'aligned') {
+    const dx = g.b.x - g.a.x;
+    const dy = g.b.y - g.a.y;
+    const L = Math.hypot(dx, dy);
+    const ux = L > EPS ? dx / L : 1;
+    const uy = L > EPS ? dy / L : 0;
+    const nx = -uy;
+    const ny = ux;
+    const off = g.offset;
+    start = { x: g.a.x + nx * off, y: g.a.y + ny * off };
+    end = { x: g.b.x + nx * off, y: g.b.y + ny * off };
+    extA = { x: g.a.x + nx * (off + Math.sign(off || 0) * overshoot), y: g.a.y + ny * (off + Math.sign(off || 0) * overshoot) };
+    extB = { x: g.b.x + nx * (off + Math.sign(off || 0) * overshoot), y: g.b.y + ny * (off + Math.sign(off || 0) * overshoot) };
+    angle = Math.atan2(uy, ux);
+  } else if (g.mode === 'horizontal') {
+    const y = g.offset >= 0 ? Math.max(g.a.y, g.b.y) + g.offset : Math.min(g.a.y, g.b.y) + g.offset;
+    const dir = Math.sign(g.offset || 0) || 1;
+    start = { x: g.a.x, y };
+    end = { x: g.b.x, y };
+    extA = { x: g.a.x, y: y + dir * overshoot };
+    extB = { x: g.b.x, y: y + dir * overshoot };
+    angle = 0;
+  } else {
+    const x = g.offset >= 0 ? Math.max(g.a.x, g.b.x) + g.offset : Math.min(g.a.x, g.b.x) + g.offset;
+    const dir = Math.sign(g.offset || 0) || 1;
+    start = { x, y: g.a.y };
+    end = { x, y: g.b.y };
+    extA = { x: x + dir * overshoot, y: g.a.y };
+    extB = { x: x + dir * overshoot, y: g.b.y };
+    angle = Math.PI / 2;
+  }
+
+  // Extension lines start at a small gap from the measured points.
+  const extLine = (from: Vec2, dimPt: Vec2, over: Vec2) => {
+    const d = dist(from, dimPt);
+    const ux = d > EPS ? (dimPt.x - from.x) / d : 0;
+    const uy = d > EPS ? (dimPt.y - from.y) / d : 0;
+    const a = { x: from.x + ux * Math.min(gap, d), y: from.y + uy * Math.min(gap, d) };
+    lines.push([a, over]);
+  };
+  extLine(g.a, start, extA);
+  extLine(g.b, end, extB);
+  lines.push([start, end]);
+
+  // Architectural ticks at both ends of the dimension line.
+  const tickLen = h * 0.6;
+  const ta = angle + Math.PI / 4;
+  const tb = angle - Math.PI / 4;
+  for (const p of [start, end]) {
+    lines.push([
+      { x: p.x - Math.cos(ta) * tickLen, y: p.y - Math.sin(ta) * tickLen },
+      { x: p.x + Math.cos(ta) * tickLen, y: p.y + Math.sin(ta) * tickLen },
+    ]);
+    lines.push([
+      { x: p.x - Math.cos(tb) * tickLen, y: p.y - Math.sin(tb) * tickLen },
+      { x: p.x + Math.cos(tb) * tickLen, y: p.y + Math.sin(tb) * tickLen },
+    ]);
+  }
+
+  const value = dimensionValue(g);
+  const text = formatLength(value, unit, 3);
+  // Keep the text readable (never upside down).
+  let rot = angle;
+  if (rot > Math.PI / 2 + 1e-9) rot -= Math.PI;
+  else if (rot < -Math.PI / 2 - 1e-9) rot += Math.PI;
+  const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+  // Offset text slightly above the dimension line in its reading direction.
+  const nx = -Math.sin(rot);
+  const ny = Math.cos(rot);
+  const textAt = { x: mid.x + nx * (h * 0.4), y: mid.y + ny * (h * 0.4) };
+  return { lines, text: { text, at: textAt, rotation: rot, height: h, value } };
+}
+
+/** Point-in-polygon test (even-odd rule). */
+export function pointInPolygon(p: Vec2, poly: Vec2[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i];
+    const b = poly[j];
+    const intersects = a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x;
+    if (intersects) inside = !inside;
+  }
+  return inside;
+}
+
+/** Clip a segment to the inside of a polygon (even-odd rule). */
+export function clipSegmentToPolygon(a: Vec2, b: Vec2, poly: Vec2[]): [Vec2, Vec2][] {
+  const d = sub(b, a);
+  const ts: number[] = [0, 1];
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    const e = sub(q, p);
+    const den = cross(d, e);
+    if (Math.abs(den) < 1e-12) continue;
+    const t = cross(sub(p, a), e) / den;
+    const u = cross(sub(p, a), d) / den;
+    if (t > 1e-9 && t < 1 - 1e-9 && u >= -1e-9 && u <= 1 + 1e-9) ts.push(t);
+  }
+  ts.sort((x, y) => x - y);
+  const out: [Vec2, Vec2][] = [];
+  for (let i = 0; i < ts.length - 1; i++) {
+    const t0 = ts[i];
+    const t1 = ts[i + 1];
+    if (t1 - t0 < 1e-9) continue;
+    const m = { x: a.x + d.x * ((t0 + t1) / 2), y: a.y + d.y * ((t0 + t1) / 2) };
+    if (!pointInPolygon(m, poly)) continue;
+    out.push([
+      { x: a.x + d.x * t0, y: a.y + d.y * t0 },
+      { x: a.x + d.x * t1, y: a.y + d.y * t1 },
+    ]);
+  }
+  return out;
+}
+
+/** Pattern lines of a hatch, already clipped to its boundary. */
+export function hatchLines(g: HatchGeometry): [Vec2, Vec2][] {
+  if (g.pattern === 'solid' || g.boundary.length < 3) return [];
+  const spacing = Math.max(g.spacing, 1e-9);
+  const bbox = bboxFromPoints(g.boundary);
+  const cx = (bbox.minX + bbox.maxX) / 2;
+  const cy = (bbox.minY + bbox.maxY) / 2;
+  const radius = Math.hypot(bbox.maxX - bbox.minX, bbox.maxY - bbox.minY) / 2;
+  if (!Number.isFinite(radius) || radius <= 0) return [];
+  const angles: number[] = [];
+  if (g.pattern === 'line') angles.push(g.angle);
+  else if (g.pattern === 'ansi31') angles.push(Math.PI / 4 + g.angle);
+  else if (g.pattern === 'cross') angles.push(g.angle, g.angle + Math.PI / 2);
+  else if (g.pattern === 'grid') angles.push(0, Math.PI / 2);
+  const out: [Vec2, Vec2][] = [];
+  for (const angle of angles) {
+    const ux = Math.cos(angle);
+    const uy = Math.sin(angle);
+    const nx = -uy;
+    const ny = ux;
+    const count = Math.ceil(radius / spacing) + 1;
+    for (let k = -count; k <= count; k++) {
+      const ox = cx + nx * k * spacing;
+      const oy = cy + ny * k * spacing;
+      const a = { x: ox - ux * radius, y: oy - uy * radius };
+      const b = { x: ox + ux * radius, y: oy + uy * radius };
+      out.push(...clipSegmentToPolygon(a, b, g.boundary));
+    }
+  }
+  return out;
+}
+
+/** Additive exploded primitives of a hatch or dimension (used by export and 3D). */
+export function explodeGeometry(g: Geometry, unit: LengthUnit = 'm'): Geometry[] {
+  if (g.kind === 'hatch') {
+    const out: Geometry[] = [];
+    for (let i = 0; i < g.boundary.length; i++) {
+      out.push({ kind: 'line', a: g.boundary[i], b: g.boundary[(i + 1) % g.boundary.length] });
+    }
+    for (const [a, b] of hatchLines(g)) out.push({ kind: 'line', a, b });
+    return out;
+  }
+  if (g.kind === 'dimension') {
+    const parts = dimensionParts(g, unit);
+    const out: Geometry[] = parts.lines.map(([a, b]) => ({ kind: 'line', a, b }) as Geometry);
+    out.push({ kind: 'text', at: parts.text.at, text: parts.text.text, height: parts.text.height, rotation: parts.text.rotation });
+    return out;
+  }
+  return [g];
 }
 
 // ---- Closest points -------------------------------------------------------
@@ -186,11 +421,41 @@ export function closestPointOnGeometry(g: Geometry, p: Vec2): Vec2 | null {
       return closestPointOnArc(g, p, true);
     case 'text':
       return g.at;
+    case 'hatch': {
+      let best: Vec2 | null = null;
+      let bestD = Infinity;
+      const n = g.boundary.length;
+      for (let i = 0; i < n; i++) {
+        const c = closestPointOnSegment(g.boundary[i], g.boundary[(i + 1) % n], p);
+        if (c.distance < bestD) {
+          bestD = c.distance;
+          best = c.point;
+        }
+      }
+      return best ?? (n ? g.boundary[0] : null);
+    }
+    case 'dimension': {
+      let best: Vec2 | null = null;
+      let bestD = Infinity;
+      for (const [a, b] of dimensionParts(g, 'm').lines) {
+        const c = closestPointOnSegment(a, b, p);
+        if (c.distance < bestD) {
+          bestD = c.distance;
+          best = c.point;
+        }
+      }
+      return best;
+    }
   }
 }
 
 export function distanceToGeometry(g: Geometry, p: Vec2): number {
   if (g.kind === 'circle') return Math.abs(dist(p, g.c) - g.r);
+  if (g.kind === 'hatch') {
+    if (g.boundary.length >= 3 && pointInPolygon(p, g.boundary)) return 0;
+    const c = closestPointOnGeometry(g, p);
+    return c ? dist(p, c) : Infinity;
+  }
   const c = closestPointOnGeometry(g, p);
   return c ? dist(p, c) : Infinity;
 }
@@ -206,6 +471,13 @@ export function geometrySegments(g: Geometry): [Vec2, Vec2][] {
     for (let i = 0; i < count; i++) out.push([g.vertices[i], g.vertices[(i + 1) % n]]);
     return out;
   }
+  if (g.kind === 'hatch') {
+    const out: [Vec2, Vec2][] = [];
+    const n = g.boundary.length;
+    for (let i = 0; i < n; i++) out.push([g.boundary[i], g.boundary[(i + 1) % n]]);
+    return out;
+  }
+  if (g.kind === 'dimension') return dimensionParts(g, 'm').lines;
   return [];
 }
 
@@ -341,6 +613,11 @@ export function geometryLength(g: Geometry): number {
       return TAU * g.r;
     case 'arc':
       return Math.abs(arcSweep(g)) * g.r;
+    case 'hatch': {
+      let l = 0;
+      for (const [a, b] of geometrySegments(g)) l += dist(a, b);
+      return l;
+    }
     default:
       return 0;
   }
@@ -377,6 +654,7 @@ export function isClosedGeometry(g: Geometry): boolean {
 export function geometryArea(g: Geometry): number {
   if (g.kind === 'circle') return Math.PI * g.r * g.r;
   if (g.kind === 'polyline' && g.closed) return polygonArea(g.vertices);
+  if (g.kind === 'hatch') return polygonArea(g.boundary);
   return 0;
 }
 
@@ -414,6 +692,13 @@ export function sampleGeometry(g: Geometry, maxSegments = 96): Vec2[] {
     }
     case 'text':
       return [g.at];
+    case 'hatch':
+      return g.boundary.length ? [...g.boundary, g.boundary[0]] : [];
+    case 'dimension': {
+      const pts: Vec2[] = [g.a, g.b];
+      for (const [p, q] of dimensionParts(g, 'm').lines) pts.push(p, q);
+      return pts;
+    }
   }
 }
 
@@ -432,6 +717,10 @@ export function isFiniteGeometry(g: Geometry): boolean {
       return ok(g.c) && Number.isFinite(g.r) && Number.isFinite(g.start) && Number.isFinite(g.end);
     case 'text':
       return ok(g.at) && Number.isFinite(g.height) && Number.isFinite(g.rotation);
+    case 'hatch':
+      return Array.isArray(g.boundary) && g.boundary.every(ok) && Number.isFinite(g.spacing) && Number.isFinite(g.angle);
+    case 'dimension':
+      return ok(g.a) && ok(g.b) && Number.isFinite(g.offset) && Number.isFinite(g.height);
   }
 }
 
@@ -465,6 +754,18 @@ export function validateGeometry(g: Geometry): string[] {
       if (!g.text || typeof g.text !== 'string') issues.push('Text is empty.');
       if (!(g.height > 0)) issues.push('Text height must be positive.');
       break;
+    case 'hatch':
+      if (!Array.isArray(g.boundary) || g.boundary.length < 3) issues.push('Hatch needs a boundary with at least three points.');
+      else if (polygonArea(g.boundary) < EPS) issues.push('Hatch boundary has zero area.');
+      if (!(g.spacing > 0)) issues.push('Hatch spacing must be positive.');
+      if (!(g.pattern === 'solid' || g.pattern === 'line' || g.pattern === 'ansi31' || g.pattern === 'cross' || g.pattern === 'grid')) issues.push('Unknown hatch pattern.');
+      break;
+    case 'dimension':
+      if (dist(g.a, g.b) < EPS) issues.push('Dimension points coincide.');
+      if (dimensionValue(g) < EPS) issues.push('Dimension has zero measured length.');
+      if (!(g.height > 0)) issues.push('Dimension text height must be positive.');
+      if (!(g.mode === 'aligned' || g.mode === 'horizontal' || g.mode === 'vertical')) issues.push('Unknown dimension mode.');
+      break;
     case 'point':
       break;
     default:
@@ -493,6 +794,10 @@ export function geometryGripPoints(g: Geometry): Vec2[] {
       return [g.c, arcStartPoint(g), arcEndPoint(g)];
     case 'text':
       return [g.at];
+    case 'hatch':
+      return g.boundary.slice();
+    case 'dimension':
+      return [g.a, g.b];
   }
 }
 

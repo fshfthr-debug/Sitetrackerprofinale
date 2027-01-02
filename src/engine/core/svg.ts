@@ -1,7 +1,14 @@
 /** SVG export of a drawing (curves are sampled; arcs remain visually exact within sampling). */
 import type { DrawingDocument } from './document';
-import { EMPTY_BBOX, sampleGeometry } from './geometry';
-import { formatNumber } from './units';
+import {
+  EMPTY_BBOX,
+  dimensionParts,
+  hatchLines,
+  sampleGeometry,
+  textLineHeight,
+  textLines,
+} from './geometry';
+import { formatNumber, type LengthUnit } from './units';
 import type { Entity, Geometry, Layer, LineType } from './types';
 
 const DASH: Record<LineType, string> = {
@@ -61,7 +68,7 @@ export function exportSVG(doc: DrawingDocument): string {
       const color = e.color ?? layer.color;
       const dash = DASH[layer.lineType];
       const dashAttr = dash ? ` stroke-dasharray="${dash}"` : '';
-      parts.push(renderEntity(e.geometry, color, strokeW, dashAttr, sx, sy, unitScale));
+      parts.push(renderEntity(e.geometry, color, strokeW, dashAttr, sx, sy, unitScale, doc.state.units));
     }
     parts.push('</g>');
   }
@@ -77,6 +84,7 @@ function renderEntity(
   sx: (x: number) => number,
   sy: (y: number) => number,
   unitScale: number,
+  unit: LengthUnit,
 ): string {
   if (g.kind === 'circle') {
     return `<circle cx="${formatNumber(sx(g.c.x), 4)}" cy="${formatNumber(sy(g.c.y), 4)}" r="${formatNumber(g.r, 4)}" stroke="${color}" stroke-width="${formatNumber(strokeW, 4)}"${dashAttr}/>`;
@@ -86,11 +94,41 @@ function renderEntity(
     const rot = (-g.rotation * 180) / Math.PI;
     const x = sx(g.at.x);
     const y = sy(g.at.y);
-    return `<text x="0" y="0" font-family="Arial, sans-serif" font-size="${formatNumber(fs, 4)}" fill="${color}" stroke="none" transform="translate(${formatNumber(x, 4)} ${formatNumber(y, 4)}) rotate(${formatNumber(rot, 3)})">${escapeXml(g.text)}</text>`;
+    const lh = textLineHeight(g.height);
+    const lines = textLines(g.text);
+    const body = lines
+      .map((line, i) => `<tspan x="0" dy="${formatNumber(i === 0 ? 0 : lh, 4)}">${escapeXml(line)}</tspan>`)
+      .join('');
+    return `<text x="0" y="0" font-family="Arial, sans-serif" font-size="${formatNumber(fs, 4)}" fill="${color}" stroke="none" transform="translate(${formatNumber(x, 4)} ${formatNumber(y, 4)}) rotate(${formatNumber(rot, 3)})">${body}</text>`;
   }
   if (g.kind === 'point') {
     const r = Math.max(strokeW * 1.5, unitScale * 0.6);
     return `<circle cx="${formatNumber(sx(g.x), 4)}" cy="${formatNumber(sy(g.y), 4)}" r="${formatNumber(r, 4)}" fill="${color}" stroke="none"/>`;
+  }
+  if (g.kind === 'hatch') {
+    const path = g.boundary
+      .map((p, i) => `${i === 0 ? 'M' : 'L'}${formatNumber(sx(p.x), 4)} ${formatNumber(sy(p.y), 4)}`)
+      .join(' ');
+    const parts = [`<path d="${path} Z" fill="${g.pattern === 'solid' ? color : 'none'}" fill-opacity="0.4" stroke="${color}" stroke-width="${formatNumber(strokeW, 4)}"/>`];
+    if (g.pattern !== 'solid') {
+      const d = hatchLines(g)
+        .map(([a, b]) => `M${formatNumber(sx(a.x), 4)} ${formatNumber(sy(a.y), 4)} L${formatNumber(sx(b.x), 4)} ${formatNumber(sy(b.y), 4)}`)
+        .join(' ');
+      if (d) parts.push(`<path d="${d}" fill="none" stroke="${color}" stroke-width="${formatNumber(Math.max(strokeW * 0.6, 0.4), 4)}"/>`);
+    }
+    return parts.join('');
+  }
+  if (g.kind === 'dimension') {
+    const dp = dimensionParts(g, unit);
+    const d = dp.lines
+      .map(([a, b]) => `M${formatNumber(sx(a.x), 4)} ${formatNumber(sy(a.y), 4)} L${formatNumber(sx(b.x), 4)} ${formatNumber(sy(b.y), 4)}`)
+      .join(' ');
+    const fs = Math.max(dp.text.height, 1e-9);
+    const rot = (-dp.text.rotation * 180) / Math.PI;
+    return (
+      `<path d="${d}" fill="none" stroke="${color}" stroke-width="${formatNumber(strokeW, 4)}"/>` +
+      `<text x="0" y="0" font-family="Arial, sans-serif" font-size="${formatNumber(fs, 4)}" fill="${color}" stroke="none" text-anchor="middle" transform="translate(${formatNumber(sx(dp.text.at.x), 4)} ${formatNumber(sy(dp.text.at.y), 4)}) rotate(${formatNumber(rot, 3)})">${escapeXml(dp.text.text)}</text>`
+    );
   }
   const pts = sampleGeometry(g);
   if (pts.length < 2) return '';

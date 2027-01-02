@@ -642,6 +642,23 @@ export function stretchGeometry(g: Geometry, rect: BBox, delta: Vec2): Geometry 
       return inside(g.c) ? { ...g, c: add(g.c, delta) } : null;
     case 'text':
       return inside(g.at) ? { ...g, at: add(g.at, delta) } : null;
+    case 'hatch': {
+      let any = false;
+      const boundary = g.boundary.map((p) => {
+        if (inside(p)) {
+          any = true;
+          return add(p, delta);
+        }
+        return p;
+      });
+      return any ? { ...g, boundary } : null;
+    }
+    case 'dimension': {
+      const aMoved = inside(g.a);
+      const bMoved = inside(g.b);
+      if (!aMoved && !bMoved) return null;
+      return { ...g, a: aMoved ? add(g.a, delta) : g.a, b: bMoved ? add(g.b, delta) : g.b };
+    }
   }
 }
 

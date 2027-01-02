@@ -10,6 +10,7 @@
  */
 import { coordinateWarnings, describeCrs } from './crs';
 import { validateGeometry } from './geometry';
+import type { LengthUnit } from './units';
 import type { Entity } from './types';
 
 export type SurveyField = 'pointNo' | 'easting' | 'northing' | 'elevation' | 'code' | 'description';
@@ -58,6 +59,8 @@ export interface SurveyParseResult {
   errors: string[];
   warnings: string[];
   duplicates: SurveyDuplicate[];
+  /** Length unit stated in the column headers (for example "Easting (ft)"), or null when none is stated or units are mixed. */
+  units: LengthUnit | null;
 }
 
 export interface SurveyParseOptions {
@@ -106,6 +109,70 @@ export function autoDetectSurveyMapping(header: string[]): SurveyColumnMapping {
     }
   }
   return mapping;
+}
+
+const HEADER_UNIT_WORDS: Record<string, LengthUnit> = {
+  mm: 'mm',
+  millimetre: 'mm',
+  millimeter: 'mm',
+  millimetres: 'mm',
+  millimeters: 'mm',
+  cm: 'cm',
+  centimetre: 'cm',
+  centimeter: 'cm',
+  centimetres: 'cm',
+  centimeters: 'cm',
+  m: 'm',
+  metre: 'm',
+  meter: 'm',
+  metres: 'm',
+  meters: 'm',
+  km: 'km',
+  kilometre: 'km',
+  kilometer: 'km',
+  kilometres: 'km',
+  kilometers: 'km',
+  in: 'in',
+  inch: 'in',
+  inches: 'in',
+  ft: 'ft',
+  foot: 'ft',
+  feet: 'ft',
+};
+
+/** Read a unit token from a column header such as "Easting (ft)", "Easting_m" or "ft". */
+export function unitFromSurveyHeader(cell: string): LengthUnit | null {
+  const text = cell.trim().toLowerCase();
+  if (!text) return null;
+  const bracket = /[\(\[]\s*([a-z]+)\s*[\)\]]\s*$/.exec(text);
+  const suffix = /(?:^|[\s_-])([a-z]+)\s*$/.exec(text);
+  for (const token of [bracket?.[1], suffix?.[1]]) {
+    if (token && HEADER_UNIT_WORDS[token]) return HEADER_UNIT_WORDS[token];
+  }
+  return null;
+}
+
+/** Detect length units stated in the coordinate column headers (easting, northing, elevation). */
+export function detectSurveyHeaderUnits(
+  header: string[],
+  mapping: SurveyColumnMapping,
+): { units: LengthUnit | null; mixed: boolean; labels: string[] } {
+  const found = new Set<LengthUnit>();
+  const labels: string[] = [];
+  for (const field of ['easting', 'northing', 'elevation'] as SurveyField[]) {
+    const idx = mapping[field];
+    if (idx === undefined) continue;
+    const cell = (header[idx] ?? '').trim();
+    if (!cell) continue;
+    const unit = unitFromSurveyHeader(cell);
+    if (unit) {
+      found.add(unit);
+      labels.push(cell);
+    }
+  }
+  if (found.size === 0) return { units: null, mixed: false, labels };
+  if (found.size === 1) return { units: Array.from(found)[0], mixed: false, labels };
+  return { units: null, mixed: true, labels };
 }
 
 function detectDelimiter(line: string): string {
@@ -211,7 +278,7 @@ export function parseSurveyCsv(text: string, options: SurveyParseOptions = {}): 
 
   const rows = parseCsvRows(text);
   if (rows.length === 0) {
-    return { points, mapping: options.mapping ?? {}, header: null, errors: ['The CSV file is empty.'], warnings, duplicates };
+    return { points, mapping: options.mapping ?? {}, header: null, errors: ['The CSV file is empty.'], warnings, duplicates, units: null };
   }
 
   let header: string[] | null = null;
@@ -259,7 +326,20 @@ export function parseSurveyCsv(text: string, options: SurveyParseOptions = {}): 
     errors.push(
       `The column mapping is missing required field(s): ${missingRequired.map((f) => SURVEY_FIELD_LABELS[f]).join(', ')}. No points were imported.`,
     );
-    return { points, mapping, header, errors, warnings, duplicates };
+    return { points, mapping, header, errors, warnings, duplicates, units: null };
+  }
+
+  // Units are labels only. Report what the headers state; the caller compares it with the drawing units.
+  let headerUnits: LengthUnit | null = null;
+  if (header) {
+    const detected = detectSurveyHeaderUnits(header, mapping);
+    if (detected.mixed) {
+      warnings.push(
+        `The CSV header states mixed units in its coordinate columns (${detected.labels.join(', ')}). Coordinates were not converted; check the column units before using areas and volumes.`,
+      );
+    } else {
+      headerUnits = detected.units;
+    }
   }
 
   const byNo = new Map<string, number>();
@@ -345,7 +425,7 @@ export function parseSurveyCsv(text: string, options: SurveyParseOptions = {}): 
     warnings.push('The CSV file has no data rows.');
   }
 
-  return { points, mapping, header, errors, warnings, duplicates };
+  return { points, mapping, header, errors, warnings, duplicates, units: headerUnits };
 }
 
 function csvCell(value: string): string {

@@ -153,7 +153,7 @@ export function findSnap(cursor: Vec2, opts: SnapOptions): SnapResult | null {
           }
         }
       }
-      if (modes.nearest && (g.kind === 'line' || g.kind === 'polyline' || g.kind === 'circle' || g.kind === 'arc')) {
+      if (modes.nearest && (g.kind === 'line' || g.kind === 'polyline' || g.kind === 'circle' || g.kind === 'arc' || g.kind === 'hatch' || g.kind === 'dimension')) {
         const cp = closestPointOnGeometry(g, cursor);
         if (cp) addCand('nearest', cp, e.id);
       }

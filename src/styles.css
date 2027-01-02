@@ -2667,3 +2667,40 @@ textarea.cost-input {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* ---------- Plot to PDF dialog ---------- */
+
+.plot-modal {
+  width: min(560px, 94vw);
+}
+
+.plot-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.plot-section-title {
+  font-weight: 600;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.plot-summary {
+  background: var(--bg-1);
+  border: 1px solid var(--line-soft);
+  border-radius: 5px;
+  padding: 7px 9px;
+  font-size: 12px;
+}
+
+.plot-warning {
+  font-size: 12px;
+  color: var(--warn, #ffd166);
+}
+
+@media (max-width: 520px) {
+  .plot-grid {
+    grid-template-columns: 1fr;
+  }
+}

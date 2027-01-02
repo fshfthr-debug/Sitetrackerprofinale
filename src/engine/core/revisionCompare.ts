@@ -130,6 +130,26 @@ export function geometriesEqual(a: Geometry, b: Geometry, tol = 1e-6): boolean {
         numbersEqual(a.rotation, o.rotation, tol)
       );
     }
+    case 'hatch': {
+      const o = b as typeof a;
+      return (
+        a.pattern === o.pattern &&
+        numbersEqual(a.angle, o.angle, tol) &&
+        numbersEqual(a.spacing, o.spacing, tol) &&
+        a.boundary.length === o.boundary.length &&
+        a.boundary.every((p, i) => pointEqual(p, o.boundary[i], tol))
+      );
+    }
+    case 'dimension': {
+      const o = b as typeof a;
+      return (
+        a.mode === o.mode &&
+        pointEqual(a.a, o.a, tol) &&
+        pointEqual(a.b, o.b, tol) &&
+        numbersEqual(a.offset, o.offset, tol) &&
+        numbersEqual(a.height, o.height, tol)
+      );
+    }
   }
 }
 

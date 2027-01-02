@@ -254,6 +254,30 @@ describe('Shapefile import', () => {
     engine.undo();
     expect(engine.doc.orderedGisLayers()).toHaveLength(0);
   });
+
+  it('accepts an explicit CRS through the engine when the .prj is missing or unsupported', () => {
+    engine.sessions = [];
+    engine.activeSessionId = null;
+    engine.newDrawing('Shapefile CRS test');
+    const shp = buildPointShp([[500000, 997000]]);
+    // No .prj and no CRS: fails with a clear warning and adds no layer.
+    const missing = engine.importShapefile(shp, 'noprj.shp');
+    expect(missing.ok).toBe(false);
+    expect(missing.warnings.join(' ')).toMatch(/no \.prj/);
+    expect(engine.doc.orderedGisLayers()).toHaveLength(0);
+    // Explicit CRS: succeeds and stores the layer with that CRS.
+    const explicit = engine.importShapefile(shp, 'explicit.shp', { crsInput: 'EPSG:4326' });
+    expect(explicit.ok).toBe(true);
+    expect(explicit.features).toBe(1);
+    expect(engine.doc.orderedGisLayers()[0].crs).toBe('EPSG:4326');
+    // Unsupported .prj overridden by the explicit CRS chosen in the dialog.
+    const overridden = engine.importShapefile(shp, 'local.shp', {
+      prj: 'PROJCS["NAD83 / UTM zone 10N",AUTHORITY["EPSG","26910"]]',
+      crsInput: 'EPSG:32637',
+    });
+    expect(overridden.ok).toBe(true);
+    expect(engine.doc.orderedGisLayers()[1].crs).toBe('EPSG:32637');
+  });
 });
 
 // ---- GeoPackage -----------------------------------------------------------

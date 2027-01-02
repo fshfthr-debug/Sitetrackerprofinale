@@ -61,6 +61,12 @@ const DRAW_BTNS: Omit<Btn, 'action'>[] = [
   { label: 'Rectangle', glyph: '▭', command: 'RECTANGLE', hint: 'RECTANGLE (REC): two opposite corners' },
   { label: 'Polygon', glyph: '⬡', command: 'POLYGON', hint: 'POLYGON (POL): regular polygon, inscribed' },
   { label: 'Text', glyph: 'T', command: 'TEXT', hint: 'TEXT: place single-line text' },
+  { label: 'MText', glyph: '¶', command: 'MTEXT', hint: 'MTEXT (MT): place multiline text; empty line to finish' },
+  { label: 'DimLinear', glyph: '↔', command: 'DIMLINEAR', hint: 'DIMLINEAR (DIM): horizontal or vertical dimension' },
+  { label: 'DimAligned', glyph: '⤢', command: 'DIMALIGNED', hint: 'DIMALIGNED (DIMALI): aligned dimension' },
+  { label: 'Hatch', glyph: '▨', command: 'HATCH', hint: 'HATCH: fill a closed polyline or circle' },
+  { label: 'Block', glyph: '❒', command: 'BLOCK', hint: 'BLOCK (B): define a named block from selected objects' },
+  { label: 'Insert', glyph: '⊞', command: 'INSERT', hint: 'INSERT (I): insert a named block at a point' },
   { label: 'Point', glyph: '•', command: 'POINT', hint: 'POINT (PO): place a point' },
 ];
 

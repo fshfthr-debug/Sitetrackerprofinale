@@ -6,6 +6,9 @@ import { serializeDocument } from '../engine/core/native';
 import type { ProjectAdapter, ProjectInfo, SavedDrawingSummary } from '../engine/projects';
 import { downloadText, readFileAsText, safeFileName } from '../actions';
 import { useIsManager } from '../auth';
+import { PlotDialog } from './PlotDialog';
+import { crsOptions } from '../engine/core/crs';
+import { shapefileCrsFromPrj } from '../engine/core/gisFormats';
 
 interface Props {
   adapter: ProjectAdapter;
@@ -25,6 +28,15 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref, onOpenComp
   const [fieldReview, setFieldReview] = useState<{ captures: any[]; selected: Set<number> } | null>(null);
   const [overwriteConflicts, setOverwriteConflicts] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const [plotOpen, setPlotOpen] = useState(false);
+  const [pendingShp, setPendingShp] = useState<{
+    shp: ArrayBuffer;
+    name: string;
+    dbf: ArrayBuffer | null;
+    prj: string | null;
+  } | null>(null);
+  const [pendingShpCrs, setPendingShpCrs] = useState('EPSG:4326');
+  const [shapefileCrsError, setShapefileCrsError] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const nativeInput = useRef<HTMLInputElement>(null);
   const dxfInput = useRef<HTMLInputElement>(null);
@@ -197,10 +209,36 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref, onOpenComp
       const shpBuffer = await shp.arrayBuffer();
       const dbfBuffer = dbf ? await dbf.arrayBuffer() : null;
       const prjText = prj ? await readFileAsText(prj) : null;
+      const prjMaps = prjText ? shapefileCrsFromPrj(prjText) : null;
+      if (!prjMaps) {
+        // No usable .prj: ask for an explicit CRS. No CRS is guessed.
+        const current = engine.hasActiveSession ? engine.doc.state.crs : null;
+        const known = crsOptions().some((o) => o.code === current);
+        setPendingShpCrs(known && current ? current : 'EPSG:4326');
+        setShapefileCrsError(null);
+        setPendingShp({ shp: shpBuffer, name: shp.name, dbf: dbfBuffer, prj: prjText });
+        return;
+      }
       engine.importShapefile(shpBuffer, shp.name, { dbf: dbfBuffer, prj: prjText });
     } catch (err) {
       engine.log(err instanceof Error ? err.message : String(err), 'error');
     }
+    focusCommand();
+  };
+
+  const confirmShapefileCrs = () => {
+    if (!pendingShp) return;
+    if (!pendingShpCrs) {
+      setShapefileCrsError('Choose a CRS.');
+      return;
+    }
+    engine.importShapefile(pendingShp.shp, pendingShp.name, {
+      dbf: pendingShp.dbf,
+      prj: pendingShp.prj,
+      crsInput: pendingShpCrs,
+    });
+    setPendingShp(null);
+    setShapefileCrsError(null);
     focusCommand();
   };
 
@@ -562,6 +600,15 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref, onOpenComp
               Export SVG
             </button>
           )}
+          <button
+            onClick={() => {
+              setOpen(false);
+              setPlotOpen(true);
+            }}
+            disabled={!canEdit}
+          >
+            Plot to PDF…
+          </button>
           {isManager && (
             <button onClick={exportLandXml} disabled={!canEdit}>
               Export LandXML
@@ -731,6 +778,59 @@ export function FileMenu({ adapter, project, onOpenCrs, onOpenGeoref, onOpenComp
           const f = e.target.files?.[0] ?? null;
           e.target.value = '';
           void onGeoPackageFile(f);
+        }}
+      />
+
+      {pendingShp && (
+        <div className="modal-backdrop" onMouseDown={() => setPendingShp(null)}>
+          <div className="modal" onMouseDown={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <h3>Choose the shapefile CRS</h3>
+              <button className="modal-close" onClick={() => setPendingShp(null)}>
+                ×
+              </button>
+            </div>
+            <div className="modal-body">
+              <div className="muted small">
+                {pendingShp.prj
+                  ? `The .prj file for "${pendingShp.name}" does not map to a supported CRS (WGS 84 or a WGS 84 UTM zone). Choose the CRS of the coordinates. No CRS is guessed.`
+                  : `No .prj file was selected for "${pendingShp.name}". Choose the CRS of the coordinates. No CRS is guessed.`}
+              </div>
+              <label className="form-label">
+                Shapefile CRS
+                <select value={pendingShpCrs} onChange={(e) => setPendingShpCrs(e.target.value)}>
+                  {['Geographic', 'UTM northern hemisphere', 'UTM southern hemisphere'].map((group) => (
+                    <optgroup key={group} label={group}>
+                      {crsOptions()
+                        .filter((o) => o.group === group)
+                        .map((o) => (
+                          <option key={o.code} value={o.code}>
+                            {o.label}
+                          </option>
+                        ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </label>
+              {shapefileCrsError && <div className="form-error">{shapefileCrsError}</div>}
+              <div className="modal-actions">
+                <button className="tb-btn" onClick={() => setPendingShp(null)}>
+                  Cancel
+                </button>
+                <button className="tb-btn primary" onClick={confirmShapefileCrs}>
+                  Import
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <PlotDialog
+        open={plotOpen}
+        onClose={() => {
+          setPlotOpen(false);
+          focusCommand();
         }}
       />
 

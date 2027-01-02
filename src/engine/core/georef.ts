@@ -372,6 +372,25 @@ export function transformGeometryGeoref(g: Geometry, t: GeorefTransform): Georef
       if (!arc) throw new Error('An arc became degenerate during the transformation.');
       return { geometry: arc, approximated: true };
     }
+    case 'hatch': {
+      const boundary = g.boundary.map(P);
+      const p0 = g.boundary[0] ?? { x: 0, y: 0 };
+      const scale = georefLocalScale(t, p0);
+      return {
+        geometry: { ...g, boundary, spacing: g.spacing * (Number.isFinite(scale) && scale > 0 ? scale : 1) },
+        approximated: true,
+      };
+    }
+    case 'dimension': {
+      const a = P(g.a);
+      const b = P(g.b);
+      const scale = georefLocalScale(t, g.a);
+      if (!Number.isFinite(scale) || scale <= 0) throw new Error('Dimension scale is not finite.');
+      return {
+        geometry: { ...g, a, b, offset: g.offset * scale, height: g.height * scale },
+        approximated: true,
+      };
+    }
   }
 }
 

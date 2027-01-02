@@ -1,5 +1,6 @@
 /** Command registry with name and alias lookup. */
 import { DRAW_COMMANDS } from './draw';
+import { ANNOTATION_COMMANDS } from './annotations';
 import { MODIFY_COMMANDS } from './modify';
 import { QUERY_COMMANDS } from './query';
 import { GIS_COMMANDS } from './gis';
@@ -12,6 +13,7 @@ import type { CommandDef } from './types';
 
 export const COMMANDS: CommandDef[] = [
   ...DRAW_COMMANDS,
+  ...ANNOTATION_COMMANDS,
   ...MODIFY_COMMANDS,
   ...QUERY_COMMANDS,
   ...GIS_COMMANDS,

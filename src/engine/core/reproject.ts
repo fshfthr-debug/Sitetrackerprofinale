@@ -52,5 +52,25 @@ export function transformGeometryCrs(g: Geometry, fromCode: string, toCode: stri
       if (!arc) throw new CrsError('An arc became degenerate during transformation.');
       return { geometry: arc, approximated: true };
     }
+    case 'hatch': {
+      const boundary = g.boundary.map((v) => T(v));
+      const p0 = g.boundary[0] ?? { x: 0, y: 0 };
+      const scale = dist(T(p0), T({ x: p0.x + 1, y: p0.y }));
+      return {
+        geometry: { ...g, boundary, spacing: g.spacing * (Number.isFinite(scale) && scale > 0 ? scale : 1) },
+        approximated: true,
+      };
+    }
+    case 'dimension': {
+      const a = T(g.a);
+      const b = T(g.b);
+      const oldLen = dist(g.a, g.b);
+      const newLen = dist(a, b);
+      const scale = oldLen > 1e-12 && Number.isFinite(newLen) ? newLen / oldLen : 1;
+      return {
+        geometry: { ...g, a, b, offset: g.offset * scale, height: g.height * scale },
+        approximated: true,
+      };
+    }
   }
 }

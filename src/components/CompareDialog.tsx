@@ -5,7 +5,7 @@ import { downloadText, readFileAsText, safeFileName } from '../actions';
 import { parseNativeJson } from '../engine/core/native';
 import type { DrawingDocument } from '../engine/core/document';
 import type { Geometry } from '../engine/core/types';
-import { geometryBBox, sampleGeometry } from '../engine/core/geometry';
+import { geometryBBox, geometrySegments, sampleGeometry } from '../engine/core/geometry';
 import { describeEntityShort } from '../ui/describe';
 import { AREA_UNIT, formatLength, VOLUME_UNIT } from '../engine/core/units';
 import {
@@ -181,7 +181,17 @@ export function CompareDialog({ open, onClose }: Props) {
       }
       if (g.kind === 'text') {
         ctx.font = '11px sans-serif';
-        ctx.fillText(g.text, px(g.at.x), py(g.at.y));
+        ctx.fillText(g.text.split(/\r\n|\r|\n/)[0], px(g.at.x), py(g.at.y));
+        ctx.setLineDash([]);
+        return;
+      }
+      if (g.kind === 'hatch' || g.kind === 'dimension') {
+        ctx.beginPath();
+        for (const [a, b] of geometrySegments(g)) {
+          ctx.moveTo(px(a.x), py(a.y));
+          ctx.lineTo(px(b.x), py(b.y));
+        }
+        ctx.stroke();
         ctx.setLineDash([]);
         return;
       }

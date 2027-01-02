@@ -7,7 +7,17 @@ import type { DrawingDocument } from '../engine/core/document';
 import type { TerrainSurface } from '../engine/core/terrain';
 import type { Entity, Geometry, Layer } from '../engine/core/types';
 import { gisLayerDisplay, type GisFeature, type GisGeometry, type GisLayer } from '../engine/core/gis';
-import { arcFrom3Points, geometryGripPoints, sampleGeometry } from '../engine/core/geometry';
+import {
+  arcFrom3Points,
+  dimensionParts,
+  geometryGripPoints,
+  geometrySegments,
+  hatchLines,
+  sampleGeometry,
+  textBlockSize,
+  textLineHeight,
+  textLines,
+} from '../engine/core/geometry';
 import { transformGeometryGeoref } from '../engine/core/georef';
 import { dist, type Vec2 } from '../engine/core/vec';
 import { formatLevel } from '../engine/core/contours';
@@ -609,6 +619,13 @@ export class CanvasRenderer {
       ctx.lineTo(c.x + 3.5, c.y);
       ctx.moveTo(c.x, c.y - 3.5);
       ctx.lineTo(c.x, c.y + 3.5);
+    } else if (g.kind === 'hatch' || g.kind === 'dimension') {
+      for (const [a, b] of geometrySegments(g)) {
+        const qa = W(a);
+        const qb = W(b);
+        ctx.moveTo(qa.x, qa.y);
+        ctx.lineTo(qb.x, qb.y);
+      }
     }
   }
 
@@ -704,7 +721,9 @@ export class CanvasRenderer {
         } else {
           ctx.fillStyle = baseColor;
         }
-        ctx.fillText(g.text, 0, 0);
+        const lines = textLines(g.text);
+        const lh = textLineHeight(g.height) * scale;
+        lines.forEach((line, i) => ctx.fillText(line, 0, i * lh));
       } else {
         // Too small to read: draw a marker so the text is still visible.
         ctx.fillStyle = baseColor;
@@ -715,8 +734,116 @@ export class CanvasRenderer {
         ctx.save();
         ctx.strokeStyle = 'rgba(255,255,255,0.5)';
         ctx.lineWidth = 1;
-        const w = Math.max(g.text.length, 1) * g.height * 0.62;
-        ctx.strokeRect(s.x, s.y, w * scale, g.height * scale);
+        const size = textBlockSize(g.text, g.height);
+        ctx.strokeRect(s.x, s.y, size.width * scale, size.height * scale);
+        ctx.restore();
+      }
+      return;
+    }
+
+    if (g.kind === 'hatch') {
+      const color = selected ? ACCENT : baseColor;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      g.boundary.forEach((p, i) => {
+        const q = W(p);
+        if (i === 0) ctx.moveTo(q.x, q.y);
+        else ctx.lineTo(q.x, q.y);
+      });
+      ctx.closePath();
+      if (g.pattern === 'solid') {
+        ctx.globalAlpha = alpha * 0.4;
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = selected ? weight + 1.5 : weight;
+      ctx.setLineDash([]);
+      if (selected) {
+        ctx.shadowColor = ACCENT;
+        ctx.shadowBlur = 8;
+      }
+      ctx.stroke();
+      if (g.pattern !== 'solid') {
+        const lw = Math.max(1, (selected ? weight + 1.5 : weight) * 0.6);
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        for (const [a, b] of hatchLines(g)) {
+          const qa = W(a);
+          const qb = W(b);
+          ctx.moveTo(qa.x, qa.y);
+          ctx.lineTo(qb.x, qb.y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+      if (hover && !selected) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.lineWidth = weight + 1.5;
+        ctx.beginPath();
+        g.boundary.forEach((p, i) => {
+          const q = W(p);
+          if (i === 0) ctx.moveTo(q.x, q.y);
+          else ctx.lineTo(q.x, q.y);
+        });
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
+      return;
+    }
+
+    if (g.kind === 'dimension') {
+      const parts = dimensionParts(g, e.units);
+      const color = selected ? ACCENT : baseColor;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = selected ? weight + 1.5 : weight;
+      if (selected) {
+        ctx.shadowColor = ACCENT;
+        ctx.shadowBlur = 8;
+      }
+      ctx.beginPath();
+      for (const [a, b] of parts.lines) {
+        const qa = W(a);
+        const qb = W(b);
+        ctx.moveTo(qa.x, qa.y);
+        ctx.lineTo(qb.x, qb.y);
+      }
+      ctx.stroke();
+      const tp = parts.text;
+      const fontPx = tp.height * scale;
+      if (fontPx >= 2 && fontPx < 4000) {
+        const q = W(tp.at);
+        ctx.translate(q.x, q.y);
+        if (tp.rotation) ctx.rotate(-tp.rotation);
+        ctx.font = `${fontPx}px "Segoe UI", Arial, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(tp.text, 0, 0);
+      }
+      ctx.restore();
+      if (hover && !selected) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.lineWidth = weight + 1.5;
+        ctx.beginPath();
+        for (const [a, b] of parts.lines) {
+          const qa = W(a);
+          const qb = W(b);
+          ctx.moveTo(qa.x, qa.y);
+          ctx.lineTo(qb.x, qb.y);
+        }
+        ctx.stroke();
         ctx.restore();
       }
       return;

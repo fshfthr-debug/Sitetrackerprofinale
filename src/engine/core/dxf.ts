@@ -16,6 +16,7 @@ import { CAD_COLORS, type Geometry, type LineType } from './types';
 import { deg, rad } from './vec';
 import type { Vec2 } from './vec';
 import type { LengthUnit } from './units';
+import { explodeGeometry, textLineHeight, textLines } from './geometry';
 
 export interface DxfImportEntity {
   geometry: Geometry;
@@ -248,15 +249,44 @@ export function exportDXF(doc: DrawingDocument): string {
         w.add(51, deg(((end % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)));
         break;
       }
-      case 'text':
-        common('TEXT');
-        w.add(10, g.at.x);
-        w.add(20, g.at.y);
-        w.add(30, 0);
-        w.add(40, g.height);
-        w.add(1, g.text);
-        w.add(50, deg(g.rotation));
+      case 'text': {
+        const lh = textLineHeight(g.height);
+        const downX = Math.sin(g.rotation);
+        const downY = -Math.cos(g.rotation);
+        textLines(g.text).forEach((line, i) => {
+          common('TEXT');
+          w.add(10, g.at.x + downX * lh * i);
+          w.add(20, g.at.y + downY * lh * i);
+          w.add(30, 0);
+          w.add(40, g.height);
+          w.add(1, line);
+          w.add(50, deg(g.rotation));
+        });
         break;
+      }
+      case 'hatch':
+      case 'dimension': {
+        for (const pg of explodeGeometry(g, e.units)) {
+          if (pg.kind === 'line') {
+            common('LINE');
+            w.add(10, pg.a.x);
+            w.add(20, pg.a.y);
+            w.add(30, 0);
+            w.add(11, pg.b.x);
+            w.add(21, pg.b.y);
+            w.add(31, 0);
+          } else if (pg.kind === 'text') {
+            common('TEXT');
+            w.add(10, pg.at.x);
+            w.add(20, pg.at.y);
+            w.add(30, 0);
+            w.add(40, pg.height);
+            w.add(1, pg.text);
+            w.add(50, deg(pg.rotation));
+          }
+        }
+        break;
+      }
     }
   }
   w.add(0, 'ENDSEC');
@@ -319,7 +349,7 @@ function mapLinetype(name: string): LineType {
 
 function cleanMText(raw: string): string {
   return raw
-    .replace(/\\P/g, ' ')
+    .replace(/\\P/g, '\n')
     .replace(/\\~/g, ' ')
     .replace(/\\[A-Za-z][^;]*;/g, '')
     .replace(/[{}]/g, '')
