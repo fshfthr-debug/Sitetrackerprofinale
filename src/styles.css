@@ -1097,6 +1097,27 @@ code {
   border-radius: 4px;
   padding: 3px 8px;
   pointer-events: none;
+  z-index: 6;
+  max-width: calc(100% - 280px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vp-3d-controls button {
+  background: var(--bg-1);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.vp-3d-controls button:hover {
+  border-color: var(--accent-dim);
+  color: var(--accent-bright);
 }
 
 .vp-badge {

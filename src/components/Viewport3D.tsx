@@ -419,7 +419,7 @@ export function Viewport3D() {
           ))}
         </div>
       )}
-      <div className="vp-3d-controls" style={{ position:'absolute', top:8, right:8, display:'flex', gap:6, zIndex:5 }}>
+      <div className="vp-3d-controls" style={{ position:'absolute', top:64, right:8, display:'flex', flexWrap:'wrap', justifyContent:'flex-end', gap:6, maxWidth:'calc(100% - 16px)', zIndex:5 }}>
         <button onClick={() => setMeasureOn(v => !v)}>{measureOn ? 'Measure: On' : 'Measure: Off'}</button>
         {measurePoints.length > 0 && <button onClick={clearMeasure}>Clear measure</button>}
         <button onClick={() => setShowSolid(v=>!v)}>{showSolid?'Solid: On':'Solid: Off'}</button>
