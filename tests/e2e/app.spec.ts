@@ -280,3 +280,75 @@ test.describe('key drawing flows in the browser', () => {
     expect(report).not.toContain('Photo:');
   });
 });
+
+test.describe('3D view layout in the browser', () => {
+  test('controls and help line do not overlap at wide and narrow sizes', async ({ page }) => {
+    await openApp(page, 'crew');
+    await page.getByRole('button', { name: '3D View', exact: true }).click();
+    await expect(page.locator('.viewport-3d')).toBeVisible();
+    await expect(page.locator('.vp-3d-controls button')).toHaveCount(4);
+
+    for (const width of [1440, 720]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.waitForTimeout(300);
+
+      const boxes = await page.evaluate(() => {
+        const rect = (sel: string) => {
+          const el = document.querySelector(sel);
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { x: r.left, y: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height };
+        };
+        return {
+          wrap: rect('.viewport-wrap'),
+          help: rect('.vp-3d-help'),
+          badge: rect('.vp-badge'),
+          controls: rect('.vp-3d-controls'),
+          buttons: Array.from(document.querySelectorAll('.vp-3d-controls button')).map((el) => {
+            const r = el.getBoundingClientRect();
+            return { text: el.textContent ?? '', x: r.left, y: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height };
+          }),
+        };
+      });
+
+      const overlaps = (a: { x: number; y: number; right: number; bottom: number }, b: { x: number; y: number; right: number; bottom: number }) =>
+        a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom;
+
+      expect(boxes.wrap, `viewport at ${width}px`).not.toBeNull();
+      expect(boxes.help, `help line at ${width}px`).not.toBeNull();
+      expect(boxes.badge, `view badge at ${width}px`).not.toBeNull();
+      expect(boxes.controls, `controls at ${width}px`).not.toBeNull();
+      const { wrap, help, badge, controls, buttons } = boxes;
+      if (!wrap || !help || !badge || !controls) {
+        throw new Error(`3D view layout parts are not shown at ${width}px`);
+      }
+
+      // All parts show on screen and stay inside the viewport.
+      expect(buttons.map((b) => b.text)).toEqual(['Measure: Off', 'Solid: On', 'Wire: On', 'Terrain: On']);
+      for (const box of [help, badge, controls]) {
+        expect(box.w, `visible box at ${width}px`).toBeGreaterThan(0);
+        expect(box.h, `visible box at ${width}px`).toBeGreaterThan(0);
+        expect(box.x, `left edge at ${width}px`).toBeGreaterThanOrEqual(wrap.x);
+        expect(box.right, `right edge at ${width}px`).toBeLessThanOrEqual(wrap.right + 0.5);
+        expect(box.bottom, `bottom edge at ${width}px`).toBeLessThanOrEqual(wrap.bottom + 0.5);
+      }
+      for (const button of buttons) {
+        expect(button.w, `button width at ${width}px`).toBeGreaterThan(0);
+        expect(button.h, `button height at ${width}px`).toBeGreaterThan(0);
+        expect(button.x, `button left at ${width}px`).toBeGreaterThanOrEqual(wrap.x);
+        expect(button.right, `button right at ${width}px`).toBeLessThanOrEqual(wrap.right + 0.5);
+      }
+
+      // The help line, view badge and controls must not cover each other.
+      expect(overlaps(help, badge), `help overlaps badge at ${width}px`).toBe(false);
+      expect(overlaps(help, controls), `help overlaps controls at ${width}px`).toBe(false);
+      expect(overlaps(badge, controls), `badge overlaps controls at ${width}px`).toBe(false);
+
+      if (width === 1440) {
+        // In a wide window the full help line fits without truncation.
+        const truncated = await page.locator('.vp-3d-help').evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+        expect(truncated).toBe(false);
+      }
+    }
+  });
+});
